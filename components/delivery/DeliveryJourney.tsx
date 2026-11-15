@@ -31,7 +31,7 @@ const steps: { title: string; text: React.ReactNode; who: string; icon: React.Re
     title: "Хүргэгч авна",
     text: (
       <>
-        Plus: дэлгүүрээс тань
+        Plus: 10:00–11:00-д дэлгүүрээс тань
         <br />
         Pro: манай агуулахаас
       </>
