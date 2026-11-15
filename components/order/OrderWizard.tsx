@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { AnimatePresence, m } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -361,6 +362,19 @@ export function OrderWizard() {
           </button>
         )}
       </div>
+      {step === 3 && (
+        <p className="bg-bg/40 px-4 pb-4 text-xs leading-relaxed text-muted sm:px-8 sm:text-right">
+          Илгээснээр{" "}
+          <Link href="/terms" target="_blank" className="underline decoration-accent underline-offset-2 hover:text-ink">
+            Үйлчилгээний нөхцөл
+          </Link>
+          ,{" "}
+          <Link href="/privacy" target="_blank" className="underline decoration-accent underline-offset-2 hover:text-ink">
+            Нууцлалын бодлогыг
+          </Link>{" "}
+          зөвшөөрч байна
+        </p>
+      )}
     </section>
   );
 }

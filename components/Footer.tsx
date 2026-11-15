@@ -23,6 +23,15 @@ export function Footer() {
               </li>
             ))}
           </ul>
+          <p className="mt-4 text-xs text-muted">
+            <Link className="hover:text-ink hover:underline" href="/privacy" aria-current={pathname === "/privacy" ? "page" : undefined}>
+              Нууцлалын бодлого
+            </Link>
+            <span aria-hidden="true"> · </span>
+            <Link className="hover:text-ink hover:underline" href="/terms" aria-current={pathname === "/terms" ? "page" : undefined}>
+              Үйлчилгээний нөхцөл
+            </Link>
+          </p>
         </div>
         <div>
           <p className="text-sm font-semibold text-ink">Холбоо барих</p>

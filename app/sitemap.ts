@@ -10,5 +10,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${SITE_URL}/pricing`, lastModified: now, priority: 0.9 },
     { url: `${SITE_URL}/faq`, lastModified: now, priority: 0.7 },
     { url: `${SITE_URL}/order`, lastModified: now, priority: 0.9 },
+    { url: `${SITE_URL}/privacy`, lastModified: now, priority: 0.3 },
+    { url: `${SITE_URL}/terms`, lastModified: now, priority: 0.3 },
   ];
 }
