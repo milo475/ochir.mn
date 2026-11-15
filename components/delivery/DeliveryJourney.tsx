@@ -46,7 +46,13 @@ const steps: { title: string; text: React.ReactNode; who: string; icon: React.Re
   },
   {
     title: "Хүргэнэ, статус шинэчилнэ",
-    text: "Замд → Хүргэгдсэн, Ochir системд шууд.",
+    text: (
+      <>
+        Замд → Хүргэгдсэн, Ochir системд шууд.
+        <br />
+        Plus 10:00 / Pro 15:00-с өмнөх захиалга өдөртөө
+      </>
+    ),
     who: "Ochir",
     icon: (
       <svg viewBox="0 0 32 32" className="h-7 w-7" aria-hidden="true">

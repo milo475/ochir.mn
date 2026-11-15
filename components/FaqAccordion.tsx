@@ -15,7 +15,7 @@ export function FaqAccordion({ items, className = "" }: { items: FaqItem[]; clas
               +
             </span>
           </summary>
-          <p className="pb-5 text-[15px] leading-relaxed">{item.a}</p>
+          <p className="whitespace-pre-line pb-5 text-[15px] leading-relaxed">{item.a}</p>
         </details>
       ))}
     </div>
