@@ -1,6 +1,8 @@
+import { PRICE } from "./prices";
+
 /**
  * Үйлчилгээ, багцын мэдээлэл. Жишиг үнийг `priceFrom` талбарт текстээр бичнэ
- * (жишээ: "8 000₮ / хүргэлт"). `null` үед "Үнийн санал авах" / "Үнэ авах" гэж харагдана.
+ * (жишээ: "7 000₮ / хүргэлт"). `null` үед "Үнийн санал авах" / "Үнэ авах" гэж харагдана.
  */
 
 export type ServiceSlug = "delivery" | "web" | "automation";
@@ -115,7 +117,7 @@ export const packages: Package[] = [
       "7 хоног бүр тайлан",
       "Чатаар 24/7 дэмжлэг",
     ],
-    priceFrom: "8 000₮ / хүргэлт",
+    priceFrom: `${PRICE.plus} / хүргэлт`,
   },
   {
     id: "pro",
@@ -131,7 +133,7 @@ export const packages: Package[] = [
       "15:00 хүртэлх захиалгыг өдөртөө (21:00 хүртэл) хүргэнэ",
       "Нэг илгээмж 20 кг хүртэл",
     ],
-    priceFrom: "10 000₮ / хүргэлт",
+    priceFrom: `${PRICE.pro} / хүргэлт`,
     highlight: true,
   },
   {
@@ -147,7 +149,7 @@ export const packages: Package[] = [
       "Барааг зураглаж хүлээн авна, хүлээлгэн өгнө",
       "Статус, тайлан Plus-тэй ижил",
     ],
-    priceFrom: "50 000₮-с / хүргэлт",
+    priceFrom: `${PRICE.maxFrom} / хүргэлт`,
     priceNote: "хэмжээ, давхраас хамаарна",
   },
   // Вэб
@@ -236,7 +238,7 @@ export interface CompareRow {
 
 export const compareRows: Record<ServiceSlug, CompareRow[]> = {
   delivery: [
-    { label: "Нэг хүргэлтийн үнэ", values: ["8 000₮", "10 000₮", "50 000₮-с"] },
+    { label: "Нэг хүргэлтийн үнэ", values: [PRICE.plus, PRICE.pro, PRICE.maxFrom] },
     { label: "Барааг хаанаас авах", values: ["Дэлгүүрээс, 10:00–11:00-д", "Манай агуулахаас", "Таны заасан хаягаас"] },
     { label: "Агуулахад хадгалах", values: [false, "50 хайрцаг хүртэл", false] },
     { label: "Барааны хэмжээ", values: ["20 кг хүртэл", "20 кг хүртэл", "20–100 кг, 2.2 м хүртэл"] },
