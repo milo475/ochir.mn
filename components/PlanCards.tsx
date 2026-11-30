@@ -17,7 +17,7 @@ function splitPrice(p: Package): { amount: string; unit: string; quote: boolean 
     : { amount: p.priceFrom.slice(0, i), unit: p.priceFrom.slice(i + 1), quote: false };
 }
 
-function Check() {
+export function Check() {
   return (
     <svg className="mt-[3px] h-4 w-4 shrink-0 text-accent" viewBox="0 0 16 16" aria-hidden="true">
       <path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />

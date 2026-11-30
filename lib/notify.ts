@@ -1,10 +1,12 @@
 import "server-only";
+import { getAddon } from "@/data/addons";
 import { getPackage, getService } from "@/data/packages";
 
 interface NotifyOrder {
   id: string;
   services: string[];
   packages: string[];
+  addons: string[];
   businessName: string;
   socialLink: string;
   phone: string;
@@ -12,14 +14,10 @@ interface NotifyOrder {
 }
 
 export function formatOrderMessage(o: NotifyOrder): string {
-  const lines = [
-    "🆕 Шинэ захиалга — Ochir",
-    `Бизнес: ${o.businessName}`,
-    `Утас: ${o.phone}`,
-    `Сошиал: ${o.socialLink}`,
-    `Үйлчилгээ: ${o.services.map((s) => getService(s)?.title ?? s).join(", ")}`,
-    `Багц: ${o.packages.map((p) => getPackage(p)?.name ?? p).join(", ")}`,
-  ];
+  const lines = ["🆕 Шинэ захиалга — Ochir", `Бизнес: ${o.businessName}`, `Утас: ${o.phone}`, `Сошиал: ${o.socialLink}`];
+  if (o.services.length) lines.push(`Үйлчилгээ: ${o.services.map((s) => getService(s)?.title ?? s).join(", ")}`);
+  if (o.packages.length) lines.push(`Багц: ${o.packages.map((p) => getPackage(p)?.name ?? p).join(", ")}`);
+  if (o.addons.length) lines.push(`Нэмэлт: ${o.addons.map((a) => getAddon(a)?.title ?? a).join(", ")}`);
   if (o.dailyOrders !== null) lines.push(`Өдрийн захиалга: ~${o.dailyOrders}`);
   lines.push(`ID: ${o.id}`);
   return lines.join("\n");

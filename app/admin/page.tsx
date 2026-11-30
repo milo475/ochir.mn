@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { OrderStatus } from "@prisma/client";
+import { getAddon } from "@/data/addons";
 import { getPackage, getService } from "@/data/packages";
 import { adminConfigured, isAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -116,6 +117,11 @@ export default async function AdminPage({ searchParams }: { searchParams: { stat
                     </span>
                   );
                 })}
+                {o.addons.map((a) => (
+                  <span key={a} className="rounded-lg border border-accent/60 bg-accent-soft px-2.5 py-1.5 text-xs">
+                    <span className="text-muted">Нэмэлт:</span> <span className="font-semibold">{getAddon(a)?.title ?? a}</span>
+                  </span>
+                ))}
                 {o.dailyOrders !== null && (
                   <span className="rounded-lg border border-line bg-bg px-2.5 py-1.5 text-xs">
                     <span className="text-muted">Өдөрт:</span> <span className="font-semibold">~{o.dailyOrders}</span>

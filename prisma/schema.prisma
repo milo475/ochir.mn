@@ -19,6 +19,8 @@ model Order {
   id           String      @id @default(cuid())
   services     String[]
   packages     String[]
+  /// Нэмэлт үйлчилгээ (data/addons.ts): cargo | returns | packing | province
+  addons       String[]    @default([])
   businessName String
   socialLink   String
   phone        String

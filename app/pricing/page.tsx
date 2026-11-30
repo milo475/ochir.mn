@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
+import { AddonsSection } from "@/components/AddonsSection";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { PricingTabs } from "@/components/pricing/PricingTabs";
 import { StartTerms } from "@/components/StartTerms";
 import { serviceSlugs, type ServiceSlug } from "@/data/packages";
 import { PRICE } from "@/data/prices";
 
-const description = "Хүргэлт, вэб сайт, AI автоматжуулалтын багцуудыг хажуу хажуугаар нь харьцуулж, бизнестээ тохирохыг сонгоорой.";
+const description =
+  "Хүргэлт, вэб сайт, AI автоматжуулалтын багцууд болон карго татах, буцаалт, савлагаа, орон нутаг руу илгээх нэмэлт үйлчилгээний үнэ.";
 
 export const metadata: Metadata = {
   title: "Үнэ & багц",
@@ -32,6 +34,7 @@ export default function PricingPage({ searchParams }: { searchParams: { tab?: st
           </div>
         </div>
       </section>
+      <AddonsSection />
       <StartTerms />
     </>
   );

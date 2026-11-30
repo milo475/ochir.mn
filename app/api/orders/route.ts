@@ -44,6 +44,7 @@ export async function POST(req: Request) {
       data: {
         services: d.services,
         packages: d.packages,
+        addons: d.addons,
         businessName: d.businessName,
         socialLink: d.socialLink,
         phone: normalizePhone(d.phone),

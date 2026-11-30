@@ -12,7 +12,9 @@ import {
   services,
   type ServiceSlug,
 } from "@/data/packages";
+import { addonIds, addons, getAddon, type AddonId } from "@/data/addons";
 import { PHONE_RE } from "@/lib/order-schema";
+import { AddonIcon } from "@/components/AddonIcon";
 import { ServiceIcon } from "@/components/ServiceIcon";
 
 const STEPS = ["Үйлчилгээ", "Багц", "Мэдээлэл", "Баталгаажуулах"] as const;
@@ -39,6 +41,7 @@ export function OrderWizard() {
   const [dir, setDir] = useState(1);
   const [selected, setSelected] = useState<ServiceSlug[]>([]);
   const [chosen, setChosen] = useState<Partial<Record<ServiceSlug, string>>>({});
+  const [addonSel, setAddonSel] = useState<AddonId[]>([]);
   const [info, setInfo] = useState<Info>({ businessName: "", socialLink: "", phone: "", dailyOrders: "", website: "" });
   const [errors, setErrors] = useState<Errors>({});
   const [submitting, setSubmitting] = useState(false);
@@ -46,6 +49,7 @@ export function OrderWizard() {
   const firstRender = useRef(true);
 
   // ?service=delivery&plan=pro (хуучин: &package=, хуучин id-г getPackage хөрвүүлнэ) — багцын картаас ирсэн бол урьдчилан сонгоно
+  // ?addon=cargo (эсвэл cargo,packing) — нэмэлт үйлчилгээний картаас
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     const svc = q.get("service");
@@ -56,6 +60,9 @@ export function OrderWizard() {
       const p = pkg ? getPackage(pkg) : undefined;
       if (p && p.service === slug) setChosen({ [slug]: p.id });
     }
+    const wanted = (q.get("addon") ?? "").split(",");
+    const pre = addonIds.filter((id) => wanted.includes(id));
+    if (pre.length) setAddonSel(pre);
   }, []);
 
   useEffect(() => {
@@ -75,9 +82,17 @@ export function OrderWizard() {
     setErrors((e) => ({ ...e, services: undefined }));
   }
 
+  function toggleAddon(id: AddonId) {
+    setAddonSel((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : addonIds.filter((x) => x === id || prev.includes(x))));
+    setErrors((e) => ({ ...e, services: undefined }));
+  }
+
+  // Зөвхөн нэмэлт үйлчилгээ сонгосон бол "Багц" алхам алгасагдана
+  const skipPackages = selected.length === 0;
+
   function validate(s: number): Errors {
     const e: Errors = {};
-    if (s === 0 && selected.length === 0) e.services = "Дор хаяж нэг үйлчилгээ сонгоно уу";
+    if (s === 0 && selected.length === 0 && addonSel.length === 0) e.services = "Дор хаяж нэг үйлчилгээ сонгоно уу";
     if (s === 1 && selected.some((slug) => !chosen[slug])) e.packages = "Сонгосон үйлчилгээ бүрт багц сонгоно уу";
     if (s === 2) {
       if (info.businessName.trim().length < 2) e.businessName = "Бизнесийн нэрээ оруулна уу";
@@ -91,11 +106,14 @@ export function OrderWizard() {
     return e;
   }
 
-  function go(next: number) {
+  function go(target: number) {
+    const next = target === 1 && skipPackages ? (target > step ? 2 : 0) : target;
     if (next > step) {
-      const e = validate(step);
-      setErrors(e);
-      if (Object.keys(e).length) return;
+      for (let s = step; s < next; s++) {
+        const e = validate(s);
+        setErrors(e);
+        if (Object.keys(e).length) return;
+      }
     } else {
       setErrors({});
     }
@@ -122,6 +140,7 @@ export function OrderWizard() {
         body: JSON.stringify({
           services: selected,
           packages: selected.map((s) => chosen[s]),
+          addons: addonSel,
           businessName: info.businessName.trim(),
           socialLink: info.socialLink.trim(),
           phone: info.phone.trim(),
@@ -147,14 +166,16 @@ export function OrderWizard() {
     <section className="card mx-auto max-w-3xl overflow-hidden">
       {/* Алхмын явц */}
       <ol className="grid grid-cols-4 border-b border-line" aria-label="Захиалгын алхмууд">
-        {STEPS.map((label, i) => (
+        {STEPS.map((label, i) => {
+          const skipped = i === 1 && skipPackages && step > 1;
+          return (
           <li key={label} className="relative px-1 py-3.5 text-center" aria-current={i === step ? "step" : undefined}>
             <span
               className={`mx-auto grid h-7 w-7 place-items-center rounded-full text-xs font-bold transition-colors ${
-                i < step ? "bg-accent text-accent-ink" : i === step ? "border-2 border-ink text-ink" : "border border-line text-muted"
+                skipped ? "border border-line text-muted" : i < step ? "bg-accent text-accent-ink" : i === step ? "border-2 border-ink text-ink" : "border border-line text-muted"
               }`}
             >
-              {i < step ? "✓" : i + 1}
+              {skipped ? "–" : i < step ? "✓" : i + 1}
             </span>
             <span className={`mt-1.5 block truncate text-[11px] sm:text-xs ${i === step ? "text-ink" : "text-muted"}`}>{label}</span>
             <span
@@ -163,7 +184,8 @@ export function OrderWizard() {
               aria-hidden="true"
             />
           </li>
-        ))}
+          );
+        })}
       </ol>
 
       <div className="relative min-h-[420px] overflow-hidden p-5 sm:p-8">
@@ -215,6 +237,42 @@ export function OrderWizard() {
                     );
                   })}
                 </div>
+
+                <fieldset className="mt-8">
+                  <legend className="text-[15px] font-semibold">
+                    Нэмэлт үйлчилгээ <span className="font-normal text-muted">· тус бүр тусдаа, дангаар нь ч авч болно</span>
+                  </legend>
+                  <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                    {addons.map((a) => {
+                      const on = addonSel.includes(a.id);
+                      return (
+                        <label
+                          key={a.id}
+                          className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3.5 transition-colors ${
+                            on ? "border-ink bg-accent-soft" : "border-line hover:border-ink"
+                          }`}
+                        >
+                          <input type="checkbox" className="peer sr-only" checked={on} onChange={() => toggleAddon(a.id)} />
+                          <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${on ? "bg-accent text-accent-ink" : "bg-bg text-ink"}`}>
+                            <AddonIcon id={a.id} className="h-[18px] w-[18px]" />
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-[15px] font-semibold leading-tight">{a.title}</span>
+                            <span className="mt-0.5 block text-xs text-muted">{a.priceFrom}</span>
+                          </span>
+                          <span
+                            className={`grid h-5 w-5 shrink-0 place-items-center rounded-md border text-[11px] font-bold peer-focus-visible:ring-2 peer-focus-visible:ring-accent ${
+                              on ? "border-accent bg-accent text-accent-ink" : "border-muted/50"
+                            }`}
+                            aria-hidden="true"
+                          >
+                            {on ? "✓" : ""}
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </fieldset>
                 <FieldError msg={errors.services} />
               </fieldset>
             )}
@@ -328,6 +386,20 @@ export function OrderWizard() {
                       </Row>
                     );
                   })}
+                  {addonSel.length > 0 && (
+                    <Row label="Нэмэлт" onEdit={() => go(0)}>
+                      <ul className="space-y-1">
+                        {addonSel.map((id) => {
+                          const a = getAddon(id);
+                          return (
+                            <li key={id}>
+                              {a?.title ?? id} <span className="text-muted">· {a?.priceFrom}</span>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </Row>
+                  )}
                   <Row label="Бизнес" onEdit={() => go(2)}>{info.businessName}</Row>
                   <Row label="Сошиал" onEdit={() => go(2)}><span className="break-all">{info.socialLink}</span></Row>
                   <Row label="Утас" onEdit={() => go(2)}>{info.phone}</Row>

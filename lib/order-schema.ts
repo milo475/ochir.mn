@@ -1,14 +1,18 @@
 import { z } from "zod";
+import { addonIds } from "@/data/addons";
 import { packages, serviceSlugs, type ServiceSlug } from "@/data/packages";
 
 const slugEnum = z.enum(serviceSlugs as [ServiceSlug, ...ServiceSlug[]]);
+const addonEnum = z.enum(addonIds);
 
 export const PHONE_RE = /^(\+?976)?[\s-]?\d{4}[\s-]?\d{4}$/;
 
 export const orderSchema = z
   .object({
-    services: z.array(slugEnum).min(1, "Дор хаяж нэг үйлчилгээ сонгоно уу").max(3),
-    packages: z.array(z.string()).min(1).max(3),
+    // Үндсэн үйлчилгээ (багцтай) болон нэмэлт үйлчилгээ — аль нэгээс нь дор хаяж нэгийг сонгоно
+    services: z.array(slugEnum).max(3).default([]),
+    packages: z.array(z.string()).max(3).default([]),
+    addons: z.array(addonEnum).max(addonIds.length).default([]),
     businessName: z.string().trim().min(2, "Бизнесийн нэрээ оруулна уу").max(120),
     socialLink: z.string().trim().min(3, "Instagram/Facebook линкээ оруулна уу").max(300),
     phone: z.string().trim().regex(PHONE_RE, "Утасны дугаар 8 оронтой байна"),
@@ -17,9 +21,15 @@ export const orderSchema = z
     website: z.string().max(0).optional(),
   })
   .superRefine((data, ctx) => {
+    if (data.services.length === 0 && data.addons.length === 0) {
+      ctx.addIssue({ code: "custom", path: ["services"], message: "Дор хаяж нэг үйлчилгээ сонгоно уу" });
+    }
     const unique = new Set(data.services);
     if (unique.size !== data.services.length) {
       ctx.addIssue({ code: "custom", path: ["services"], message: "Давхардсан үйлчилгээ" });
+    }
+    if (new Set(data.addons).size !== data.addons.length) {
+      ctx.addIssue({ code: "custom", path: ["addons"], message: "Давхардсан нэмэлт үйлчилгээ" });
     }
     for (const slug of data.services) {
       const chosen = data.packages.filter((id) => packages.find((p) => p.id === id)?.service === slug);

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ServiceSlug } from "@/data/packages";
 import { Reveal } from "@/components/Reveal";
+import { AddonsStrip } from "./AddonsStrip";
 
 /** Нүүрний "3 хаалга" — дэлгэрэнгүйг тус тусын хуудас руу */
 const doors: { slug: ServiceSlug; label: string; situation: string; text: string; link: string }[] = [
@@ -49,6 +50,7 @@ export function ServiceDoors() {
           </Reveal>
         ))}
       </div>
+      <AddonsStrip />
     </section>
   );
 }
