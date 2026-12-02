@@ -1,9 +1,12 @@
 import Link from "next/link";
 import { packagesFor, type Package, type ServiceSlug } from "@/data/packages";
 
+/** Хүргэлтийн картын доорх нөхцөл (DeliveryOffer) */
+export const DELIVERY_FOOTNOTE = "Бэлэн мөнгө цуглуулахгүй · 7 хоног бүр, Баасан гарагт нэхэмжлэх · зогсоох 7 хоногийн өмнө мэдэгдэнэ";
+
 /** Багц бүрийн доорх нэг мөр нөхцөл */
 const FOOTNOTE: Record<ServiceSlug, string> = {
-  delivery: "Бүх багц: бэлэн мөнгө цуглуулахгүй · 7 хоног бүр, Баасан гарагт нэхэмжлэх · зогсоох 7 хоногийн өмнө мэдэгдэнэ",
+  delivery: DELIVERY_FOOTNOTE,
   web: "Домэйн, хостинг таны нэр дээр",
   automation: "FB/IG админ эрх хэрэгтэй",
 };

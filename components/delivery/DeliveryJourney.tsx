@@ -29,13 +29,7 @@ const steps: { title: string; text: React.ReactNode; who: string; icon: React.Re
   },
   {
     title: "Хүргэгч авна",
-    text: (
-      <>
-        Plus: 10:00–11:00-д дэлгүүрээс тань
-        <br />
-        Pro: манай агуулахаас
-      </>
-    ),
+    text: "10:00–11:00-д дэлгүүрээс тань бүх барааг нэг дор авна.",
     who: "Ochir",
     icon: (
       <svg viewBox="0 0 32 32" className="h-7 w-7" aria-hidden="true">
@@ -50,7 +44,7 @@ const steps: { title: string; text: React.ReactNode; who: string; icon: React.Re
       <>
         Замд → Хүргэгдсэн, Ochir системд шууд.
         <br />
-        Plus 10:00 / Pro 15:00-с өмнөх захиалга өдөртөө
+        10:00-с өмнөх захиалга өдөртөө
       </>
     ),
     who: "Ochir",

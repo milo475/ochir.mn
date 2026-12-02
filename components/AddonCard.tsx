@@ -1,55 +1,20 @@
 import Link from "next/link";
-import { ADDONS_FOOTNOTE, addons, type Addon } from "@/data/addons";
+import type { Addon } from "@/data/addons";
 import { AddonIcon } from "./AddonIcon";
 import { Check } from "./PlanCards";
-import { Reveal } from "./Reveal";
 
 /**
- * "Нэмэлт үйлчилгээ" (#addons) — карго, буцаалт, савлагаа, орон нутаг.
- * Багц биш: карт бүр өөрийн үнэ, нөхцөл, захиалах товчтой. Өгөгдөл data/addons.ts-ээс.
- * Эхний (карго — үнийн шат ихтэй) карт өргөн: desktop-д үнийн хүснэгт баруун талд.
- */
-export function AddonsSection({ className = "mt-16 sm:mt-24" }: { className?: string }) {
-  const [lead, ...rest] = addons;
-  return (
-    <section id="addons" aria-labelledby="addons-title" className={`container-page scroll-mt-24 ${className}`}>
-      <Reveal className="max-w-2xl">
-        <h2 id="addons-title" className="text-[28px] font-bold leading-tight tracking-tight sm:text-4xl">
-          Нэмэлт үйлчилгээ
-        </h2>
-        <p className="mt-4 text-[16px] leading-relaxed text-muted sm:text-lg">
-          Хүргэлтээс гадна биет ажлыг ч хийнэ. Тус бүр тусдаа үнэтэй — хэрэгтэйгээ л сонгоно, хүргэлтийн багцгүйгээр ч авч болно.
-        </p>
-      </Reveal>
-
-      <ul className="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-        {lead && (
-          <Reveal as="li" className="min-w-0 md:col-span-2 lg:col-span-3">
-            <AddonCard a={lead} wide />
-          </Reveal>
-        )}
-        {rest.map((a, i) => (
-          <Reveal as="li" key={a.id} className={`min-w-0 ${i === rest.length - 1 && rest.length % 2 === 1 ? "md:col-span-2 lg:col-span-1" : ""}`}>
-            <AddonCard a={a} />
-          </Reveal>
-        ))}
-      </ul>
-      <p className="mt-6 text-center text-sm text-muted">{ADDONS_FOOTNOTE}</p>
-    </section>
-  );
-}
-
-/**
+ * Нэмэлт үйлчилгээний карт (#addon-<id>) — үнэ, нөхцөл, захиалах товчтой. Өгөгдөл data/addons.ts-ээс.
  * DOM дараалал = гар утасны дараалал (толгой → тайлбар → үнэ → нөхцөл → товч).
  * wide үед lg дээр үнийн хүснэгтийг баруун багананд байрлуулна.
  */
-function AddonCard({ a, wide = false }: { a: Addon; wide?: boolean }) {
+export function AddonCard({ a, wide = false }: { a: Addon; wide?: boolean }) {
   const L = wide ? "lg:col-start-1" : "";
   return (
     <article
       id={`addon-${a.id}`}
       className={`flex h-full scroll-mt-24 flex-col rounded-2xl border border-line bg-surface p-6 sm:p-7 ${
-        wide ? "lg:grid lg:grid-cols-[1fr_1.1fr] lg:grid-rows-[auto_auto_1fr_auto] lg:gap-x-12" : ""
+        wide ? "lg:grid lg:grid-cols-[1fr_1.1fr] lg:grid-rows-[auto_auto_1fr_auto] lg:gap-x-8" : ""
       }`}
     >
       <div className={`flex items-start gap-4 ${L} ${wide ? "lg:row-start-1" : ""}`}>
@@ -57,7 +22,7 @@ function AddonCard({ a, wide = false }: { a: Addon; wide?: boolean }) {
           <AddonIcon id={a.id} className="h-5 w-5" />
         </span>
         <div className="min-w-0">
-          <h3 className="text-[18px] font-semibold leading-tight text-ink">{a.title}</h3>
+          <h4 className="text-[18px] font-semibold leading-tight text-ink">{a.title}</h4>
           <p className="mt-1 text-sm text-muted">{a.tagline}</p>
         </div>
       </div>

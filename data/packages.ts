@@ -13,7 +13,7 @@ export interface Package {
   name: string;
   tagline: string;
   features: string[];
-  /** Дээд багцын жагсаалтын эхний мөр — "Plus-ийн бүх боломж, дээр нь:" */
+  /** Дээд багцын жагсаалтын эхний мөр — "Чат ботын бүх боломж, дээр нь:" */
   includes?: string;
   /** Жишиг "-с эхлэх" үнэ; null бол үнийн санал авна */
   priceFrom: string | null;
@@ -102,11 +102,11 @@ export const services: Service[] = [
 ];
 
 export const packages: Package[] = [
-  // Хүргэлт — үйлчилгээний 3 түвшин (тоо хэмжээний шатлал биш)
+  // Хүргэлт — нэг үнэ (2026-12-03: Plus/Pro/Max-ыг болиулсан). id "plus" нь хуучин захиалга, холбоостой нийцүүлэхийн тулд хэвээр
   {
     id: "plus",
     service: "delivery",
-    name: "Plus",
+    name: "Хүргэлт",
     tagline: "Дэлгүүрээсээ хүргүүлнэ",
     features: [
       "10:00-с өмнө баталгаажсан захиалгуудаа бидэнд илгээнэ",
@@ -117,40 +117,7 @@ export const packages: Package[] = [
       "7 хоног бүр тайлан",
       "Чатаар 24/7 дэмжлэг",
     ],
-    priceFrom: `${PRICE.plus} / хүргэлт`,
-  },
-  {
-    id: "pro",
-    service: "delivery",
-    name: "Pro",
-    tagline: "Манай агуулахаас хүргүүлнэ",
-    includes: "Plus-ийн бүх боломж, дээр нь:",
-    features: [
-      "Бараагаа манай агуулахад урьдчилан хүргүүлнэ",
-      "Захиалга орж ирмэгц агуулахаас шууд гарна — дэлгүүрээс авах алхам алга",
-      "Үлдэгдлийг Ochir системээс бодит цагт харна",
-      "50 хайрцаг (≈2 м³) хүртэл хадгалалт багтсан",
-      "15:00 хүртэлх захиалгыг өдөртөө (21:00 хүртэл) хүргэнэ",
-      "Нэг илгээмж 20 кг хүртэл",
-    ],
-    priceFrom: `${PRICE.pro} / хүргэлт`,
-    highlight: true,
-  },
-  {
-    id: "max",
-    service: "delivery",
-    name: "Max",
-    tagline: "Том оврын бараа",
-    features: [
-      "20 кг-аас дээш, нэг талдаа 2.2 м, 100 кг хүртэл",
-      "Урьдчилан тохирсон өдөр, цагт",
-      "2 хүн зөөнө",
-      "Лифтгүй бол давхраар нэмэгдэнэ",
-      "Барааг зураглаж хүлээн авна, хүлээлгэн өгнө",
-      "Статус, тайлан Plus-тэй ижил",
-    ],
-    priceFrom: `${PRICE.maxFrom} / хүргэлт`,
-    priceNote: "хэмжээ, давхраас хамаарна",
+    priceFrom: `${PRICE.delivery} / 1 хүргэлт`,
   },
   // Вэб
   {
@@ -214,8 +181,6 @@ export function packagesFor(slug: ServiceSlug): Package[] {
 /** Хуучин хүргэлтийн багцын id → шинэ (хуучин захиалга, холбоосыг дэмжинэ) */
 export const LEGACY_PACKAGE_IDS: Record<string, string> = {
   "delivery-start": "plus",
-  "delivery-growth": "pro",
-  "delivery-full": "max",
 };
 
 export function getPackage(id: string): Package | undefined {
@@ -237,17 +202,8 @@ export interface CompareRow {
 }
 
 export const compareRows: Record<ServiceSlug, CompareRow[]> = {
-  delivery: [
-    { label: "Нэг хүргэлтийн үнэ", values: [PRICE.plus, PRICE.pro, PRICE.maxFrom] },
-    { label: "Барааг хаанаас авах", values: ["Дэлгүүрээс, 10:00–11:00-д", "Манай агуулахаас", "Таны заасан хаягаас"] },
-    { label: "Агуулахад хадгалах", values: [false, "50 хайрцаг хүртэл", false] },
-    { label: "Барааны хэмжээ", values: ["20 кг хүртэл", "20 кг хүртэл", "20–100 кг, 2.2 м хүртэл"] },
-    { label: "Хүргэх хугацаа", values: ["10:00-с өмнөх → өдөртөө", "15:00-с өмнөх → өдөртөө", "Тохирсон өдөр"] },
-    { label: "Зөөгч", values: ["1", "1", "2"] },
-    { label: "Үлдэгдэл Ochir системд", values: [false, true, false] },
-    { label: "Статус, тайлан", values: [true, true, true] },
-    { label: "Дэмжлэг", values: ["24/7 чатаар", "24/7 чатаар", "24/7 чатаар"] },
-  ],
+  // Хүргэлт нэг үнэтэй тул харьцуулах хүснэгт, сонгогч байхгүй (/pricing-д DeliveryOffer харагдана)
+  delivery: [],
   web: [
     { label: "Хуудасны тоо", values: ["1", "Хязгааргүй", "Хэрэгцээгээр"] },
     { label: "Хүлээлгэн өгөх хугацаа", values: ["3 ажлын өдөр", "2–3 долоо хоног", "Тохиролцоно"] },
@@ -279,22 +235,7 @@ export interface PickerQuestion {
 }
 
 export const pickerQuestions: Record<ServiceSlug, PickerQuestion[]> = {
-  delivery: [
-    {
-      q: "Бараагаа хаана хадгалмаар вэ?",
-      options: [
-        { label: "Өөр дээрээ", scores: { plus: 2 } },
-        { label: "Манай агуулахад", scores: { pro: 2 } },
-      ],
-    },
-    {
-      q: "Бараа 20 кг-аас хүнд үү?",
-      options: [
-        { label: "Тийм", scores: { max: 5 } },
-        { label: "Үгүй", scores: {} },
-      ],
-    },
-  ],
+  delivery: [],
   web: [
     {
       q: "Сайтаар юу хиймээр байна?",

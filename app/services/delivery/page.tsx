@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AddonsSection } from "@/components/AddonsSection";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { PlansSection } from "@/components/PlansSection";
 import { ServiceFaq } from "@/components/ServiceFaq";
@@ -40,7 +39,7 @@ export default function DeliveryPage() {
                   Хүргэлт захиалах
                 </Link>
                 <a href="#plans" className="btn-ghost">
-                  Багц үзэх
+                  Үнэ үзэх
                 </a>
               </div>
             </div>
@@ -52,7 +51,6 @@ export default function DeliveryPage() {
       </section>
 
       <PlansSection service="delivery" />
-      <AddonsSection />
 
       <DeliveryJourney />
       <CoverageMap />

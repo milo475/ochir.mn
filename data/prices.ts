@@ -1,14 +1,10 @@
 /**
- * Хүргэлтийн үнэ — НЭГ ЭХ СУРВАЛЖ. Багцын карт, /pricing хүснэгт,
- * FAQ (JSON-LD), /terms бүгд эндээс уншина. Үнэ өөрчлөгдвөл зөвхөн
- * энд засна (Ochir систем: Тохиргоо → Хүргэлтийн үнэ-тэй тааруулна).
+ * Хүргэлтийн үнэ — НЭГ ЭХ СУРВАЛЖ. Хүргэлтийн карт, /pricing, FAQ (JSON-LD),
+ * /terms бүгд эндээс уншина. Үнэ өөрчлөгдвөл зөвхөн энд засна
+ * (Ochir систем: Тохиргоо → Хүргэлтийн үнэ-тэй тааруулна).
+ * 2026-12-03: Plus / Pro / Max гэсэн багцыг болиулж, нэг хүргэлтийн нэг үнэ болгосон.
  */
-export const DELIVERY_PRICE = {
-  plus: 7000,
-  pro: 9000,
-  /** Max — хамгийн бага үнэ; бодит үнэ хэмжээ, давхраас хамаарна */
-  maxFrom: 50000,
-} as const;
+export const DELIVERY_PRICE = 7000;
 
 /** 7000 → "7 000₮" */
 export function tg(n: number): string {
@@ -17,9 +13,6 @@ export function tg(n: number): string {
 
 /** Бэлэн мөрүүд */
 export const PRICE = {
-  plus: tg(DELIVERY_PRICE.plus),
-  pro: tg(DELIVERY_PRICE.pro),
-  maxFrom: `${tg(DELIVERY_PRICE.maxFrom)}-с`,
-  /** Хамгийн бага хүргэлтийн үнэ — "7 000₮-с" */
-  deliveryFrom: `${tg(Math.min(DELIVERY_PRICE.plus, DELIVERY_PRICE.pro))}-с`,
+  /** Нэг хүргэлтийн үнэ — "7 000₮" */
+  delivery: tg(DELIVERY_PRICE),
 } as const;

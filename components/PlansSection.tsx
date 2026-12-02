@@ -1,23 +1,36 @@
 import Link from "next/link";
 import type { ServiceSlug } from "@/data/packages";
+import { PRICE } from "@/data/prices";
+import { DeliveryOffer } from "./DeliveryOffer";
 import { PlanCards } from "./PlanCards";
 import { Reveal } from "./Reveal";
 
-/** Үйлчилгээний хуудсан дээрх "Багц" хэсэг (#plans) — hero-гийн шууд дараа */
+/**
+ * Үйлчилгээний хуудсан дээрх үнийн хэсэг (#plans) — hero-гийн шууд дараа.
+ * Хүргэлт: нэг үнэ + хажууд нь нэмэлт үйлчилгээ (DeliveryOffer). Вэб, автоматжуулалт: багцын картууд.
+ */
 export function PlansSection({ service }: { service: ServiceSlug }) {
+  const delivery = service === "delivery";
   return (
     <section id="plans" aria-labelledby="plans-title" className="container-page mt-16 scroll-mt-24 sm:mt-24">
       <Reveal className="flex flex-wrap items-end justify-between gap-4">
-        <h2 id="plans-title" className="text-[28px] font-bold leading-tight tracking-tight sm:text-4xl">
-          Багц
-        </h2>
-        <Link href={`/pricing?tab=${service}`} className="text-sm link">
-          Харьцуулах <span aria-hidden="true">→</span>
-        </Link>
+        <div className="max-w-2xl">
+          <h2 id="plans-title" className="text-[28px] font-bold leading-tight tracking-tight sm:text-4xl">
+            {delivery ? "Үнэ" : "Багц"}
+          </h2>
+          {delivery && (
+            <p className="mt-4 text-[16px] leading-relaxed text-muted sm:text-lg">
+              1 хүргэлт — {PRICE.delivery}. Нэмэлт үйлчилгээг хэрэгтэйгээ л сонгоно.
+            </p>
+          )}
+        </div>
+        {!delivery && (
+          <Link href={`/pricing?tab=${service}`} className="text-sm link">
+            Харьцуулах <span aria-hidden="true">→</span>
+          </Link>
+        )}
       </Reveal>
-      <Reveal className="mt-10">
-        <PlanCards service={service} />
-      </Reveal>
+      <Reveal className="mt-10">{delivery ? <DeliveryOffer /> : <PlanCards service={service} />}</Reveal>
     </section>
   );
 }

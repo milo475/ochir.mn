@@ -11,6 +11,7 @@ import {
   type CompareCell,
   type ServiceSlug,
 } from "@/data/packages";
+import { DeliveryOffer } from "@/components/DeliveryOffer";
 import { PlanCards } from "@/components/PlanCards";
 import { ServiceIcon } from "@/components/ServiceIcon";
 
@@ -90,6 +91,10 @@ export function PricingTabs({ initial }: { initial: ServiceSlug }) {
       </div>
 
       <div id="pricing-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className="mt-12">
+        {tab === "delivery" ? (
+          <DeliveryOffer />
+        ) : (
+        <>
         <PlanCards service={tab} />
 
         {/* Дэлгэрэнгүй ✓/— хүснэгт — анхдагчаар хаалттай */}
@@ -223,6 +228,8 @@ export function PricingTabs({ initial }: { initial: ServiceSlug }) {
             )}
           </div>
         </div>
+        </>
+        )}
       </div>
     </>
   );

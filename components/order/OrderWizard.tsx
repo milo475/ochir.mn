@@ -48,7 +48,7 @@ export function OrderWizard() {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const firstRender = useRef(true);
 
-  // ?service=delivery&plan=pro (хуучин: &package=, хуучин id-г getPackage хөрвүүлнэ) — багцын картаас ирсэн бол урьдчилан сонгоно
+  // ?service=web&plan=web-shop (хуучин: &package=, хуучин id-г getPackage хөрвүүлнэ) — багцын картаас ирсэн бол урьдчилан сонгоно
   // ?addon=cargo (эсвэл cargo,packing) — нэмэлт үйлчилгээний картаас
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
@@ -87,13 +87,17 @@ export function OrderWizard() {
     setErrors((e) => ({ ...e, services: undefined }));
   }
 
-  // Зөвхөн нэмэлт үйлчилгээ сонгосон бол "Багц" алхам алгасагдана
-  const skipPackages = selected.length === 0;
+  // Ганц багцтай үйлчилгээнд (хүргэлт — нэг үнэ) багц сонгуулахгүй, өөрөө сонгогдоно
+  const multiPkg = (slug: ServiceSlug) => packagesFor(slug).length > 1;
+  const pkgOf = (slug: ServiceSlug): string | undefined => chosen[slug] ?? (multiPkg(slug) ? undefined : packagesFor(slug)[0]?.id);
+
+  // Сонгогч хэрэгтэй үйлчилгээ байхгүй бол (зөвхөн хүргэлт / нэмэлт үйлчилгээ) "Багц" алхам алгасагдана
+  const skipPackages = !selected.some(multiPkg);
 
   function validate(s: number): Errors {
     const e: Errors = {};
     if (s === 0 && selected.length === 0 && addonSel.length === 0) e.services = "Дор хаяж нэг үйлчилгээ сонгоно уу";
-    if (s === 1 && selected.some((slug) => !chosen[slug])) e.packages = "Сонгосон үйлчилгээ бүрт багц сонгоно уу";
+    if (s === 1 && selected.some((slug) => !pkgOf(slug))) e.packages = "Сонгосон үйлчилгээ бүрт багц сонгоно уу";
     if (s === 2) {
       if (info.businessName.trim().length < 2) e.businessName = "Бизнесийн нэрээ оруулна уу";
       if (info.socialLink.trim().length < 3) e.socialLink = "Instagram эсвэл Facebook линкээ оруулна уу";
@@ -139,7 +143,7 @@ export function OrderWizard() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           services: selected,
-          packages: selected.map((s) => chosen[s]),
+          packages: selected.map((s) => pkgOf(s)),
           addons: addonSel,
           businessName: info.businessName.trim(),
           socialLink: info.socialLink.trim(),
@@ -284,7 +288,7 @@ export function OrderWizard() {
                 </h2>
                 <p className="mt-1.5 text-sm text-muted">Үнийг таны хэрэгцээнд тулгуурлан санал болгоно.</p>
                 <div className="mt-6 space-y-7">
-                  {selected.map((slug) => {
+                  {selected.filter(multiPkg).map((slug) => {
                     const svc = services.find((s) => s.slug === slug)!;
                     return (
                       <fieldset key={slug}>
@@ -379,10 +383,17 @@ export function OrderWizard() {
                 <p className="mt-1.5 text-sm text-muted">Бүх зүйл зөв бол илгээнэ үү. Бид 24 цагийн дотор холбогдоно.</p>
                 <dl className="mt-6 divide-y divide-line rounded-xl border border-line">
                   {selected.map((slug) => {
-                    const p = getPackage(chosen[slug] ?? "");
+                    const p = getPackage(pkgOf(slug) ?? "");
+                    const price = p?.priceFrom ?? PRICE_PLACEHOLDER;
                     return (
-                      <Row key={slug} label={services.find((s) => s.slug === slug)!.title} onEdit={() => go(1)}>
-                        {p?.name} <span className="text-muted">· {p?.priceFrom ?? PRICE_PLACEHOLDER}</span>
+                      <Row key={slug} label={services.find((s) => s.slug === slug)!.title} onEdit={() => go(multiPkg(slug) ? 1 : 0)}>
+                        {multiPkg(slug) ? (
+                          <>
+                            {p?.name} <span className="text-muted">· {price}</span>
+                          </>
+                        ) : (
+                          price
+                        )}
                       </Row>
                     );
                   })}

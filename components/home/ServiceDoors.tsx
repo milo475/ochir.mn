@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ServiceSlug } from "@/data/packages";
+import { PRICE } from "@/data/prices";
 import { Reveal } from "@/components/Reveal";
 import { AddonsStrip } from "./AddonsStrip";
 
@@ -9,7 +10,7 @@ const doors: { slug: ServiceSlug; label: string; situation: string; text: string
     slug: "delivery",
     label: "Хүргэлт",
     situation: "Өдөрт 15+ захиалгатай, хүргэлтийн жолоочгүй бол",
-    text: "Төлбөр нь баталгаажсан захиалгыг тань бид өдөртөө хүргэнэ — барааг дэлгүүрээс тань авна, эсвэл манай агуулахаас шууд гаргана.",
+    text: `Төлбөр нь баталгаажсан захиалгыг тань бид өдөртөө хүргэнэ — барааг дэлгүүрээс тань авна. 1 хүргэлт ${PRICE.delivery}.`,
     link: "Хүргэлтийн хуудас",
   },
   {
