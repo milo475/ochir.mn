@@ -7,7 +7,7 @@ export const DELIVERY_FOOTNOTE = "Бэлэн мөнгө цуглуулахгүй
 /** Багц бүрийн доорх нэг мөр нөхцөл */
 const FOOTNOTE: Record<ServiceSlug, string> = {
   delivery: DELIVERY_FOOTNOTE,
-  web: "Төлбөрийг сар бүр авна · хостинг, засвар багтана · домэйн таны нэр дээр",
+  web: "Хүлээлгэн өгсөн өдрөөс сар бүр урьдчилж төлнө · хостинг, засвар багтана",
   automation: "FB/IG админ эрх хэрэгтэй",
 };
 

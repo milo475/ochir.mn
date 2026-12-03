@@ -13,7 +13,7 @@ import { PRICE } from "@/data/prices";
 
 const title = "Вэб сайт & систем";
 const description =
-  `Landing хуудас 1–2 хоногт, QPay-тэй онлайн дэлгүүр, захиалга/агуулахын дотоод систем — сарын төлбөртэй, ${PRICE.web.landing}-с. Домэйн, хостинг таны нэр дээр, нээсний дараа ч хариуцна.`;
+  `Landing хуудас 1–2 хоногт, QPay-тэй онлайн дэлгүүр, захиалга/агуулахын дотоод систем — сарын төлбөртэй, ${PRICE.web.landing}-с. Хостинг, засвар сарын төлбөрт багтана — нээсний дараа ч бид хариуцна.`;
 
 export const metadata: Metadata = {
   title,
@@ -41,7 +41,7 @@ export default function WebPage() {
                 <span className="whitespace-nowrap">Instagram-аас</span> гадуур ч <span className="text-accent-strong">захиалга ав</span>
               </h1>
               <p className="mt-5 max-w-xl text-[16px] leading-relaxed text-text sm:text-lg">
-                QPay-тэй өөрийн сайт — домэйн, хостинг нь таны нэр дээр, бараа, үнээ өөрөө удирдана.
+                QPay-тэй өөрийн сайт — бараа, үнээ өөрөө удирдана; хостинг, засварыг бид хариуцна.
               </p>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row">
                 <Link href="/order?service=web" className="btn-primary">
