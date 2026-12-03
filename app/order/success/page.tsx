@@ -20,7 +20,7 @@ export default function SuccessPage({ searchParams }: { searchParams: { id?: str
         </div>
         <h1 className="mt-6 text-2xl font-bold sm:text-3xl">Захиалга хүлээн авлаа!</h1>
         <p className="mt-3 text-[15px] leading-relaxed text-muted">
-          Баярлалаа. Манай баг 24 цагийн дотор таны утсаар холбогдож, үнийн санал болон дараагийн алхмуудыг танилцуулна.
+          Баярлалаа. Манай баг 24 цагийн дотор таны утсаар холбогдож, дараагийн алхмуудыг танилцуулна.
         </p>
         <p className="mt-3 text-sm text-muted">
           Яаралтай бол:{" "}

@@ -9,10 +9,11 @@ import { IsometricStudio } from "@/components/web/IsometricStudio";
 import { WebProcess } from "@/components/web/WebProcess";
 import { WhatWeBuild } from "@/components/web/WhatWeBuild";
 import { WorkGrid } from "@/components/web/WorkGrid";
+import { PRICE } from "@/data/prices";
 
 const title = "Вэб сайт & систем";
 const description =
-  "Landing хуудас 3 хоногт, QPay-тэй онлайн дэлгүүр, захиалга/агуулахын дотоод систем. Домэйн, хостинг таны нэр дээр, нээсний дараа ч хариуцна.";
+  `Landing хуудас 1–2 хоногт, QPay-тэй онлайн дэлгүүр, захиалга/агуулахын дотоод систем — сарын төлбөртэй, ${PRICE.web.landing}-с. Домэйн, хостинг таны нэр дээр, нээсний дараа ч хариуцна.`;
 
 export const metadata: Metadata = {
   title,
@@ -47,7 +48,7 @@ export default function WebPage() {
                   Сайт захиалах
                 </Link>
                 <a href="#plans" className="btn-ghost">
-                  Багц үзэх
+                  Үнэ үзэх
                 </a>
               </div>
             </div>
@@ -62,7 +63,7 @@ export default function WebPage() {
       <WebProcess />
       <CareCard />
       <ServiceFaq category="web" title="Вэбийн асуулт" />
-      <TalkEnd text="Хэрэгцээгээ бичээд илгээ — 24 цагийн дотор үнийн санал ирнэ." href="/order?service=web" />
+      <TalkEnd text="Хэрэгцээгээ бичээд илгээ — 24 цагийн дотор холбогдоно." href="/order?service=web" />
     </>
   );
 }

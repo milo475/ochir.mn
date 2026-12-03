@@ -11,7 +11,7 @@ import { SetupNeeds } from "@/components/automation/SetupNeeds";
 
 const title = "AI автоматжуулалт";
 const description =
-  "Facebook Messenger, Instagram DM-д 24/7 хариулж, чатаас ирсэн захиалгыг Google Sheets эсвэл таны системд автоматаар бүртгэдэг чатбот.";
+  "Facebook Messenger, Instagram DM-д 24/7 хариулж, чатаас ирсэн захиалгыг Google Sheets эсвэл таны системд бүртгэдэг чатботыг таны хуудсанд тохируулж хийж өгнө.";
 
 export const metadata: Metadata = {
   title,
@@ -32,7 +32,7 @@ export default function AutomationPage() {
               Шөнийн 2 цагт ч <span className="text-accent-strong">хариулдаг худалдагч</span>
             </h1>
             <p className="mx-auto mt-5 max-w-xl text-[16px] leading-relaxed text-text sm:text-lg">
-              Messenger, Instagram-д 24/7 хариулж, захиалгыг автоматаар бүртгэнэ. Доор өөрөө туршаад үз.
+              Таны хуудсанд тохируулж хийж өгнө — Messenger, Instagram-д 24/7 хариулж, захиалгыг бүртгэнэ. Доорх демог туршаад үз.
             </p>
           </div>
           <div className="mt-10">
@@ -40,7 +40,7 @@ export default function AutomationPage() {
           </div>
           <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
             <Link href="/order?service=automation" className="btn-primary">
-              Чатбот захиалах
+              Чатбот хийлгэх
             </Link>
             <a href="#plans" className="btn-ghost">
               Багц үзэх

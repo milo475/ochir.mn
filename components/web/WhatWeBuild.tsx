@@ -5,7 +5,7 @@ import { ShopMock } from "@/components/visuals/ShopMock";
 const kinds: { name: string; time: string; lead: string; items: string[] }[] = [
   {
     name: "Landing",
-    time: "3 ажлын өдөр",
+    time: "1–2 хоног",
     lead: "Бизнесээ танилцуулж, Messenger руу хөтлөх нэг хуудас.",
     items: ["Домэйн (.mn эсвэл .com)", "Хостинг, SSL", "Гар утсанд тохирсон загвар", "Messenger, утасны товч", "Google-д харагдах SEO тохиргоо"],
   },

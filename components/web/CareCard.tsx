@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Reveal } from "@/components/Reveal";
+import { PRICE } from "@/data/prices";
 
-/** "Дараа нь юу болох вэ" — сарын хариуцлагын үйлчилгээ */
+/** "Дараа нь юу болох вэ" — сарын төлбөрт багтах хариуцлага (2026-12-03: вэб зөвхөн сарын төлбөртэй) */
 const items = [
   { t: "Хостинг, домэйн, SSL", d: "Сунгалт, нөөц хуулбар, аюулгүй байдлын шинэчлэлт" },
   { t: "Засвар", d: "Текст, зураг, үнэ солих — сард тогтсон цагийн хүрээнд" },
@@ -19,15 +20,15 @@ export function CareCard() {
               Нээсний дараа ч бид хариуцна
             </h2>
             <p className="mt-4 text-[15px] leading-relaxed text-muted sm:text-base">
-              Сарын хариуцлагын үйлчилгээ — сайт тань үргэлж ажиллаж, шинэ хэвээр байна. Та зөвхөн бизнестээ анхаарна.
+              Сарын төлбөрт багтана — сайт тань үргэлж ажиллаж, шинэ хэвээр байна. Та зөвхөн бизнестээ анхаарна.
             </p>
             <p className="mt-6 inline-flex items-baseline gap-2 rounded-lg border border-line px-4 py-2.5">
               <span className="text-sm text-muted">Сар бүр ·</span>
-              <span className="font-semibold text-ink">Үнийн санал</span>
+              <span className="font-semibold text-ink">{PRICE.web.landing}-с</span>
             </p>
             <div className="mt-6">
               <Link href="/order?service=web" className="btn-primary">
-                Хариуцлагын үйлчилгээ асуух
+                Сайт захиалах
               </Link>
             </div>
           </div>

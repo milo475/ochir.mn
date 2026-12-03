@@ -7,21 +7,25 @@ import { Reveal } from "./Reveal";
 
 /**
  * Үйлчилгээний хуудсан дээрх үнийн хэсэг (#plans) — hero-гийн шууд дараа.
- * Хүргэлт: нэг үнэ + хажууд нь нэмэлт үйлчилгээ (DeliveryOffer). Вэб, автоматжуулалт: багцын картууд.
+ * Хүргэлт: нэг үнэ + хажууд нь нэмэлт үйлчилгээ (DeliveryOffer). Вэб (сарын төлбөр), автоматжуулалт (үнийн санал): багцын картууд.
  */
 export function PlansSection({ service }: { service: ServiceSlug }) {
   const delivery = service === "delivery";
+  const web = service === "web";
   return (
     <section id="plans" aria-labelledby="plans-title" className="container-page mt-16 scroll-mt-24 sm:mt-24">
       <Reveal className="flex flex-wrap items-end justify-between gap-4">
         <div className="max-w-2xl">
           <h2 id="plans-title" className="text-[28px] font-bold leading-tight tracking-tight sm:text-4xl">
-            {delivery ? "Үнэ" : "Багц"}
+            {delivery || web ? "Үнэ" : "Багц"}
           </h2>
           {delivery && (
             <p className="mt-4 text-[16px] leading-relaxed text-muted sm:text-lg">
               1 хүргэлт — {PRICE.delivery}. Нэмэлт үйлчилгээг хэрэгтэйгээ л сонгоно.
             </p>
+          )}
+          {web && (
+            <p className="mt-4 text-[16px] leading-relaxed text-muted sm:text-lg">Сарын төлбөртэй — төлбөрийг сар бүр авна.</p>
           )}
         </div>
         {!delivery && (

@@ -17,14 +17,14 @@ const doors: { slug: ServiceSlug; label: string; situation: string; text: string
     slug: "web",
     label: "Вэб & систем",
     situation: "Instagram-аас гадуур ч захиалга авмаар бол",
-    text: "QPay-тэй онлайн дэлгүүр эсвэл 3 хоногт бэлэн landing хуудас.",
+    text: `QPay-тэй онлайн дэлгүүр эсвэл 1–2 хоногт бэлэн landing хуудас. Сарын төлбөртэй — ${PRICE.web.landing}-с.`,
     link: "Вэб & системийн хуудас",
   },
   {
     slug: "automation",
     label: "AI автоматжуулалт",
     situation: "Шөнийн 2 цагт ч чатад хариулмаар бол",
-    text: "FB/IG чатад 24/7 хариулж, захиалгыг автоматаар бүртгэнэ.",
+    text: "FB/IG хуудсанд тань тохируулж чатбот хийж өгнө — асуултад 24/7 хариулж, захиалгыг бүртгэдэг.",
     link: "Автоматжуулалтын хуудас",
   },
 ];
