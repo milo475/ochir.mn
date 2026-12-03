@@ -126,7 +126,7 @@ export const faqCategories: FaqCategory[] = [
     items: [
       {
         q: "Вэб сайтын үнэ хэд вэ?",
-        a: `Сарын төлбөртэй: Landing ${PRICE.web.landing}, Онлайн дэлгүүр ${PRICE.web.shop}, Систем ${PRICE.web.system} / сар. Төлбөрийг сар бүр авна.`,
+        a: `Сарын төлбөртэй: Landing ${PRICE.web.landing}, Онлайн дэлгүүр ${PRICE.web.shop}, Систем ${PRICE.web.system} / сар. Төлбөрийг сар бүр авна. Хостинг, SSL, сард тогтсон цагийн засвар сарын төлбөрт багтана.`,
       },
       {
         q: "Landing хуудас үнэхээр 1–2 хоногт бэлэн болох уу?",
