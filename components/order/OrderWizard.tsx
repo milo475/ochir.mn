@@ -16,6 +16,7 @@ import { addonIds, addons, getAddon, type AddonId } from "@/data/addons";
 import { PHONE_RE } from "@/lib/order-schema";
 import { AddonIcon } from "@/components/AddonIcon";
 import { ServiceIcon } from "@/components/ServiceIcon";
+import { subscriptionJoinUrl } from "@/lib/site";
 
 const STEPS = ["Үйлчилгээ", "Багц", "Мэдээлэл", "Баталгаажуулах"] as const;
 
@@ -241,6 +242,14 @@ export function OrderWizard() {
                     );
                   })}
                 </div>
+                {selected.includes("subscription") && (
+                  <p className="mt-3 rounded-xl border border-line bg-bg p-3.5 text-sm leading-relaxed">
+                    Давтан хүргэлтэд онлайнаар шууд бүртгүүлж болно — эхний сарын төлбөрөө QPay-ээр төлмөгц линк тань үүснэ.{" "}
+                    <a href={subscriptionJoinUrl} className="link font-medium">
+                      Одоо бүртгүүлэх
+                    </a>
+                  </p>
+                )}
 
                 <fieldset className="mt-8">
                   <legend className="text-[15px] font-semibold">

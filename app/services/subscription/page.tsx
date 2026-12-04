@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { TalkEnd } from "@/components/TalkEnd";
 import { PlansSection } from "@/components/PlansSection";
@@ -9,6 +8,7 @@ import { HowItWorks } from "@/components/subscription/HowItWorks";
 import { PhoneDemo } from "@/components/subscription/PhoneDemo";
 import { WhoDoesWhat } from "@/components/subscription/WhoDoesWhat";
 import { PRICE } from "@/data/prices";
+import { subscriptionJoinUrl } from "@/lib/site";
 
 const title = "Давтан хүргэлт";
 const description = `Сар бүр авдаг барааг тань худалдан авагч нэг удаа бүртгүүлнэ — хүргэлт бүрийн өмнө SMS-ээр QPay-ийн төлбөрийн линк очиж, төлсөн бол хүргэнэ. Мөнгө шууд таны QPay-д. ${PRICE.subscription} / сар.`;
@@ -39,9 +39,9 @@ export default function SubscriptionPage() {
               </p>
               <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-muted">Мөнгө шууд таны QPay-д орно.</p>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-                <Link href="/order?service=subscription" className="btn-primary">
+                <a href={subscriptionJoinUrl} className="btn-primary">
                   Давтан хүргэлт нээх
-                </Link>
+                </a>
                 <a href="#plans" className="btn-ghost">
                   Үнэ үзэх
                 </a>
@@ -58,7 +58,11 @@ export default function SubscriptionPage() {
       <GoodFit />
       <WhoDoesWhat />
       <ServiceFaq category="subscription" title="Давтан хүргэлтийн асуулт" />
-      <TalkEnd text="Ямар бараа зардгаа бичээд илгээ — 24 цагийн дотор холбогдоно." href="/order?service=subscription" />
+      <TalkEnd
+        text="Бүртгүүлээд эхний сарын төлбөрөө QPay-ээр төлмөгц линк тань шууд үүснэ. Асуух зүйл байвал бичээрэй."
+        href={subscriptionJoinUrl}
+        cta="Бүртгүүлэх"
+      />
     </>
   );
 }

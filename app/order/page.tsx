@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { OrderWizard } from "@/components/order/OrderWizard";
+import { subscriptionJoinUrl } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Захиалга өгөх",
@@ -8,7 +10,9 @@ export const metadata: Metadata = {
   openGraph: { title: "Захиалга өгөх | Ochir", url: "/order" },
 };
 
-export default function OrderPage() {
+export default function OrderPage({ searchParams }: { searchParams: { service?: string | string[] } }) {
+  // Давтан хүргэлт — захиалгын хүсэлтийн оронд дэлгүүр өөрөө бүртгүүлж, QPay-ээр төлөөд шууд эхэлнэ
+  if (searchParams.service === "subscription") redirect(subscriptionJoinUrl);
   return (
     <div className="container-page py-10 sm:py-16">
       <div className="mx-auto mb-8 max-w-3xl">

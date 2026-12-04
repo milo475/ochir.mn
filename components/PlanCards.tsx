@@ -58,13 +58,19 @@ export function PlanCards({ service }: { service: ServiceSlug }) {
               </p>
               {p.priceNote && <p className="mt-2 text-xs text-muted">{p.priceNote}</p>}
 
-              <Link
-                href={`/order?service=${p.service}&plan=${p.id}`}
-                className={`${p.highlight ? "btn-primary" : "btn-ghost"} mt-6 w-full`}
-                aria-label={`${p.name} багцаар захиалах`}
-              >
-                Энэ багцаар захиалах
-              </Link>
+              {p.cta ? (
+                <a href={p.cta.href} className="btn-primary mt-6 w-full">
+                  {p.cta.label}
+                </a>
+              ) : (
+                <Link
+                  href={`/order?service=${p.service}&plan=${p.id}`}
+                  className={`${p.highlight ? "btn-primary" : "btn-ghost"} mt-6 w-full`}
+                  aria-label={`${p.name} багцаар захиалах`}
+                >
+                  Энэ багцаар захиалах
+                </Link>
+              )}
 
               <hr className="my-6 border-line" />
 

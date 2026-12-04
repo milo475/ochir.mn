@@ -1,3 +1,4 @@
+import { subscriptionJoinUrl } from "@/lib/site";
 import { PRICE } from "./prices";
 
 /**
@@ -20,6 +21,8 @@ export interface Package {
   /** Үнийн доорх жижиг тайлбар */
   priceNote?: string;
   highlight?: boolean;
+  /** Картын товч: захиалгын хүсэлтийн оронд өөр газар (жишээ нь өөрөө бүртгүүлэх) */
+  cta?: { href: string; label: string };
 }
 
 export interface Service {
@@ -156,6 +159,8 @@ export const packages: Package[] = [
     ],
     priceFrom: `${PRICE.subscription} / сар`,
     priceNote: `Ochir-оор хүргүүлбэл 1 хүргэлт ${PRICE.delivery} тусдаа`,
+    // Захиалгын хүсэлт биш — дэлгүүр өөрөө бүртгүүлж, QPay-ээр төлөөд шууд эхэлнэ
+    cta: { href: subscriptionJoinUrl, label: "Бүртгүүлэх" },
   },
   // Вэб — зөвхөн сарын төлбөр (2026-12-03), data/prices.ts-ийн WEB_MONTHLY
   {

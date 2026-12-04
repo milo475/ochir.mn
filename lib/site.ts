@@ -11,3 +11,11 @@ export const instagramDmUrl = "https://ig.me/m/ochir.service";
 export const instagramHandle = "@ochir.service";
 export const phone = "6606-6688";
 export const phoneHref = "tel:+97666066688";
+
+/**
+ * Давтан хүргэлтэд дэлгүүр ӨӨРӨӨ нэгдэх хуудас (Ochir-ийн систем): бүртгүүлж,
+ * 69 900₮-ийг QPay-ээр төлмөгц нэвтрэх эрх, линк нь автоматаар үүснэ.
+ */
+export const subscriptionJoinUrl = (
+  process.env.NEXT_PUBLIC_SUBSCRIPTION_JOIN_URL || "https://web-production-49fd9a28.up.railway.app/join"
+).replace(/\/$/, "");
