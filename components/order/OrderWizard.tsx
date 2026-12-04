@@ -77,6 +77,8 @@ export function OrderWizard() {
   }, [step]);
 
   const hasDelivery = selected.includes("delivery");
+  // Зөвхөн давтан хүргэлт — хүсэлтийн оронд системд шууд бүртгүүлнэ (линк тэнд үүснэ)
+  const joinOnly = selected.length === 1 && selected[0] === "subscription" && addonSel.length === 0;
 
   function toggleService(slug: ServiceSlug) {
     setSelected((prev) => (prev.includes(slug) ? prev.filter((s) => s !== slug) : serviceSlugs.filter((s) => s === slug || prev.includes(s))));
@@ -244,10 +246,17 @@ export function OrderWizard() {
                 </div>
                 {selected.includes("subscription") && (
                   <p className="mt-3 rounded-xl border border-line bg-bg p-3.5 text-sm leading-relaxed">
-                    Давтан хүргэлтэд онлайнаар шууд бүртгүүлж болно — эхний сарын төлбөрөө QPay-ээр төлмөгц линк тань үүснэ.{" "}
-                    <a href={subscriptionJoinUrl} className="link font-medium">
-                      Одоо бүртгүүлэх
-                    </a>
+                    {joinOnly ? (
+                      "Давтан хүргэлтэд Ochir-ийн системд шууд бүртгүүлнэ. Эхний сарын төлбөр баталгаажмагц нэвтрэх эрх, худалдан авагчдад илгээх линк тань үүснэ."
+                    ) : (
+                      <>
+                        Давтан хүргэлтийн линкээ авахын тулд системд тусад нь бүртгүүлнэ —{" "}
+                        <a href={subscriptionJoinUrl} className="link font-medium">
+                          Одоо бүртгүүлэх
+                        </a>
+                        . Бусад үйлчилгээний хүсэлтээ энд үргэлжлүүлээрэй.
+                      </>
+                    )}
                   </p>
                 )}
 
@@ -444,7 +453,11 @@ export function OrderWizard() {
         ) : (
           <span />
         )}
-        {step < 3 ? (
+        {step === 0 && joinOnly ? (
+          <a href={subscriptionJoinUrl} className="btn-primary min-w-[140px]">
+            Бүртгүүлэх
+          </a>
+        ) : step < 3 ? (
           <button type="button" className="btn-primary min-w-[140px]" onClick={() => go(step + 1)}>
             Үргэлжлүүлэх
           </button>
