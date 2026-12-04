@@ -37,7 +37,7 @@ export default function SubscriptionPage() {
                 Муурны хоол, живх, ус, гоо сайхан — сар бүр авдаг барааг худалдан авагч тань нэг удаа бүртгүүлнэ. Хүргэлт бүрийн өмнө түүнд SMS-ээр
                 төлбөрийн линк очно, төлсөн бол хүргэнэ.
               </p>
-              <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-muted">Мөнгө шууд таны QPay-д орно. Ochir мөнгө барихгүй.</p>
+              <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-muted">Мөнгө шууд таны QPay-д орно.</p>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row">
                 <Link href="/order?service=subscription" className="btn-primary">
                   Давтан хүргэлт нээх

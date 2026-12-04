@@ -118,7 +118,7 @@ export function PhoneDemo() {
               <p className="mt-1.5 text-sm">Энэ өдөр хүргэнэ.</p>
               <Receipt />
               <p className="mt-4 rounded-xl bg-accent-soft px-4 py-3 text-sm text-ink">
-                {tg(TOTAL)} шууд <span className="font-semibold">{SHOP}</span>-ын QPay-д орлоо. Ochir мөнгө барихгүй.
+                {tg(TOTAL)} шууд <span className="font-semibold">{SHOP}</span>-ын QPay-д орлоо.
               </p>
             </div>
           )}
