@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { ServiceSlug } from "@/data/packages";
+import { packagesFor, type ServiceSlug } from "@/data/packages";
 import { PRICE } from "@/data/prices";
 import { DeliveryOffer } from "./DeliveryOffer";
 import { PlanCards } from "./PlanCards";
@@ -12,12 +12,15 @@ import { Reveal } from "./Reveal";
 export function PlansSection({ service }: { service: ServiceSlug }) {
   const delivery = service === "delivery";
   const web = service === "web";
+  const sub = service === "subscription";
+  // Нэг багцтай бол харьцуулах зүйлгүй
+  const single = packagesFor(service).length === 1;
   return (
     <section id="plans" aria-labelledby="plans-title" className="container-page mt-16 scroll-mt-24 sm:mt-24">
       <Reveal className="flex flex-wrap items-end justify-between gap-4">
         <div className="max-w-2xl">
           <h2 id="plans-title" className="text-[28px] font-bold leading-tight tracking-tight sm:text-4xl">
-            {delivery || web ? "Үнэ" : "Багц"}
+            {delivery || web || sub ? "Үнэ" : "Багц"}
           </h2>
           {delivery && (
             <p className="mt-4 text-[16px] leading-relaxed text-muted sm:text-lg">
@@ -27,8 +30,13 @@ export function PlansSection({ service }: { service: ServiceSlug }) {
           {web && (
             <p className="mt-4 text-[16px] leading-relaxed text-muted sm:text-lg">Сарын төлбөртэй — төлбөрийг сар бүр авна.</p>
           )}
+          {sub && (
+            <p className="mt-4 text-[16px] leading-relaxed text-muted sm:text-lg">
+              Дэлгүүрт сарын тогтмол төлбөр. Худалдан авагчийн төлбөр шууд таны QPay-д орно.
+            </p>
+          )}
         </div>
-        {!delivery && (
+        {!delivery && !single && (
           <Link href={`/pricing?tab=${service}`} className="text-sm link">
             Харьцуулах <span aria-hidden="true">→</span>
           </Link>

@@ -1,7 +1,7 @@
 export const SITE_NAME = "Ochir";
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://ochir.mn").replace(/\/$/, "");
 export const SITE_DESCRIPTION =
-  "Улаанбаатарын онлайн дэлгүүр, жижиг бизнест зориулсан хүргэлт, вэб сайт, AI автоматжуулалтын багц үйлчилгээ.";
+  "Улаанбаатарын онлайн дэлгүүр, жижиг бизнест зориулсан хүргэлт, давтан хүргэлт, вэб сайт, AI автоматжуулалтын багц үйлчилгээ.";
 
 // Холбоо барих
 export const messengerUrl = "https://m.me/100081803454757";

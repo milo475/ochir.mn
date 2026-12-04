@@ -10,8 +10,8 @@ export const PHONE_RE = /^(\+?976)?[\s-]?\d{4}[\s-]?\d{4}$/;
 export const orderSchema = z
   .object({
     // Үндсэн үйлчилгээ (багцтай) болон нэмэлт үйлчилгээ — аль нэгээс нь дор хаяж нэгийг сонгоно
-    services: z.array(slugEnum).max(3).default([]),
-    packages: z.array(z.string()).max(3).default([]),
+    services: z.array(slugEnum).max(serviceSlugs.length).default([]),
+    packages: z.array(z.string()).max(serviceSlugs.length).default([]),
     addons: z.array(addonEnum).max(addonIds.length).default([]),
     businessName: z.string().trim().min(2, "Бизнесийн нэрээ оруулна уу").max(120),
     socialLink: z.string().trim().min(3, "Instagram/Facebook линкээ оруулна уу").max(300),

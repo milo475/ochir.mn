@@ -14,9 +14,12 @@ export const WEB_MONTHLY = {
   system: 400000,
 } as const;
 
-/** 7000 → "7 000₮" */
+/** Давтан хүргэлт — дэлгүүрийн сарын төлбөр (2026-12-04) */
+export const SUBSCRIPTION_MONTHLY = 69900;
+
+/** 7000 → "7 000₮" — мянгатын зай нь тасрахгүй зай (U+00A0): үнэ хоёр мөрөнд хуваагдахгүй */
 export function tg(n: number): string {
-  return `${String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ")}₮`;
+  return `${String(n).replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0")}₮`;
 }
 
 /** Бэлэн мөрүүд */
@@ -29,4 +32,6 @@ export const PRICE = {
     shop: tg(WEB_MONTHLY.shop),
     system: tg(WEB_MONTHLY.system),
   },
+  /** Давтан хүргэлтийн сарын төлбөр — "69 900₮" (нэгжгүй) */
+  subscription: tg(SUBSCRIPTION_MONTHLY),
 } as const;

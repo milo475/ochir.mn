@@ -7,6 +7,7 @@ export const DELIVERY_FOOTNOTE = "Бэлэн мөнгө цуглуулахгүй
 /** Багц бүрийн доорх нэг мөр нөхцөл */
 const FOOTNOTE: Record<ServiceSlug, string> = {
   delivery: DELIVERY_FOOTNOTE,
+  subscription: "Танд QPay merchant эрх хэрэгтэй · худалдан авагчийн төлбөр шууд таны QPay-д орно",
   web: "Хүлээлгэн өгсөн өдрөөс сар бүр урьдчилж төлнө · хостинг, засвар багтана",
   automation: "FB/IG админ эрх хэрэгтэй",
 };
@@ -31,10 +32,11 @@ export function Check() {
 /** Subscription маягийн багцын картууд — data/packages.ts-ээс */
 export function PlanCards({ service }: { service: ServiceSlug }) {
   const pkgs = packagesFor(service);
+  const one = pkgs.length === 1;
   const two = pkgs.length === 2;
   return (
     <div>
-      <ul className={`grid gap-6 ${two ? "mx-auto max-w-3xl md:grid-cols-2" : "md:grid-cols-3"}`}>
+      <ul className={`grid gap-6 ${one ? "mx-auto max-w-md" : two ? "mx-auto max-w-3xl md:grid-cols-2" : "md:grid-cols-3"}`}>
         {pkgs.map((p) => {
           const price = splitPrice(p);
           return (

@@ -4,7 +4,7 @@ import { PRICE } from "@/data/prices";
 import { Reveal } from "@/components/Reveal";
 import { AddonsStrip } from "./AddonsStrip";
 
-/** Нүүрний "3 хаалга" — дэлгэрэнгүйг тус тусын хуудас руу */
+/** Нүүрний "хаалганууд" — дэлгэрэнгүйг тус тусын хуудас руу */
 const doors: { slug: ServiceSlug; label: string; situation: string; text: string; link: string }[] = [
   {
     slug: "delivery",
@@ -12,6 +12,13 @@ const doors: { slug: ServiceSlug; label: string; situation: string; text: string
     situation: "Өдөрт 15+ захиалгатай, хүргэлтийн жолоочгүй бол",
     text: `Төлбөр нь баталгаажсан захиалгыг тань бид өдөртөө хүргэнэ — барааг дэлгүүрээс тань авна. 1 хүргэлт ${PRICE.delivery}.`,
     link: "Хүргэлтийн хуудас",
+  },
+  {
+    slug: "subscription",
+    label: "Давтан хүргэлт",
+    situation: "Сар бүр авдаг бараа зардаг бол",
+    text: `Худалдан авагч тань нэг удаа бүртгүүлнэ — хүргэлт бүрийн өмнө SMS-ээр QPay-ээр төлж авна. ${PRICE.subscription} / сар.`,
+    link: "Давтан хүргэлтийн хуудас",
   },
   {
     slug: "web",
@@ -37,7 +44,7 @@ export function ServiceDoors() {
           Танд аль нь хэрэгтэй вэ?
         </h2>
       </Reveal>
-      <div className="mt-10 grid gap-4 md:grid-cols-3">
+      <div className="mt-10 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {doors.map((d) => (
           <Reveal key={d.slug} className="min-w-0">
             <Link href={`/services/${d.slug}`} className="card card-hover flex h-full flex-col p-6">

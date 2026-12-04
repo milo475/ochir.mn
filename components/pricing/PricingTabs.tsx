@@ -15,7 +15,12 @@ import { DeliveryOffer } from "@/components/DeliveryOffer";
 import { PlanCards } from "@/components/PlanCards";
 import { ServiceIcon } from "@/components/ServiceIcon";
 
-const TAB_LABEL: Record<ServiceSlug, string> = { delivery: "Хүргэлт", web: "Вэб & систем", automation: "Автоматжуулалт" };
+const TAB_LABEL: Record<ServiceSlug, string> = {
+  delivery: "Хүргэлт",
+  subscription: "Давтан хүргэлт",
+  web: "Вэб & систем",
+  automation: "Автоматжуулалт",
+};
 
 function Cell({ v }: { v: CompareCell }) {
   if (v === true)
@@ -67,7 +72,7 @@ export function PricingTabs({ initial }: { initial: ServiceSlug }) {
 
   return (
     <>
-      <div role="tablist" aria-label="Үйлчилгээ" className="mx-auto mt-8 flex w-full max-w-xl rounded-xl border border-line bg-surface p-1">
+      <div role="tablist" aria-label="Үйлчилгээ" className="mx-auto mt-8 flex w-full max-w-2xl rounded-xl border border-line bg-surface p-1">
         {services.map((s) => {
           const on = s.slug === tab;
           return (
@@ -79,7 +84,7 @@ export function PricingTabs({ initial }: { initial: ServiceSlug }) {
               aria-selected={on}
               aria-controls="pricing-panel"
               onClick={() => select(s.slug)}
-              className={`flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-lg px-2 text-[13px] font-semibold transition-colors sm:text-sm ${
+              className={`flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-lg px-2 text-center text-[13px] font-semibold leading-tight transition-colors sm:text-sm ${
                 on ? "bg-accent text-accent-ink" : "text-text hover:text-ink"
               }`}
             >
@@ -97,7 +102,8 @@ export function PricingTabs({ initial }: { initial: ServiceSlug }) {
         <>
         <PlanCards service={tab} />
 
-        {/* Дэлгэрэнгүй ✓/— хүснэгт — анхдагчаар хаалттай */}
+        {/* Дэлгэрэнгүй ✓/— хүснэгт — анхдагчаар хаалттай (нэг багцтай үйлчилгээнд байхгүй) */}
+        {rows.length > 0 && (
         <details className="group mt-12 rounded-xl border border-line bg-surface">
           <summary className="flex min-h-[56px] cursor-pointer list-none items-center justify-between gap-4 px-5 text-[15px] font-semibold text-ink [&::-webkit-details-marker]:hidden">
             Дэлгэрэнгүй харьцуулах
@@ -175,8 +181,10 @@ export function PricingTabs({ initial }: { initial: ServiceSlug }) {
           </table>
         </div>
         </details>
+        )}
 
         {/* Аль нь надад тохирох вэ? */}
+        {questions.length > 0 && (
         <div className="card mx-auto mt-14 max-w-3xl p-6 sm:p-8">
           <h2 className="text-xl font-bold tracking-tight sm:text-2xl">Аль нь надад тохирох вэ?</h2>
           <p className="mt-1 text-sm text-muted">{questions.length} асуултад хариулбал танд тохирох багцыг санал болгоно.</p>
@@ -228,6 +236,7 @@ export function PricingTabs({ initial }: { initial: ServiceSlug }) {
             )}
           </div>
         </div>
+        )}
         </>
         )}
       </div>
