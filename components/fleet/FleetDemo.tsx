@@ -106,7 +106,7 @@ function DriverView({ stage, onNext }: { stage: Stage; onNext: () => void }) {
           <p className="mt-0.5 text-[15px] leading-snug">ХУД, 11-р хороо, 45-р байр</p>
         </div>
         <p className="mt-4 rounded-xl bg-accent-soft px-4 py-3 text-sm text-ink">
-          Өнөөдөр хүргэсэн 1 · авсан <span className="font-semibold tabular-nums">{tg(ORDER.amount)}</span> — эзэнд шууд харагдана.
+          Өнөөдөр хүргэсэн 1 · авсан <span className="font-semibold tabular-nums">{tg(ORDER.amount)}</span> — танд шууд харагдана.
         </p>
       </div>
     );
