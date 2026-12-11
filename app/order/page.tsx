@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { OrderWizard } from "@/components/order/OrderWizard";
-import { subscriptionJoinUrl } from "@/lib/site";
+import { getPackage, getService } from "@/data/packages";
 
 export const metadata: Metadata = {
   title: "Захиалга өгөх",
@@ -10,9 +10,14 @@ export const metadata: Metadata = {
   openGraph: { title: "Захиалга өгөх | Ochir", url: "/order" },
 };
 
-export default function OrderPage({ searchParams }: { searchParams: { service?: string | string[] } }) {
-  // Давтан хүргэлт — захиалгын хүсэлтийн оронд дэлгүүр өөрөө бүртгүүлж, QPay-ээр төлөөд шууд эхэлнэ
-  if (searchParams.service === "subscription") redirect(subscriptionJoinUrl);
+export default function OrderPage({ searchParams }: { searchParams: { service?: string | string[]; plan?: string | string[] } }) {
+  // Өөрөө нэгддэг үйлчилгээ (давтан хүргэлт, хүргэлтийн апп) — захиалгын хүсэлтийн оронд
+  // бизнес Ochir-ийн системд шууд бүртгүүлж, онлайнаар төлөөд эхэлнэ; сонгосон багц нь дамжина
+  const svc = typeof searchParams.service === "string" ? getService(searchParams.service) : undefined;
+  if (svc?.join) {
+    const pkg = typeof searchParams.plan === "string" ? getPackage(searchParams.plan) : undefined;
+    redirect(pkg?.service === svc.slug && pkg.cta ? pkg.cta.href : svc.join);
+  }
   return (
     <div className="container-page py-10 sm:py-16">
       <div className="mx-auto mb-8 max-w-3xl">

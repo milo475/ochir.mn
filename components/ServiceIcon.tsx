@@ -19,6 +19,14 @@ export function ServiceIcon({ slug, className = "h-6 w-6" }: { slug: ServiceSlug
         <path d="M9 17h6l-2-6H8M13 11l2-4h3M3 9h5v4H3z" />
       </svg>
     );
+  if (slug === "fleet")
+    return (
+      <svg {...common}>
+        <rect x="6" y="2.5" width="12" height="19" rx="2.5" />
+        <path d="M10.5 18.5h3" />
+        <path d="M12 6.3a2.7 2.7 0 0 0-2.7 2.7c0 2 2.7 4.6 2.7 4.6s2.7-2.6 2.7-4.6A2.7 2.7 0 0 0 12 6.3z" />
+      </svg>
+    );
   if (slug === "subscription")
     return (
       <svg {...common}>

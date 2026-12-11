@@ -1,7 +1,7 @@
 export const SITE_NAME = "Ochir";
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://ochir.mn").replace(/\/$/, "");
 export const SITE_DESCRIPTION =
-  "Улаанбаатарын онлайн дэлгүүр, жижиг бизнест зориулсан хүргэлт, давтан хүргэлт, вэб сайт, AI автоматжуулалтын багц үйлчилгээ.";
+  "Улаанбаатарын онлайн дэлгүүр, жижиг бизнест зориулсан хүргэлт, хүргэлтийн апп, давтан хүргэлт, вэб сайт, AI автоматжуулалтын багц үйлчилгээ.";
 
 // Холбоо барих
 export const messengerUrl = "https://m.me/100081803454757";
@@ -19,3 +19,14 @@ export const phoneHref = "tel:+97666066688";
 export const subscriptionJoinUrl = (
   process.env.NEXT_PUBLIC_SUBSCRIPTION_JOIN_URL || "https://web-production-49fd9a28.up.railway.app/join"
 ).replace(/\/$/, "");
+
+/**
+ * Хүргэлтийн апп (2026-12-11) — өөрийн жолоочтой бизнес Ochir-ийн системд
+ * ӨӨРӨӨ бүртгүүлж, эхний сарын төлбөрөө онлайнаар төлмөгц нэвтрэх эрх нь үүснэ.
+ */
+export const fleetJoinUrl = (process.env.NEXT_PUBLIC_FLEET_JOIN_URL || `${subscriptionJoinUrl}/hurgelt`).replace(/\/$/, "");
+
+/** Системийн багцын код — сайтад сонгосон багц бүртгэлийн хуудсанд сонгогдсон ирнэ */
+export type FleetPlanCode = "UP_TO_5" | "UP_TO_15";
+
+export const fleetJoinHref = (plan?: FleetPlanCode) => (plan ? `${fleetJoinUrl}?plan=${plan}` : fleetJoinUrl);

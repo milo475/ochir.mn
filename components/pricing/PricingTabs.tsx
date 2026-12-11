@@ -17,6 +17,7 @@ import { ServiceIcon } from "@/components/ServiceIcon";
 
 const TAB_LABEL: Record<ServiceSlug, string> = {
   delivery: "Хүргэлт",
+  fleet: "Хүргэлтийн апп",
   subscription: "Давтан хүргэлт",
   web: "Вэб & систем",
   automation: "Автоматжуулалт",
@@ -72,7 +73,12 @@ export function PricingTabs({ initial }: { initial: ServiceSlug }) {
 
   return (
     <>
-      <div role="tablist" aria-label="Үйлчилгээ" className="mx-auto mt-8 flex w-full max-w-2xl rounded-xl border border-line bg-surface p-1">
+      {/* 5 үйлчилгээ утсанд нэг мөрөнд багтахгүй — 3 + 2 мөр (6 баганат сүлжээ), md-ээс нэг мөр */}
+      <div
+        role="tablist"
+        aria-label="Үйлчилгээ"
+        className="mx-auto mt-8 grid w-full max-w-3xl grid-cols-6 gap-1 rounded-xl border border-line bg-surface p-1 md:flex md:gap-0"
+      >
         {services.map((s) => {
           const on = s.slug === tab;
           return (
@@ -84,11 +90,11 @@ export function PricingTabs({ initial }: { initial: ServiceSlug }) {
               aria-selected={on}
               aria-controls="pricing-panel"
               onClick={() => select(s.slug)}
-              className={`flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-lg px-2 text-center text-[13px] font-semibold leading-tight transition-colors sm:text-sm ${
+              className={`col-span-2 flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-lg px-2 text-center text-[13px] font-semibold leading-tight transition-colors [&:nth-child(n+4)]:col-span-3 sm:text-sm ${
                 on ? "bg-accent text-accent-ink" : "text-text hover:text-ink"
               }`}
             >
-              <ServiceIcon slug={s.slug} className="hidden h-4 w-4 sm:block" />
+              <ServiceIcon slug={s.slug} className="hidden h-4 w-4 shrink-0 md:block" />
               {TAB_LABEL[s.slug]}
             </button>
           );

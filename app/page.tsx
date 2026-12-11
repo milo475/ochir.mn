@@ -11,7 +11,7 @@ export default function HomePage() {
     name: SITE_NAME,
     url: SITE_URL,
     areaServed: "Улаанбаатар",
-    description: "Хүргэлт, давтан хүргэлт, вэб сайт, AI автоматжуулалтын багц үйлчилгээ",
+    description: "Хүргэлт, хүргэлтийн апп, давтан хүргэлт, вэб сайт, AI автоматжуулалтын багц үйлчилгээ",
   };
   return (
     <>

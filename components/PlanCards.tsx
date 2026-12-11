@@ -7,6 +7,7 @@ export const DELIVERY_FOOTNOTE = "Бэлэн мөнгө цуглуулахгүй
 /** Багц бүрийн доорх нэг мөр нөхцөл */
 const FOOTNOTE: Record<ServiceSlug, string> = {
   delivery: DELIVERY_FOOTNOTE,
+  fleet: "Захиалгын тоо хязгааргүй · хүргэлтээс шимтгэл авахгүй · хүлээн авагчаас авсан мөнгө шууд танд",
   subscription: "Танд QPay merchant эрх хэрэгтэй · худалдан авагчийн төлбөр шууд таны QPay-д орно",
   web: "Хүлээлгэн өгсөн өдрөөс сар бүр урьдчилж төлнө · хостинг, засвар багтана",
   automation: "FB/IG админ эрх хэрэгтэй",

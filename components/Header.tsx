@@ -29,7 +29,8 @@ export function Header() {
           <span className="text-lg font-semibold leading-none text-ink">Ochir</span>
         </Link>
         <div className="flex items-center gap-6">
-          <nav className="hidden items-center gap-6 text-sm lg:flex" aria-label="Үндсэн цэс">
+          {/* 8 цэс 1024px-д багтахгүй (2 мөр болдог) — бүтэн цэс xl-ээс, түүнээс доош гамбургер */}
+          <nav className="hidden items-center gap-6 text-sm xl:flex" aria-label="Үндсэн цэс">
             {nav.map((n) => {
               const on = isActive(pathname, n.href);
               return (
@@ -37,7 +38,7 @@ export function Header() {
                   key={n.href}
                   href={n.href}
                   aria-current={on ? "page" : undefined}
-                  className={`border-b-2 py-1 transition-colors hover:text-ink ${on ? "border-accent text-ink" : "border-transparent text-text"}`}
+                  className={`whitespace-nowrap border-b-2 py-1 transition-colors hover:text-ink ${on ? "border-accent text-ink" : "border-transparent text-text"}`}
                 >
                   {n.label}
                 </Link>
@@ -49,7 +50,7 @@ export function Header() {
           </Link>
           <button
             type="button"
-            className="-mr-2 grid h-11 w-11 place-items-center text-ink lg:hidden"
+            className="-mr-2 grid h-11 w-11 place-items-center text-ink xl:hidden"
             aria-expanded={open}
             aria-controls="mobile-nav"
             aria-label={open ? "Цэс хаах" : "Цэс нээх"}
@@ -64,7 +65,7 @@ export function Header() {
       {open && (
         <nav
           id="mobile-nav"
-          className="fixed inset-x-0 bottom-0 top-16 z-50 overflow-y-auto bg-surface lg:hidden"
+          className="fixed inset-x-0 bottom-0 top-16 z-50 overflow-y-auto bg-surface xl:hidden"
           aria-label="Гар утасны цэс"
         >
           <div className="container-page flex flex-col py-6">

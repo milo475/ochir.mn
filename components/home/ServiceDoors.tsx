@@ -14,6 +14,13 @@ const doors: { slug: ServiceSlug; label: string; situation: string; text: string
     link: "Хүргэлтийн хуудас",
   },
   {
+    slug: "fleet",
+    label: "Хүргэлтийн апп",
+    situation: "Өөрийн жолоочтой, хэн хаана явааг мэдмээр бол",
+    text: `Захиалгаа жолоочдоо өгнө — жолооч утсаараа хүргэж, хүлээн авагч линкээр хянана. ${PRICE.fleet.upTo5} / сараас.`,
+    link: "Хүргэлтийн аппын хуудас",
+  },
+  {
     slug: "subscription",
     label: "Давтан хүргэлт",
     situation: "Сар бүр авдаг бараа зардаг бол",
@@ -44,9 +51,10 @@ export function ServiceDoors() {
           Танд аль нь хэрэгтэй вэ?
         </h2>
       </Reveal>
-      <div className="mt-10 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        {doors.map((d) => (
-          <Reveal key={d.slug} className="min-w-0">
+      {/* Хүргэлтийн хоёр сонголт (бид хүргэнэ / та өөрийн жолоочоор) эхний мөрөнд хосоороо, бусад нь доор гурвуулаа */}
+      <div className="mt-10 grid gap-4 md:grid-cols-2 lg:grid-cols-6">
+        {doors.map((d, i) => (
+          <Reveal key={d.slug} className={`min-w-0 ${i < 2 ? "lg:col-span-3" : i === doors.length - 1 ? "md:col-span-2 lg:col-span-2" : "lg:col-span-2"}`}>
             <Link href={`/services/${d.slug}`} className="card card-hover flex h-full flex-col p-6">
               <span className="text-sm text-muted">{d.label}</span>
               <span className="mt-2 text-xl font-bold leading-snug tracking-tight text-ink">{d.situation}</span>

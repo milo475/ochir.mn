@@ -16,9 +16,16 @@ import { addonIds, addons, getAddon, type AddonId } from "@/data/addons";
 import { PHONE_RE } from "@/lib/order-schema";
 import { AddonIcon } from "@/components/AddonIcon";
 import { ServiceIcon } from "@/components/ServiceIcon";
-import { subscriptionJoinUrl } from "@/lib/site";
 
 const STEPS = ["Үйлчилгээ", "Багц", "Мэдээлэл", "Баталгаажуулах"] as const;
+
+/** Ганцаараа сонгоход: хүсэлтийн оронд системд шууд бүртгүүлнэ */
+const JOIN_NOTE: Partial<Record<ServiceSlug, string>> = {
+  subscription:
+    "Давтан хүргэлтэд Ochir-ийн системд шууд бүртгүүлнэ. Эхний сарын төлбөр баталгаажмагц нэвтрэх эрх, худалдан авагчдад илгээх линк тань үүснэ.",
+  fleet:
+    "Хүргэлтийн аппад Ochir-ийн системд шууд бүртгүүлнэ. Эхний сарын төлбөр баталгаажмагц нэвтрэх эрх тань үүснэ — жолоочоо нэмээд шууд эхэлнэ.",
+};
 
 interface Info {
   businessName: string;
@@ -77,8 +84,10 @@ export function OrderWizard() {
   }, [step]);
 
   const hasDelivery = selected.includes("delivery");
-  // Зөвхөн давтан хүргэлт — хүсэлтийн оронд системд шууд бүртгүүлнэ (линк тэнд үүснэ)
-  const joinOnly = selected.length === 1 && selected[0] === "subscription" && addonSel.length === 0;
+  // Өөрөө нэгддэг үйлчилгээ (давтан хүргэлт, хүргэлтийн апп) ганцаараа бол хүсэлтийн оронд системд шууд бүртгүүлнэ
+  const joinServices = services.filter((s) => s.join && selected.includes(s.slug));
+  const joinHref = selected.length === 1 && addonSel.length === 0 ? joinServices[0]?.join : undefined;
+  const joinOnly = !!joinHref;
 
   function toggleService(slug: ServiceSlug) {
     setSelected((prev) => (prev.includes(slug) ? prev.filter((s) => s !== slug) : serviceSlugs.filter((s) => s === slug || prev.includes(s))));
@@ -244,21 +253,21 @@ export function OrderWizard() {
                     );
                   })}
                 </div>
-                {selected.includes("subscription") && (
-                  <p className="mt-3 rounded-xl border border-line bg-bg p-3.5 text-sm leading-relaxed">
+                {joinServices.map((s) => (
+                  <p key={s.slug} className="mt-3 rounded-xl border border-line bg-bg p-3.5 text-sm leading-relaxed">
                     {joinOnly ? (
-                      "Давтан хүргэлтэд Ochir-ийн системд шууд бүртгүүлнэ. Эхний сарын төлбөр баталгаажмагц нэвтрэх эрх, худалдан авагчдад илгээх линк тань үүснэ."
+                      JOIN_NOTE[s.slug]
                     ) : (
                       <>
-                        Давтан хүргэлтийн линкээ авахын тулд системд тусад нь бүртгүүлнэ —{" "}
-                        <a href={subscriptionJoinUrl} className="link font-medium">
+                        <span className="font-medium text-ink">{s.title}</span>: Ochir-ийн системд тусад нь бүртгүүлнэ —{" "}
+                        <a href={s.join} className="link font-medium">
                           Одоо бүртгүүлэх
                         </a>
                         . Бусад үйлчилгээний хүсэлтээ энд үргэлжлүүлээрэй.
                       </>
                     )}
                   </p>
-                )}
+                ))}
 
                 <fieldset className="mt-8">
                   <legend className="text-[15px] font-semibold">
@@ -454,7 +463,7 @@ export function OrderWizard() {
           <span />
         )}
         {step === 0 && joinOnly ? (
-          <a href={subscriptionJoinUrl} className="btn-primary min-w-[140px]">
+          <a href={joinHref} className="btn-primary min-w-[140px]">
             Бүртгүүлэх
           </a>
         ) : step < 3 ? (

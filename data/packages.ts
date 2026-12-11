@@ -1,4 +1,4 @@
-import { subscriptionJoinUrl } from "@/lib/site";
+import { fleetJoinHref, fleetJoinUrl, subscriptionJoinUrl } from "@/lib/site";
 import { PRICE } from "./prices";
 
 /**
@@ -6,7 +6,7 @@ import { PRICE } from "./prices";
  * (жишээ: "7 000₮ / 1 хүргэлт", "50 000₮ / сар"). `null` үед "Үнийн санал" гэж харагдана.
  */
 
-export type ServiceSlug = "delivery" | "subscription" | "web" | "automation";
+export type ServiceSlug = "delivery" | "fleet" | "subscription" | "web" | "automation";
 
 export interface Package {
   id: string;
@@ -37,6 +37,11 @@ export interface Service {
   stepsTitle?: string;
   /** Алхмуудын доорх жижиг тэмдэглэл */
   stepsNote?: string;
+  /**
+   * Өөрөө нэгддэг үйлчилгээ: захиалгын хүсэлтийн оронд Ochir-ийн системд шууд
+   * бүртгүүлж, онлайнаар төлөөд эхэлнэ (/order?service=… энд шилжинэ)
+   */
+  join?: string;
 }
 
 export const services: Service[] = [
@@ -63,6 +68,28 @@ export const services: Service[] = [
     stepsNote: "Бид бэлэн мөнгө цуглуулдаггүй — төлбөр таны болон харилцагчийн хооронд шууд явагдана.",
   },
   {
+    slug: "fleet",
+    title: "Хүргэлтийн апп",
+    short: "Өөрийн жолоочтой бол: захиалгаа жолоочдоо өгч, хэн хаана явааг, хэдийг хүргэснийг нэг дороос харна.",
+    description:
+      "Өөрийн жолоочтой бизнест зориулсан программ. Захиалгаа оруулаад жолоочдоо өгнө — жолооч утсандаа линкээр нээгээд хүргэнэ, хүлээн авагч хүргэлтээ линкээр хянана. Хүргэлтийг та өөрийн жолоочоор хийнэ; бид программыг сараар өгнө.",
+    seoDescription:
+      "Өөрийн жолоочтой бизнесийн хүргэлтийн апп: жолоочийн апп (татах шаардлагагүй), хүлээн авагчийн хянах линк, газрын зураг, өдрийн тайлан. Сарын төлбөртэй.",
+    benefits: [
+      { title: "Жолоочийн апп", text: "Жолооч линкээр утсандаа нээнэ — апп татах, нууц үг хэрэггүй." },
+      { title: "Хянах линк", text: "Хүлээн авагч өмнө нь хэдэн хүргэлт байгаа, жолооч хаана явааг харна." },
+      { title: "Өдрийн тайлан", text: "Жолооч бүр хэдийг хүргэж, хэдэн төгрөг авсныг нэг дороос." },
+    ],
+    steps: [
+      "Бүртгүүлээд эхний сарын төлбөрөө онлайнаар төлнө",
+      "Жолоочоо нэмж, линкийг нь илгээнэ",
+      "Захиалгаа оруулж, жолоочдоо өгнө",
+      "Хүргэлтийн явц, тайлангаа харна",
+    ],
+    stepsTitle: "Хэрхэн ажилладаг",
+    join: fleetJoinUrl,
+  },
+  {
     slug: "subscription",
     title: "Давтан хүргэлт",
     short: "Сар бүр авдаг барааг тань худалдан авагч нэг удаа бүртгүүлээд, хүргэлт бүрийн өмнө SMS-ээр төлж авдаг болно.",
@@ -82,6 +109,7 @@ export const services: Service[] = [
       "Төлсөн захиалгыг хүргэнэ",
     ],
     stepsTitle: "Хэрхэн ажилладаг",
+    join: subscriptionJoinUrl,
   },
   {
     slug: "web",
@@ -142,6 +170,34 @@ export const packages: Package[] = [
       "Чатаар 24/7 дэмжлэг",
     ],
     priceFrom: `${PRICE.delivery} / 1 хүргэлт`,
+  },
+  // Хүргэлтийн апп — жолоочийн тоогоор сарын төлбөр (2026-12-11), data/prices.ts-ийн FLEET_MONTHLY.
+  // Захиалгын хүсэлт биш — бизнес өөрөө бүртгүүлж, онлайнаар төлөөд шууд эхэлнэ (сонгосон багц нь бүртгэлд сонгогдсон ирнэ)
+  {
+    id: "fleet-5",
+    service: "fleet",
+    name: "1–5 жолооч",
+    tagline: "Жижиг баг",
+    features: [
+      "5 хүртэл идэвхтэй жолооч",
+      "Захиалгын тоо хязгааргүй",
+      "Жолоочийн апп — утсандаа линкээр, нууц үггүй",
+      "Хүлээн авагчид хянах линк",
+      "Газрын зураг дээр жолооч, захиалга",
+      "Өдрийн тайлан: хүргэсэн, чадаагүй, авсан мөнгө",
+    ],
+    priceFrom: `${PRICE.fleet.upTo5} / сар`,
+    cta: { href: fleetJoinHref("UP_TO_5"), label: "Бүртгүүлэх" },
+  },
+  {
+    id: "fleet-15",
+    service: "fleet",
+    name: "6–15 жолооч",
+    tagline: "Өсөж буй баг",
+    includes: "1–5 жолоочийн бүх боломж, дээр нь:",
+    features: ["15 хүртэл идэвхтэй жолооч", "Жолооч нэмэгдэхэд багцаа өөрөө солино"],
+    priceFrom: `${PRICE.fleet.upTo15} / сар`,
+    cta: { href: fleetJoinHref("UP_TO_15"), label: "Бүртгүүлэх" },
   },
   // Давтан хүргэлт — дэлгүүрийн сарын төлбөр (2026-12-04), data/prices.ts-ийн SUBSCRIPTION_MONTHLY
   {
@@ -247,6 +303,8 @@ export interface CompareRow {
 export const compareRows: Record<ServiceSlug, CompareRow[]> = {
   // Хүргэлт нэг үнэтэй тул харьцуулах хүснэгт, сонгогч байхгүй (/pricing-д DeliveryOffer харагдана)
   delivery: [],
+  // Хүргэлтийн апп: багцууд зөвхөн жолоочийн тоогоор ялгаатай — хүснэгт хэрэггүй
+  fleet: [],
   // Давтан хүргэлт нэг багцтай — харьцуулах зүйлгүй
   subscription: [],
   web: [
@@ -281,6 +339,7 @@ export interface PickerQuestion {
 
 export const pickerQuestions: Record<ServiceSlug, PickerQuestion[]> = {
   delivery: [],
+  fleet: [],
   subscription: [],
   web: [
     {

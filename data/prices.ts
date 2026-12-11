@@ -17,6 +17,12 @@ export const WEB_MONTHLY = {
 /** Давтан хүргэлт — дэлгүүрийн сарын төлбөр (2026-12-04) */
 export const SUBSCRIPTION_MONTHLY = 69900;
 
+/** Хүргэлтийн апп — жолоочийн тоогоор сарын төлбөр (2026-12-11; Ochir систем — fleet-plans.ts-тэй тааруулна) */
+export const FLEET_MONTHLY = {
+  upTo5: 200000,
+  upTo15: 350000,
+} as const;
+
 /** 7000 → "7 000₮" — мянгатын зай нь тасрахгүй зай (U+00A0): үнэ хоёр мөрөнд хуваагдахгүй */
 export function tg(n: number): string {
   return `${String(n).replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0")}₮`;
@@ -34,4 +40,9 @@ export const PRICE = {
   },
   /** Давтан хүргэлтийн сарын төлбөр — "69 900₮" (нэгжгүй) */
   subscription: tg(SUBSCRIPTION_MONTHLY),
+  /** Хүргэлтийн аппын сарын төлбөр — "200 000₮" (нэгжгүй) */
+  fleet: {
+    upTo5: tg(FLEET_MONTHLY.upTo5),
+    upTo15: tg(FLEET_MONTHLY.upTo15),
+  },
 } as const;

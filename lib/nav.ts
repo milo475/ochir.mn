@@ -2,6 +2,7 @@
 export const mainNav = [
   { href: "/", label: "Нүүр" },
   { href: "/services/delivery", label: "Хүргэлт" },
+  { href: "/services/fleet", label: "Хүргэлтийн апп" },
   { href: "/services/subscription", label: "Давтан хүргэлт" },
   { href: "/services/web", label: "Вэб & систем" },
   { href: "/services/automation", label: "AI автоматжуулалт" },
