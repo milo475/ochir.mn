@@ -21,6 +21,10 @@ export function H2({ id, children }: { id?: string; children: React.ReactNode })
   return <h2 id={id} className="!mt-10 scroll-mt-24 text-xl font-bold tracking-tight text-ink sm:text-2xl">{children}</h2>;
 }
 
+export function H3({ children }: { children: React.ReactNode }) {
+  return <h3 className="!mt-7 text-lg font-semibold tracking-tight text-ink">{children}</h3>;
+}
+
 export function List({ children, ordered = false }: { children: React.ReactNode; ordered?: boolean }) {
   const cls = `space-y-2 pl-5 marker:text-muted ${ordered ? "list-decimal" : "list-disc"}`;
   return ordered ? <ol className={cls}>{children}</ol> : <ul className={cls}>{children}</ul>;

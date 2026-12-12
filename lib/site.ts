@@ -1,5 +1,8 @@
 export const SITE_NAME = "Ochir";
-export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://ochir.mn").replace(/\/$/, "");
+// canonical, og:url, sitemap энэ хаягаар. ochir.mn домэйн хараахан Ochir-ийнх биш (12/12-нд тэнд өөр сайт
+// гарч, /privacy нь 404 байсан) — og:url тийшээ заавал Facebook линкийн preview-г тэр хаягаас авна.
+// Домэйн авч холбомогц NEXT_PUBLIC_SITE_URL тавих эсвэл энд солих (системийн frontend/src/lib/site.js-тэй хамт).
+export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://ochir-production.up.railway.app").replace(/\/$/, "");
 export const SITE_DESCRIPTION =
   "Улаанбаатарын онлайн дэлгүүр, жижиг бизнест зориулсан хүргэлт, хүргэлтийн апп, давтан хүргэлт, вэб сайт, AI автоматжуулалтын багц үйлчилгээ.";
 
