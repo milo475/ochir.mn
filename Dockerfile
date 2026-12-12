@@ -12,7 +12,7 @@ COPY prisma ./prisma
 RUN pnpm install --frozen-lockfile
 
 FROM base AS build
-ARG NEXT_PUBLIC_SITE_URL=https://ochir.mn
+ARG NEXT_PUBLIC_SITE_URL=https://ochirservice.com
 ENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .

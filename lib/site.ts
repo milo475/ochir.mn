@@ -1,8 +1,8 @@
 export const SITE_NAME = "Ochir";
-// canonical, og:url, sitemap энэ хаягаар. ochir.mn домэйн хараахан Ochir-ийнх биш (12/12-нд тэнд өөр сайт
-// гарч, /privacy нь 404 байсан) — og:url тийшээ заавал Facebook линкийн preview-г тэр хаягаас авна.
-// Домэйн авч холбомогц NEXT_PUBLIC_SITE_URL тавих эсвэл энд солих (системийн frontend/src/lib/site.js-тэй хамт).
-export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://ochir-production.up.railway.app").replace(/\/$/, "");
+// canonical, og:url, sitemap энэ хаягаар. Домэйн: ochirservice.com (12/12, Cloudflare → Railway; Railway-д
+// NEXT_PUBLIC_SITE_URL нь build-ийн үед уншигдана). ochir.mn нь Ochir-ийнх БИШ — тийш холбохгүй.
+// www болон хуучин Railway хаягийг middleware.ts энэ домэйн руу шилжүүлнэ.
+export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://ochirservice.com").replace(/\/$/, "");
 export const SITE_DESCRIPTION =
   "Улаанбаатарын онлайн дэлгүүр, жижиг бизнест зориулсан хүргэлт, хүргэлтийн апп, давтан хүргэлт, вэб сайт, AI автоматжуулалтын багц үйлчилгээ.";
 
@@ -20,7 +20,7 @@ export const phoneHref = "tel:+97666066688";
  * 69 900₮-ийг QPay-ээр төлмөгц нэвтрэх эрх, линк нь автоматаар үүснэ.
  */
 export const subscriptionJoinUrl = (
-  process.env.NEXT_PUBLIC_SUBSCRIPTION_JOIN_URL || "https://web-production-49fd9a28.up.railway.app/join"
+  process.env.NEXT_PUBLIC_SUBSCRIPTION_JOIN_URL || "https://app.ochirservice.com/join"
 ).replace(/\/$/, "");
 
 /**

@@ -53,7 +53,7 @@ BASE_URL=http://localhost:3210 pnpm screenshot   # screenshots/ хавтас р�
 | `DATABASE_URL` | тийм | PostgreSQL холболт |
 | `ADMIN_PASSWORD` | тийм | `/admin` нууц үг (урт, санамсаргүй үг ашиглана) |
 | `ORDER_WEBHOOK_URL` | үгүй | Шинэ захиалгын мэдэгдэл. Telegram: `https://api.telegram.org/bot<TOKEN>/sendMessage?chat_id=<CHAT_ID>`. Бусад webhook-д `{ text, order }` JSON илгээнэ. |
-| `NEXT_PUBLIC_SITE_URL` | үгүй | Үндсэн хаяг (анхдагч `https://ochir.mn`), OG болон sitemap-д ашиглана. Build хийх үед уншина. |
+| `NEXT_PUBLIC_SITE_URL` | үгүй | Үндсэн хаяг (анхдагч `https://ochirservice.com`), canonical, OG болон sitemap-д ашиглана. Build хийх үед уншина (Dockerfile-ийн `ARG`). |
 
 ### Telegram bot тохируулах
 
@@ -72,15 +72,26 @@ Webhook алдаа гарсан ч захиалга хадгалагдана, а
    - `DATABASE_URL` = `${{Postgres.DATABASE_URL}}` (reference variable)
    - `ADMIN_PASSWORD` = урт нууц үг (production-ий нууц үг Railway env дээр байгаа — Railway → ochir → Variables)
    - `ORDER_WEBHOOK_URL` = (заавал биш) Telegram URL
-   - `NEXT_PUBLIC_SITE_URL` = `https://ochir.mn`
+   - `NEXT_PUBLIC_SITE_URL` = `https://ochirservice.com`
 5. Deploy эхэлнэ. Контейнер асахдаа `prisma migrate deploy`-г өөрөө ажиллуулж хүснэгтүүдийг үүсгэнэ, дараа нь `next start`-ыг Railway-ийн `PORT` дээр асаана.
 6. **Settings → Networking → Generate Domain**-оор түр домэйн авч шалгана.
 
-### ochir.mn домэйн холбох
+### Домэйн: ochirservice.com (12/12)
 
-1. Railway → service → **Settings → Networking → Custom Domain** → `ochir.mn` (мөн `www.ochir.mn`) нэмнэ.
-2. Railway өгсөн CNAME (болон шаардлагатай бол TXT) бичлэгийг домэйн бүртгэгчийн DNS тохиргоонд нэмнэ. Root домэйнд CNAME хийх боломжгүй бүртгэгч бол ALIAS/ANAME эсвэл Cloudflare DNS ашиглана.
-3. SSL сертификатыг Railway автоматаар үүсгэнэ.
+Домэйн Cloudflare Registrar дээр, DNS нь Cloudflare-т. `ochir.mn` нь Ochir-ийнх **биш** (тэнд өөр сайт) — тийш холбохгүй.
+
+| Хаяг | Railway service | Cloudflare DNS |
+| --- | --- | --- |
+| `ochirservice.com` | ochir (энэ сайт) | CNAME → Railway-ийн өгсөн `*.up.railway.app`, Proxied |
+| `www.ochirservice.com` | ochir | CNAME, Proxied — `middleware.ts` үндсэн домэйн руу 308 |
+| `app.ochirservice.com` | ochir-delivery → web (port 8080) | CNAME, Proxied |
+
+1. Railway → service → **Settings → Networking → Custom Domain**-оор хаягаа нэмэхэд Railway CNAME болон `_railway-verify` TXT бичлэг өгнө.
+2. Cloudflare → DNS → Records: CNAME-уудыг **Proxied**, TXT-үүдийг **DNS only** гэж нэмнэ.
+3. Cloudflare → **SSL/TLS → Full** (Full (strict) биш — Railway-ийн зөвлөмж; эс бөгөөс redirect давталт гарна).
+4. Railway-ийн `NEXT_PUBLIC_SITE_URL=https://ochirservice.com` (build-ийн үед уншина), системийн api-д `PUBLIC_APP_URL=https://app.ochirservice.com`, `OCHIR_SITE_URL=https://ochirservice.com`.
+
+Хуучин `ochir-production.up.railway.app` хаяг ажилласаар; хуудас үзэх хүсэлтийг `middleware.ts` шинэ домэйн руу шилжүүлнэ (`/api`, `/_next`-ийг хөндөхгүй).
 
 ## Анхаарах
 

@@ -16,9 +16,9 @@ export const metadata: Metadata = {
 
 export default function TermsPage() {
   return (
-    <LegalPage href="/terms" title="Үйлчилгээний нөхцөл" updated="2026-12-11">
+    <LegalPage href="/terms" title="Үйлчилгээний нөхцөл" updated="2026-12-12">
       <p>
-        Эдгээр нөхцөл нь Ochir-ийн ochir.mn сайт, чат, Ochir системээр үзүүлэх үйлчилгээнд хамаарна. Дэлгүүртэй байгуулсан бичгийн гэрээ байвал тэр
+        Эдгээр нөхцөл нь Ochir-ийн ochirservice.com сайт, чат, Ochir системээр үзүүлэх үйлчилгээнд хамаарна. Дэлгүүртэй байгуулсан бичгийн гэрээ байвал тэр
         гэрээ давуу үйлчилнэ; энэ хуудас нь нийтэд зориулсан үндсэн нөхцөл юм.
       </p>
 

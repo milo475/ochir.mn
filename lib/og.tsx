@@ -62,7 +62,7 @@ export async function renderOg({ title, subtitle, tag }: { title: string; subtit
           <span style={{ color: "#0D0D0D" }}>Хүргэлт</span>
           <span style={{ color: "#FF6B2C" }}>→</span>
           <span style={{ color: "#0D0D0D" }}>Тайлан</span>
-          <span style={{ marginLeft: "auto" }}>ochir.mn</span>
+          <span style={{ marginLeft: "auto" }}>ochirservice.com</span>
         </div>
       </div>
     ),
