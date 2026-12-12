@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { isActive, mainNav as nav } from "@/lib/nav";
+import { isActive, isNavActive, mainNav as nav } from "@/lib/nav";
 
 export function Header() {
   const pathname = usePathname();
@@ -29,10 +29,10 @@ export function Header() {
           <span className="text-lg font-semibold leading-none text-ink">Ochir</span>
         </Link>
         <div className="flex items-center gap-6">
-          {/* 8 цэс 1024px-д багтахгүй (2 мөр болдог) — бүтэн цэс xl-ээс, түүнээс доош гамбургер */}
-          <nav className="hidden items-center gap-6 text-sm xl:flex" aria-label="Үндсэн цэс">
+          {/* 12/12-оос 5 цэс (үйлчилгээ 2 бүлэг болсон) — 1024px-д багтана, түүнээс доош гамбургер */}
+          <nav className="hidden items-center gap-6 text-sm lg:flex" aria-label="Үндсэн цэс">
             {nav.map((n) => {
-              const on = isActive(pathname, n.href);
+              const on = isNavActive(pathname, n);
               return (
                 <Link
                   key={n.href}
@@ -50,7 +50,7 @@ export function Header() {
           </Link>
           <button
             type="button"
-            className="-mr-2 grid h-11 w-11 place-items-center text-ink xl:hidden"
+            className="-mr-2 grid h-11 w-11 place-items-center text-ink lg:hidden"
             aria-expanded={open}
             aria-controls="mobile-nav"
             aria-label={open ? "Цэс хаах" : "Цэс нээх"}
@@ -65,23 +65,45 @@ export function Header() {
       {open && (
         <nav
           id="mobile-nav"
-          className="fixed inset-x-0 bottom-0 top-16 z-50 overflow-y-auto bg-surface xl:hidden"
+          className="fixed inset-x-0 bottom-0 top-16 z-50 overflow-y-auto bg-surface lg:hidden"
           aria-label="Гар утасны цэс"
         >
           <div className="container-page flex flex-col py-6">
-            {nav.map((n) => {
-              const on = isActive(pathname, n.href);
-              return (
+            {/* Бүлэг бол гарчиг + доор нь 3 үйлчилгээ шууд — утсанд нэг товшилтоор хүрнэ */}
+            {nav.map((n) =>
+              n.group ? (
+                <div key={n.href} className="border-b border-line py-4">
+                  <p className="text-sm font-semibold text-muted">{n.label}</p>
+                  <ul className="mt-2">
+                    {n.group.items.map((it) => {
+                      const on = isActive(pathname, it.href);
+                      return (
+                        <li key={it.href}>
+                          <Link
+                            href={it.href}
+                            aria-current={on ? "page" : undefined}
+                            className={`block py-2 text-xl font-semibold ${on ? "text-ink underline decoration-accent decoration-2 underline-offset-8" : "text-text"}`}
+                          >
+                            {it.label}
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              ) : (
                 <Link
                   key={n.href}
                   href={n.href}
-                  aria-current={on ? "page" : undefined}
-                  className={`border-b border-line py-4 text-2xl font-semibold ${on ? "text-ink underline decoration-accent decoration-2 underline-offset-8" : "text-text"}`}
+                  aria-current={isActive(pathname, n.href) ? "page" : undefined}
+                  className={`border-b border-line py-4 text-2xl font-semibold ${
+                    isActive(pathname, n.href) ? "text-ink underline decoration-accent decoration-2 underline-offset-8" : "text-text"
+                  }`}
                 >
                   {n.label}
                 </Link>
-              );
-            })}
+              ),
+            )}
             <Link href="/order" className="btn-primary mt-8">
               Захиалга өгөх
             </Link>

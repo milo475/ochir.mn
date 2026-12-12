@@ -25,7 +25,7 @@ export default function AutomationPage() {
     <>
       <section className="relative overflow-hidden">
         <div className="container-page relative pt-8 sm:pt-12">
-          <Breadcrumb items={[{ href: "/services/automation", label: "AI автоматжуулалт" }]} />
+          <Breadcrumb jsonLdOnly items={[{ href: "/services/web", label: "Вэб & AI" }, { href: "/services/automation", label: "AI автоматжуулалт" }]} />
           {/* Демо нь hero өөрөө — текст дээр, чат голд */}
           <div className="mx-auto mt-10 max-w-2xl text-center">
             <h1 className="text-balance text-[34px] font-bold leading-[1.08] tracking-tight sm:text-5xl lg:text-[52px]">

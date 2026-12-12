@@ -18,6 +18,8 @@ export interface WorkItem {
   url: string | null;
   /** Картын доорх жижиг тэмдэглэл */
   note?: string;
+  /** Систем (портал, админ, захиалгын систем) — «Систем» хуудсанд харагдана (12/12) */
+  system?: true;
 }
 
 export const work: WorkItem[] = [
@@ -37,6 +39,7 @@ export const work: WorkItem[] = [
     status: "soon",
     name: "Өмгөөллийн стратеги",
     tag: "Харилцагчийн төсөл",
+    system: true,
     summary: "Хуулийн фирмийн нүүр сайт + харилцагчийн портал + админ.",
     image: "/work/law-firm.png",
     // Түр нуусан — домэйн (umguulugch.com) бэлэн болмогц холбоно
@@ -48,6 +51,7 @@ export const work: WorkItem[] = [
     status: "live",
     name: "Ochir систем",
     tag: "Бидний систем",
+    system: true,
     summary:
       "Манай өөрийн захиалга, хүргэлтийн систем — хүргэлтийн харилцагч бүр үүгээр захиалгаа оруулж, тайлангаа авна.",
     image: "/work/ursgal.png",
@@ -87,4 +91,7 @@ export const work: WorkItem[] = [
 ];
 
 export const liveWork = work.filter((w) => w.kind === "live");
+/** «Вэб сайт» хуудсанд: нүүр сайттай ажлууд (Ochir систем зөвхөн «Систем»-д) */
+export const liveSites = liveWork.filter((w) => w.slug !== "ursgal");
+export const liveSystems = liveWork.filter((w) => w.system);
 export const demoWork = work.filter((w) => w.kind === "demo");

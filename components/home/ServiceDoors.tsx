@@ -1,47 +1,60 @@
 import Link from "next/link";
-import type { ServiceSlug } from "@/data/packages";
 import { PRICE } from "@/data/prices";
 import { Reveal } from "@/components/Reveal";
+import { serviceGroups, type ServiceGroup } from "@/lib/nav";
 import { AddonsStrip } from "./AddonsStrip";
 
-/** Нүүрний "хаалганууд" — дэлгэрэнгүйг тус тусын хуудас руу */
-const doors: { slug: ServiceSlug; label: string; situation: string; text: string; link: string }[] = [
-  {
-    slug: "delivery",
-    label: "Хүргэлт",
-    situation: "Өдөрт 15+ захиалгатай, хүргэлтийн жолоочгүй бол",
-    text: `Төлбөр нь баталгаажсан захиалгыг тань бид өдөртөө хүргэнэ — барааг дэлгүүрээс тань авна. 1 хүргэлт ${PRICE.delivery}.`,
-    link: "Хүргэлтийн хуудас",
-  },
-  {
-    slug: "fleet",
-    label: "Хүргэлтийн апп",
-    situation: "Өөрийн жолоочтой, хэн хаана явааг мэдмээр бол",
-    text: `Захиалгаа жолоочдоо өгнө — жолооч утсаараа хүргэж, хүлээн авагч линкээр хянана. ${PRICE.fleet.upTo5} / сараас.`,
-    link: "Хүргэлтийн аппын хуудас",
-  },
-  {
-    slug: "subscription",
-    label: "Давтан хүргэлт",
-    situation: "Сар бүр авдаг бараа зардаг бол",
-    text: `Худалдан авагч тань нэг удаа бүртгүүлнэ — хүргэлт бүрийн өмнө SMS-ээр QPay-ээр төлж авна. ${PRICE.subscription} / сар.`,
-    link: "Давтан хүргэлтийн хуудас",
-  },
-  {
-    slug: "web",
-    label: "Вэб & систем",
-    situation: "Instagram-аас гадуур ч захиалга авмаар бол",
-    text: `QPay-тэй онлайн дэлгүүр эсвэл 1–2 хоногт бэлэн landing хуудас. Сарын төлбөртэй — ${PRICE.web.landing}-с.`,
-    link: "Вэб & системийн хуудас",
-  },
-  {
-    slug: "automation",
-    label: "AI автоматжуулалт",
-    situation: "Шөнийн 2 цагт ч чатад хариулмаар бол",
-    text: "FB/IG хуудсанд тань тохируулж чатбот хийж өгнө — асуултад 24/7 хариулж, захиалгыг бүртгэдэг.",
-    link: "Автоматжуулалтын хуудас",
-  },
-];
+/** Нүүрний "хаалганууд" — 2 бүлэг × 3 (12/12), дэлгэрэнгүйг тус тусын хуудас руу */
+type Door = { href: string; label: string; situation: string; text: string; link: string };
+
+const doors: Record<ServiceGroup["id"], Door[]> = {
+  delivery: [
+    {
+      href: "/services/delivery",
+      label: "Хүргэлт",
+      situation: "Өдөрт 15+ захиалгатай, хүргэлтийн жолоочгүй бол",
+      text: `Төлбөр нь баталгаажсан захиалгыг тань бид өдөртөө хүргэнэ — барааг дэлгүүрээс тань авна. 1 хүргэлт ${PRICE.delivery}.`,
+      link: "Хүргэлтийн хуудас",
+    },
+    {
+      href: "/services/fleet",
+      label: "Хүргэлтийн апп",
+      situation: "Өөрийн жолоочтой, хэн хаана явааг мэдмээр бол",
+      text: `Захиалгаа жолоочдоо өгнө — жолооч утсаараа хүргэж, хүлээн авагч линкээр хянана. ${PRICE.fleet.upTo5} / сараас.`,
+      link: "Хүргэлтийн аппын хуудас",
+    },
+    {
+      href: "/services/subscription",
+      label: "Давтан хүргэлт",
+      situation: "Сар бүр авдаг бараа зардаг бол",
+      text: `Худалдан авагч тань нэг удаа бүртгүүлнэ — хүргэлт бүрийн өмнө SMS-ээр QPay-ээр төлж авна. ${PRICE.subscription} / сар.`,
+      link: "Давтан хүргэлтийн хуудас",
+    },
+  ],
+  digital: [
+    {
+      href: "/services/web",
+      label: "Вэб сайт",
+      situation: "Instagram-аас гадуур ч захиалга авмаар бол",
+      text: `QPay-тэй онлайн дэлгүүр эсвэл 1–2 хоногт бэлэн landing хуудас. Сарын төлбөртэй — ${PRICE.web.landing}-с.`,
+      link: "Вэб сайтын хуудас",
+    },
+    {
+      href: "/services/system",
+      label: "Систем",
+      situation: "Захиалга, үлдэгдлээ Excel, дэвтэрт хөтөлж байвал",
+      text: `Захиалга, агуулах, ажилтны эрх, тайланг нэг системд — утаснаас ч харна. ${PRICE.web.system} / сар.`,
+      link: "Системийн хуудас",
+    },
+    {
+      href: "/services/automation",
+      label: "AI автоматжуулалт",
+      situation: "Шөнийн 2 цагт ч чатад хариулмаар бол",
+      text: "FB/IG хуудсанд тань тохируулж чатбот хийж өгнө — асуултад 24/7 хариулж, захиалгыг бүртгэдэг.",
+      link: "Автоматжуулалтын хуудас",
+    },
+  ],
+};
 
 export function ServiceDoors() {
   return (
@@ -51,22 +64,29 @@ export function ServiceDoors() {
           Танд аль нь хэрэгтэй вэ?
         </h2>
       </Reveal>
-      {/* Хүргэлтийн хоёр сонголт (бид хүргэнэ / та өөрийн жолоочоор) эхний мөрөнд хосоороо, бусад нь доор гурвуулаа */}
-      <div className="mt-10 grid gap-4 md:grid-cols-2 lg:grid-cols-6">
-        {doors.map((d, i) => (
-          <Reveal key={d.slug} className={`min-w-0 ${i < 2 ? "lg:col-span-3" : i === doors.length - 1 ? "md:col-span-2 lg:col-span-2" : "lg:col-span-2"}`}>
-            <Link href={`/services/${d.slug}`} className="card card-hover flex h-full flex-col p-6">
-              <span className="text-sm text-muted">{d.label}</span>
-              <span className="mt-2 text-xl font-bold leading-snug tracking-tight text-ink">{d.situation}</span>
-              <span className="mt-3 flex-1 text-[15px] leading-relaxed">{d.text}</span>
-              <span className="mt-6 self-start text-sm link">
-                {d.link} →
-              </span>
-            </Link>
+      {serviceGroups.map((g, gi) => (
+        <div key={g.id} className={gi === 0 ? "mt-10" : "mt-14"}>
+          <Reveal>
+            <h3 className="text-lg font-bold tracking-tight text-ink">{g.label}</h3>
           </Reveal>
-        ))}
-      </div>
-      <AddonsStrip />
+          <ul className="mt-4 grid gap-4 md:grid-cols-3">
+            {doors[g.id].map((d) => (
+              <Reveal key={d.href} as="li" className="min-w-0">
+                <Link href={d.href} className="card card-hover flex h-full flex-col p-6">
+                  <span className="text-sm text-muted">{d.label}</span>
+                  <span className="mt-2 text-xl font-bold leading-snug tracking-tight text-ink">{d.situation}</span>
+                  <span className="mt-3 flex-1 text-[15px] leading-relaxed">{d.text}</span>
+                  <span className="mt-6 self-start text-sm link">
+                    {d.link} →
+                  </span>
+                </Link>
+              </Reveal>
+            ))}
+          </ul>
+          {/* Хүргэлтийн нэмэлт үйлчилгээ — хүргэлтийн бүлгийн доор */}
+          {g.id === "delivery" && <AddonsStrip />}
+        </div>
+      ))}
     </section>
   );
 }

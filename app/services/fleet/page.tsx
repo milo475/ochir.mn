@@ -25,7 +25,7 @@ export default function FleetPage() {
     <>
       <section className="relative overflow-hidden">
         <div className="container-page relative pt-8 sm:pt-12">
-          <Breadcrumb items={[{ href: "/services/fleet", label: "Хүргэлтийн апп" }]} />
+          <Breadcrumb jsonLdOnly items={[{ href: "/services/delivery", label: "Хүргэлт" }, { href: "/services/fleet", label: "Хүргэлтийн апп" }]} />
           {/* Текст зүүн талд, нэг захиалга гурван утсан дээр — баруун талд */}
           <div className="mt-8 grid gap-10 lg:grid-cols-[1.1fr_1fr] lg:items-start lg:gap-12">
             <div className="lg:pt-10">

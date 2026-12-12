@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Reveal } from "@/components/Reveal";
-import { demoWork, liveWork, type WorkItem } from "@/data/work";
+import { demoWork, liveSites, liveSystems, type WorkItem } from "@/data/work";
 
 /**
  * /services/web — жишээ ажлууд 2 хэсэгт:
@@ -9,18 +9,23 @@ import { demoWork, liveWork, type WorkItem } from "@/data/work";
  *  #demo — бэлэн демо загварууд (kind: "demo"), өөр дэвсгэр дээр
  * Хэсэг бүрийн картууд scroll-д орж ирэхэд тус тусдаа stagger-аар гарна.
  */
-export function WorkGrid() {
+/** `variant="system"` — «Систем» хуудсанд зөвхөн ажиллаж буй системүүд, демогүй (12/12) */
+export function WorkGrid({ variant = "web" }: { variant?: "web" | "system" }) {
+  const system = variant === "system";
+  const live = system ? liveSystems : liveSites;
   return (
     <>
       <section id="live" aria-labelledby="live-title" className="container-page mt-16 scroll-mt-24 sm:mt-24">
         <Reveal className="max-w-2xl">
           <h2 id="live-title" className="text-[28px] font-bold leading-tight tracking-tight sm:text-4xl">
-            Ажиллаж байгаа сайтууд
+            {system ? "Ажиллаж байгаа системүүд" : "Ажиллаж байгаа сайтууд"}
           </h2>
-          <p className="mt-3 text-[16px] leading-relaxed text-muted">Бодит харилцагчид, бодит захиалга өдөр бүр.</p>
+          <p className="mt-3 text-[16px] leading-relaxed text-muted">
+            {system ? "Өдөр бүрийн захиалга, хүргэлт, харилцагчийн ажил эдгээр дээр явж байна." : "Бодит харилцагчид, бодит захиалга өдөр бүр."}
+          </p>
         </Reveal>
-        <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {liveWork.map((w) => (
+        <div className={`mt-10 grid gap-5 sm:grid-cols-2 ${live.length >= 3 ? "lg:grid-cols-3" : ""}`}>
+          {live.map((w) => (
             <Reveal key={w.slug} className="min-w-0">
               <WorkCard w={w} sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" />
             </Reveal>
@@ -28,6 +33,7 @@ export function WorkGrid() {
         </div>
       </section>
 
+      {!system && (
       <section id="demo" aria-labelledby="demo-title" className="mt-16 scroll-mt-16 border-y border-line bg-surface py-14 sm:mt-24 sm:py-20">
         <div className="container-page">
           <Reveal className="max-w-2xl">
@@ -52,6 +58,7 @@ export function WorkGrid() {
           </Reveal>
         </div>
       </section>
+      )}
     </>
   );
 }

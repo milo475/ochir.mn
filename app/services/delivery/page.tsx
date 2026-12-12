@@ -25,7 +25,7 @@ export default function DeliveryPage() {
     <>
       <section className="relative overflow-hidden">
         <div className="container-page relative pt-8 sm:pt-12">
-          <Breadcrumb items={[{ href: "/services/delivery", label: "Хүргэлт" }]} />
+          <Breadcrumb jsonLdOnly items={[{ href: "/services/delivery", label: "Хүргэлт" }]} />
           <div className="mt-8 grid items-center gap-6 lg:grid-cols-[1fr_1.15fr] lg:gap-10">
             <div>
               <h1 className="text-balance text-[34px] font-bold leading-[1.08] tracking-tight sm:text-5xl lg:text-[52px]">

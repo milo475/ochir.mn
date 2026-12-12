@@ -25,7 +25,7 @@ export default function SubscriptionPage() {
     <>
       <section className="relative overflow-hidden">
         <div className="container-page relative pt-8 sm:pt-12">
-          <Breadcrumb items={[{ href: "/services/subscription", label: "Давтан хүргэлт" }]} />
+          <Breadcrumb jsonLdOnly items={[{ href: "/services/delivery", label: "Хүргэлт" }, { href: "/services/subscription", label: "Давтан хүргэлт" }]} />
           {/* Текст зүүн талд, худалдан авагчийн утсан дээрх демо баруун талд */}
           <div className="mt-8 grid gap-10 lg:grid-cols-[1.1fr_1fr] lg:items-start lg:gap-12">
             <div className="lg:pt-10">

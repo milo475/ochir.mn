@@ -30,9 +30,12 @@ export function Check() {
   );
 }
 
-/** Subscription маягийн багцын картууд — data/packages.ts-ээс */
-export function PlanCards({ service }: { service: ServiceSlug }) {
-  const pkgs = packagesFor(service);
+/**
+ * Subscription маягийн багцын картууд — data/packages.ts-ээс.
+ * `ids` — зөвхөн эдгээр багц (вэб: «Вэб сайт» хуудсанд landing + дэлгүүр, «Систем» хуудсанд систем)
+ */
+export function PlanCards({ service, ids }: { service: ServiceSlug; ids?: string[] }) {
+  const pkgs = packagesFor(service).filter((p) => !ids || ids.includes(p.id));
   const one = pkgs.length === 1;
   const two = pkgs.length === 2;
   return (

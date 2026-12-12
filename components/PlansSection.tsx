@@ -9,13 +9,13 @@ import { Reveal } from "./Reveal";
  * Үйлчилгээний хуудсан дээрх үнийн хэсэг (#plans) — hero-гийн шууд дараа.
  * Хүргэлт: нэг үнэ + хажууд нь нэмэлт үйлчилгээ (DeliveryOffer). Вэб (сарын төлбөр), автоматжуулалт (үнийн санал): багцын картууд.
  */
-export function PlansSection({ service }: { service: ServiceSlug }) {
+export function PlansSection({ service, ids }: { service: ServiceSlug; ids?: string[] }) {
   const delivery = service === "delivery";
   const web = service === "web";
   const sub = service === "subscription";
   const fleet = service === "fleet";
   // Нэг багцтай бол харьцуулах зүйлгүй
-  const single = packagesFor(service).length === 1;
+  const single = packagesFor(service).filter((p) => !ids || ids.includes(p.id)).length === 1;
   return (
     <section id="plans" aria-labelledby="plans-title" className="container-page mt-16 scroll-mt-24 sm:mt-24">
       <Reveal className="flex flex-wrap items-end justify-between gap-4">
@@ -49,7 +49,7 @@ export function PlansSection({ service }: { service: ServiceSlug }) {
           </Link>
         )}
       </Reveal>
-      <Reveal className="mt-10">{delivery ? <DeliveryOffer /> : <PlanCards service={service} />}</Reveal>
+      <Reveal className="mt-10">{delivery ? <DeliveryOffer /> : <PlanCards service={service} ids={ids} />}</Reveal>
     </section>
   );
 }

@@ -11,9 +11,10 @@ import { WhatWeBuild } from "@/components/web/WhatWeBuild";
 import { WorkGrid } from "@/components/web/WorkGrid";
 import { PRICE } from "@/data/prices";
 
-const title = "Вэб сайт & систем";
+// «Вэб & AI» бүлгийн 1-р таб (12/12) — систем нь /services/system руу салсан
+const title = "Вэб сайт";
 const description =
-  `Landing хуудас 1–2 хоногт, QPay-тэй онлайн дэлгүүр, захиалга/агуулахын дотоод систем — сарын төлбөртэй, ${PRICE.web.landing}-с. Хостинг, засвар сарын төлбөрт багтана — нээсний дараа ч бид хариуцна.`;
+  `Landing хуудас 1–2 хоногт, QPay-тэй онлайн дэлгүүр — сарын төлбөртэй, ${PRICE.web.landing}-с. Хостинг, засвар сарын төлбөрт багтана — нээсний дараа ч бид хариуцна.`;
 
 export const metadata: Metadata = {
   title,
@@ -27,7 +28,7 @@ export default function WebPage() {
     <>
       <section className="relative overflow-hidden">
         <div className="container-page relative pt-8 sm:pt-12">
-          <Breadcrumb items={[{ href: "/services/web", label: "Вэб & систем" }]} />
+          <Breadcrumb jsonLdOnly items={[{ href: "/services/web", label: "Вэб сайт" }]} />
           {/* Хүргэлтийн хуудаснаас ялгаатай: дүрслэл зүүн талд, текст баруун талд */}
           <div className="mt-8 grid items-center gap-6 lg:grid-cols-[1.15fr_1fr] lg:gap-10">
             <div className="canvas order-2 p-2 sm:p-4 lg:order-1">
@@ -35,7 +36,7 @@ export default function WebPage() {
             </div>
             <div className="order-1 lg:order-2">
               <p className="inline-flex items-center rounded-full border border-line px-3 py-1 text-xs text-muted">
-                Landing · Онлайн дэлгүүр · Систем
+                Landing · Онлайн дэлгүүр
               </p>
               <h1 className="mt-5 text-balance text-[34px] font-bold leading-[1.08] tracking-tight sm:text-5xl lg:text-[52px]">
                 <span className="whitespace-nowrap">Instagram-аас</span> гадуур ч <span className="text-accent-strong">захиалга ав</span>
@@ -56,10 +57,10 @@ export default function WebPage() {
         </div>
       </section>
 
-      <PlansSection service="web" />
+      <PlansSection service="web" ids={["web-landing", "web-shop"]} />
 
       <WorkGrid />
-      <WhatWeBuild />
+      <WhatWeBuild only={["landing", "shop"]} />
       <WebProcess />
       <CareCard />
       <ServiceFaq category="web" title="Вэбийн асуулт" />
