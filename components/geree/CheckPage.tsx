@@ -166,7 +166,7 @@ export function CheckPage({ token, initial }: { token: string; initial: CheckVie
           <h2 className="text-xl font-bold">{v.status === "ANALYZING" ? "Гэрээг шалгаж байна…" : "Гэрээг уншиж байна…"}</h2>
           <p className="text-[15px] leading-relaxed">
             {v.status === "ANALYZING"
-              ? "Заалт бүрийг хуулийн албан ёсны тексттэй тулгаж, ишлэл бүрийг нягталж байна. Ихэвчлэн 2–5 минут."
+              ? "Заалт бүрийг хуулийн албан ёсны тексттэй тулгаж, ишлэл бүрийг нягталж байна. Ихэвчлэн хэдэн минут."
               : "Хуудсуудыг уншиж текст болгож байна. Уншиж дуусмагц зургуудыг устгана."}
           </p>
           <p className="text-[13px] text-muted">Энэ хуудсыг хааж болно — линкээрээ дараа нь орж үзнэ.</p>

@@ -104,7 +104,7 @@ export function UploadForm({ price }: { price: number }) {
         <button type="button" className="btn-primary w-full sm:w-auto" disabled={!ready} onClick={submit}>
           {busy ? "Илгээж байна…" : `${priceText(price)} төлөх`}
         </button>
-        <p className="mt-2 text-[13px] text-muted">QPay эсвэл банкны аппаар төлнө. Төлбөрийн дараа шалгалт автоматаар эхэлнэ (ихэвчлэн 2–5 минут).</p>
+        <p className="mt-2 text-[13px] text-muted">QPay эсвэл банкны аппаар төлнө. Төлбөрийн дараа шалгалт автоматаар эхэлнэ (ихэвчлэн хэдэн минут).</p>
       </div>
     </div>
   );
