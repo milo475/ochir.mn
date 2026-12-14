@@ -64,9 +64,14 @@ export default async function AdminPage({ searchParams }: { searchParams: { stat
           <Link href="/"><Logo /></Link>
           <h1 className="text-lg font-semibold text-muted">Захиалгууд</h1>
         </div>
-        <form action={logout}>
-          <button className="btn-ghost min-h-[40px] text-sm">Гарах</button>
-        </form>
+        <div className="flex items-center gap-2">
+          <Link href="/admin/geree" className="btn-ghost min-h-[40px] text-sm">
+            Гэрээ шалгалт
+          </Link>
+          <form action={logout}>
+            <button className="btn-ghost min-h-[40px] text-sm">Гарах</button>
+          </form>
+        </div>
       </header>
 
       <nav className="mt-6 flex gap-2 overflow-x-auto pb-1" aria-label="Статусаар шүүх">

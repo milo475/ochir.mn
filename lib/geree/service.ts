@@ -314,6 +314,16 @@ export async function deleteCheck(d: GereeDeps, token: string): Promise<boolean>
   return true;
 }
 
+// ───────────────────────── Админ ─────────────────────────
+
+/** Амжилтгүй (FAILED) шалгалтыг дахин ажиллуулах — оролдлогыг 0-ээс */
+export async function adminRetry(d: GereeDeps, id: string): Promise<boolean> {
+  const r = await d.store.updateIf(id, ["FAILED"], { status: "PAID", attempts: 0, lockedUntil: null, error: null, message: null, doneAt: null });
+  if (!r) return false;
+  kick(d, id);
+  return true;
+}
+
 // ───────────────────────── Ажил ─────────────────────────
 
 function transcriptProblem(t: TranscribeResult): Problem | null {

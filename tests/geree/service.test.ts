@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fakeAi, type FakeAiScript, type GereeAi } from "@/lib/geree/ai";
 import { CHECKLISTS, RELEVANT_ARTICLES, requiredArticleIds } from "@/lib/geree/laws/selection";
-import { cleanup, confirmById, createCheck, deleteCheck, jobsIdle, reupload, runJob, startPayment, viewByToken, type GereeDeps } from "@/lib/geree/service";
+import { adminRetry, cleanup, confirmById, createCheck, deleteCheck, jobsIdle, reupload, runJob, startPayment, viewByToken, type GereeDeps } from "@/lib/geree/service";
 import { memoryStore } from "@/lib/geree/store-memory";
 import type { StoredFile } from "@/lib/geree/store";
 import { hashToken, newToken } from "@/lib/geree/token";
@@ -258,5 +258,31 @@ describe("цэвэрлэгээ, устгах", () => {
     expect(v).toMatchObject({ status: "DELETED", report: null, transcript: null });
     expect(await viewByToken(s.d, "x".repeat(43))).toBeNull();
     expect(await viewByToken(s.d, "bad token")).toBeNull();
+  });
+});
+
+describe("админ", () => {
+  it("adminRetry: FAILED → дахин ажиллаж DONE; бусад төлөвт false", async () => {
+    let fail = true;
+    const s = await setup({ ai: { analyze: async (i) => (fail ? Promise.reject(new Error("x")) : fakeAi().analyze(i)) } });
+    await paidCheck(s);
+    for (let i = 0; i < 3; i++) {
+      await runJob(s.d, "chk1");
+      s.advance(5 * 60_000);
+    }
+    expect((await s.store.getById("chk1"))!.status).toBe("FAILED");
+    fail = false;
+    expect(await adminRetry(s.d, "chk1")).toBe(true);
+    await jobsIdle();
+    expect((await s.store.getById("chk1"))!).toMatchObject({ status: "DONE", attempts: 1 });
+    expect(await adminRetry(s.d, "chk1")).toBe(false);
+  });
+
+  it("туршилтын шалгалт (test) төлбөргүйгээр шууд ажиллана, Telegram төлбөрийн мэдэгдэлгүй", async () => {
+    const s = await setup();
+    const { id } = await createCheck(s.d, { type: "employment", files: [jpeg(0)], test: true });
+    await jobsIdle();
+    expect((await s.store.getById(id))!).toMatchObject({ status: "DONE", test: true });
+    expect(s.notes).toEqual([]);
   });
 });
