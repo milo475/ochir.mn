@@ -6,7 +6,9 @@ import type { LawCode } from "@/lib/geree/types";
  * нэг, дөрөв, ес, дөч, ер → «дүгээр»; бусад → «дугаар» (legalinfo.mn-ийн бичиглэлтэй ижил).
  */
 function suffix(num: string): string {
-  const digits = (num.match(/\d+/g) ?? []).pop() ?? "";
+  // «42¹» → нөхцөл нь дээд индексийн тооноос («дүгээр»)
+  const plain = num.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g, (s) => `/${[...s].map((c) => "⁰¹²³⁴⁵⁶⁷⁸⁹".indexOf(c)).join("")}`);
+  const digits = (plain.match(/\d+/g) ?? []).pop() ?? "";
   for (let i = digits.length - 1, place = 0; i >= 0; i--, place++) {
     const d = digits[i]!;
     if (d === "0") continue;

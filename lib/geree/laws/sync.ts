@@ -44,7 +44,10 @@ export async function syncLaws(d: LawSyncDeps, codes: LawCode[] = LAW_SOURCES.ma
     let count = 0;
     try {
       const html = await d.fetchHtml(src.url);
-      const parsed = parseLawHtml(html, code, src.url).articles;
+      const law = parseLawHtml(html, code, src.url);
+      if (law.status === "repealed") throw new Rejected("legalinfo.mn дээр хүчингүй болсон гэж тэмдэглэгдсэн");
+      if (law.status === "suspended") throw new Rejected("legalinfo.mn дээр үйлчлэл нь зогссон гэж тэмдэглэгдсэн");
+      const parsed = law.articles;
       // Давхардсан id (байх ёсгүй) — эхнийхийг үлдээнэ
       const seen = new Set<string>();
       const articles: LawArticleData[] = parsed.filter((a) => (seen.has(a.id) ? false : (seen.add(a.id), true)));

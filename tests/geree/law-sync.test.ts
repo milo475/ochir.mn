@@ -19,6 +19,9 @@ const GOOD: Record<string, string> = {
   IH: lawHtml("ИРГЭНИЙ ХУУЛЬ", range(1, 553)),
   HT: lawHtml("ХӨДӨЛМӨРИЙН ТУХАЙ", range(1, 166)),
   ZG406: flatHtml("ТОГТООЛ"),
+  HEHT: lawHtml("ХЭРЭГЛЭГЧИЙН ЭРХИЙГ ХАМГААЛАХ ТУХАЙ ХУУЛЬ", range(1, 21)),
+  DT: lawHtml("ДААТГАЛЫН ТУХАЙ", range(1, 85)),
+  HHT: lawHtml("ХАРИЛЦАА ХОЛБООНЫ ТУХАЙ", range(1, 33)),
 };
 const urlOf = (code: string) => LAW_SOURCES.find((s) => s.code === code)!.url;
 const codeOf = (url: string) => LAW_SOURCES.find((s) => s.url === url)!.code;
@@ -82,10 +85,30 @@ describe("syncLaws", () => {
     const { d } = deps(store);
     const failing = { ...d, fetchHtml: async (url: string) => (codeOf(url) === "HT" ? Promise.reject(new Error("503")) : d.fetchHtml(url)) };
     const r = await syncLaws(failing);
-    expect(r.map((x) => [x.code, x.ok])).toEqual([
-      ["IH", true],
-      ["HT", false],
-      ["ZG406", true],
+    expect(r.map((x) => [x.code, x.ok])).toEqual(LAW_SOURCES.map((s) => [s.code, s.code !== "HT"]));
+  });
+
+  // Хууль хүчингүй болбол legalinfo.mn хуудсыг устгадаггүй — зөвхөн табыг «Хүчингүй эрх зүйн акт» болгодог
+  it("legalinfo.mn дээр хүчингүй гэж тэмдэглэгдсэн хуулийг хадгалахгүй, хуучин сан үлдэнэ", async () => {
+    const store = memoryStore();
+    await syncLaws(deps(store).d, ["HT"]);
+    const tab = '<ul class="nav nav-tabs"><li class="nav-item"><a href="#bordered-tab1" class="nav-link active">Хүчингүй эрх зүйн акт</a></li></ul>';
+    const repealed = deps(store, { ...GOOD, HT: GOOD.HT!.replace("<body>", `<body>${tab}`) });
+    const r = await syncLaws(repealed.d, ["HT"]);
+    expect(r[0]).toMatchObject({ code: "HT", ok: false });
+    expect(r[0]!.error).toContain("хүчингүй");
+    expect((await store.lawSources())[0]).toMatchObject({ code: "HT", articleCount: 166 });
+    expect(repealed.notes).toHaveLength(1);
+  });
+
+  it("шинэ эх сурвалжууд: Хэрэглэгчийн эрх, Даатгал, Харилцаа холбооны хууль", () => {
+    expect(LAW_SOURCES.map((s) => [s.code, s.lawId])).toEqual([
+      ["IH", "299"],
+      ["HT", "16230709635751"],
+      ["ZG406", "17909594590852"],
+      ["HEHT", "551"],
+      ["DT", "232"],
+      ["HHT", "523"],
     ]);
   });
 });
@@ -119,7 +142,7 @@ describe("maybeAutoSync", () => {
     const now = new Date("2026-12-14T03:00:00Z");
     const old = deps(await storeSyncedAt(new Date(now.getTime() - 8 * DAY)), GOOD, now);
     await maybeAutoSync(old.d);
-    expect(old.fetched).toHaveLength(3);
+    expect(old.fetched).toHaveLength(LAW_SOURCES.length);
     const fresh = deps(await storeSyncedAt(new Date(now.getTime() - 2 * DAY)), GOOD, now);
     await maybeAutoSync(fresh.d);
     expect(fresh.fetched).toHaveLength(0);
@@ -128,7 +151,7 @@ describe("maybeAutoSync", () => {
   it("хэзээ ч татаагүй бол татна; зэрэг 2 дуудлага → нэг л удаа", async () => {
     const x = deps(memoryStore());
     await Promise.all([maybeAutoSync(x.d), maybeAutoSync(x.d)]);
-    expect(x.fetched).toHaveLength(3);
+    expect(x.fetched).toHaveLength(LAW_SOURCES.length);
     expect((await lawLibraryStatus(x.d.store)).ready).toBe(true);
   });
 
@@ -138,6 +161,6 @@ describe("maybeAutoSync", () => {
     await store.recordLawError("IH", "татаж чадсангүй", new Date(now.getTime() - 3_600_000));
     const x = deps(store, GOOD, now);
     await maybeAutoSync(x.d);
-    expect(x.fetched.map(codeOf)).toEqual(["HT", "ZG406"]);
+    expect(x.fetched.map(codeOf)).toEqual(LAW_SOURCES.map((s) => s.code).filter((c) => c !== "IH"));
   });
 });

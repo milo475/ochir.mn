@@ -89,6 +89,53 @@ describe("parseLawHtml (legalinfo.mn)", () => {
     ]);
   });
 
+  // legalinfo.mn: нэмэгдсэн зүйл, хэсгийг «42<sup>1</sup>» гэж бичдэг (дараа нь зай заримдаа байхгүй).
+  // Текстээр нь уншвал «421», «61» болж жинхэнэ 61-р зүйлтэй давхцаж, эсвэл өмнөх зүйлд наалддаг байв.
+  it("дээд индекстэй зүйл (6¹, 42¹) тусдаа зүйл болно, «61» гэж уншигдахгүй", () => {
+    const doc = `<html><head><title>ДААТГАЛЫН ТУХАЙ</title></head><body><div class="main-huuliin-content">
+      <p>6 дугаар зүйл.Даатгалын ангилал</p><p>6.1.Даатгал нь ангилалтай.</p>
+      <p>6<sup>1</sup> дүгээр зүйл.Даатгагчийн бусад үйл ажиллагаа</p><p>6<sup>1</sup>.1.Даатгагч нь баталгаа гаргаж болно.</p>
+      <p>42 дугаар зүйл. Хэлцлийн хэлбэр</p><p>42.10.Энэ хуулийн 42<sup>1</sup>.1-д зааснаас бусад тохиолдолд хүчин төгөлдөр бус.</p>
+      <p>42<sup>1 </sup>дүгээр зүйл. Цахим хэлбэрээр хийх хэлцэл</p><p>42<sup>1&nbsp;</sup>.1. Цахим хэлбэрээр хийж болно.</p>
+      <p>61 дүгээр зүйл. Үйл ажиллагааны шалгалт</p><p>61.1.Шалгалт хийнэ.</p></div></body></html>`;
+    const arts = parseLawHtml(doc, "DT", "u").articles;
+    const by = (id: string) => arts.find((a) => a.id === id)!;
+    expect(arts.map((a) => a.id)).toEqual(["DT-6", "DT-6¹", "DT-42", "DT-42¹", "DT-61"]);
+    expect(by("DT-6¹")).toMatchObject({ number: "6¹", title: "Даатгагчийн бусад үйл ажиллагаа" });
+    expect(by("DT-6¹").paragraphs).toEqual([{ num: "6¹.1", text: "Даатгагч нь баталгаа гаргаж болно.", notes: [] }]);
+    expect(by("DT-42").paragraphs).toEqual([{ num: "42.10", text: "Энэ хуулийн 42¹.1-д зааснаас бусад тохиолдолд хүчин төгөлдөр бус.", notes: [] }]);
+    expect(by("DT-42¹").title).toBe("Цахим хэлбэрээр хийх хэлцэл");
+    expect(by("DT-42¹").paragraphs).toEqual([{ num: "42¹.1", text: "Цахим хэлбэрээр хийж болно.", notes: [] }]);
+    expect(by("DT-61").title).toBe("Үйл ажиллагааны шалгалт");
+  });
+
+  // Иргэний хууль, Хөдөлмөрийн тухай хуульд дэд бүлгийн гарчиг жижиг үсгээр: «Хоёрдугаар дэд бүлэг», дараа нь нэр
+  it("жижиг үсгийн дэд бүлгийн гарчиг ба нэр өмнөх зүйлийн сүүлийн хэсэгт наалдахгүй", () => {
+    const doc = `<html><head><title>ИРГЭНИЙ ХУУЛЬ</title></head><body><div class="main-huuliin-content">
+      <p>261 дүгээр зүйл. Гэм хорыг арилгах</p><p>261.1.Худалдагч хохирлыг арилгана.</p>
+      <p>Хоёрдугаар дэд бүлэг</p><p>Зээлээр худалдах-худалдан авах</p>
+      <p>262 дугаар зүйл. Зээлээр худалдах-худалдан авах гэрээ</p><p>262.1.Худалдагч эд хөрөнгийг шилжүүлнэ.</p>
+      <p>350 дугаар зүйл. Ажил гүйцэтгэгчийн үүрэг</p><p>350.3.Ажил гүйцэтгэгч дараахь тохиолдолд мэдэгдэнэ:</p>
+      <p>а/ материал тохиромжгүй бол;</p><p>Арван нэгдүгээр дэд бүлэг</p><p>Хадгалалт</p></div></body></html>`;
+    const arts = parseLawHtml(doc, "IH", "u").articles;
+    expect(arts.map((a) => a.id)).toEqual(["IH-261", "IH-262", "IH-350"]);
+    expect(arts[0]!.paragraphs).toEqual([{ num: "261.1", text: "Худалдагч хохирлыг арилгана.", notes: [] }]);
+    // «а/ …» нь заалтын үргэлжлэл — хэсэгтээ үлдэнэ
+    expect(arts[2]!.paragraphs).toEqual([{ num: "350.3", text: "Ажил гүйцэтгэгч дараахь тохиолдолд мэдэгдэнэ: а/ материал тохиромжгүй бол;", notes: [] }]);
+  });
+
+  // Хүчингүй болсон хуулийн хуудсанд эхний таб «Хүчингүй эрх зүйн акт» (lawId 7090), хүчинтэйд «Эрх зүйн акт»
+  it("legalinfo.mn-ийн хуулийн төлөвийг (хүчинтэй/хүчингүй) табаас уншина", () => {
+    const page = (label: string) =>
+      `<html><head><title>T</title></head><body><ul class="tw-main-menu"><li><a href="/x">Хүчингүй эрх зүйн акт</a></li></ul>
+      <ul class="nav nav-tabs nav-tabs-highlight mb-0"><li class="nav-item "><a href="#bordered-tab1" class="nav-link active " data-toggle="tab"><img src="d.svg"> ${label} </a></li></ul>
+      <div class="main-huuliin-content"><p>1 дүгээр зүйл. А</p><p>1.1.Текст.</p></div></body></html>`;
+    expect(parseLawHtml(page("Эрх зүйн акт"), "IH", "u").status).toBe("valid");
+    expect(parseLawHtml(page("Хүчингүй эрх зүйн акт"), "IH", "u").status).toBe("repealed");
+    expect(parseLawHtml(page("Үйлчлэл зогссон эрх зүйн акт"), "IH", "u").status).toBe("suspended");
+    expect(parseLawHtml(html, "IH", URL_IH).status).toBe("unknown");
+  });
+
   it("тогтоолын гарын үсгийн мөрүүд сүүлийн заалтад наалдахгүй", () => {
     const doc = `<html><head><title>ТОГТООЛ</title></head><body><div class="main-huuliin-content">
       <p>МОНГОЛ УЛСЫН ЗАСГИЙН ГАЗРЫН ТОГТООЛ</p><p>4.Дөрөвдүгээр заалт.</p><p>5.Сайд нарт тус тус үүрэг болгосугай.</p>

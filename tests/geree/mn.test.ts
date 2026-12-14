@@ -28,4 +28,11 @@ describe("articleLabel — дугаар/дүгээр", () => {
     expect(articleLabel("300")).toBe("300 дугаар зүйл");
     expect(articleLabel("5/1")).toBe("5/1 дүгээр зүйл");
   });
+
+  // legalinfo.mn: «42¹ дүгээр зүйл», «12¹ дүгээр зүйл» — нөхцөл нь дээд индексийн тооноос
+  it("дээд индекстэй зүйл", () => {
+    expect(articleLabel("42¹")).toBe("42¹ дүгээр зүйл");
+    expect(articleLabel("12¹")).toBe("12¹ дүгээр зүйл");
+    expect(articleLabel("6²")).toBe("6² дугаар зүйл");
+  });
 });

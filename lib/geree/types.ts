@@ -32,7 +32,7 @@ export const CHECK_STATUSES = [
 ] as const;
 export type CheckStatus = (typeof CHECK_STATUSES)[number];
 
-export const LAW_CODES = ["IH", "HT", "HEHT", "ZG406"] as const;
+export const LAW_CODES = ["IH", "HT", "HEHT", "ZG406", "DT", "HHT"] as const;
 export type LawCode = (typeof LAW_CODES)[number];
 
 export interface LawParagraph {
@@ -47,7 +47,7 @@ export interface LawArticleData {
   /** `${lawCode}-${number}`, жишээ "IH-232" */
   id: string;
   lawCode: LawCode;
-  /** "232" эсвэл "5/1" */
+  /** "232", "5/1" эсвэл нэмэгдсэн зүйл "42¹" */
   number: string;
   title: string;
   paragraphs: LawParagraph[];
