@@ -11,14 +11,18 @@
     "postinstall": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
-    "screenshot": "node scripts/screenshot.mjs"
+    "screenshot": "node scripts/screenshot.mjs",
+    "test": "vitest run"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
     "@fontsource/inter": "^5.3.0",
     "@prisma/client": "^6.19.3",
     "framer-motion": "^11.18.2",
     "gsap": "^3.15.1",
     "next": "^14.2.35",
+    "node-html-parser": "^9.0.22",
+    "pdf-lib": "^1.17.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "server-only": "^0.0.1",
@@ -35,7 +39,8 @@
     "postcss": "^8.5.32",
     "prisma": "^6.19.3",
     "tailwindcss": "^3.4.19",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
   },
   "pnpm": {
     "onlyBuiltDependencies": [

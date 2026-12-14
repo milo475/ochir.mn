@@ -1,0 +1,167 @@
+/**
+ * Гэрээ шалгагч — нийтлэг төрлүүд (сервер, клиент хоёуланд).
+ * Загвар: docs/superpowers/specs/2026-12-14-geree-shalgagch-design.md
+ */
+
+export const CONTRACT_TYPES = ["apartment", "rental", "loan", "employment", "vehicle", "other"] as const;
+export type ContractType = (typeof CONTRACT_TYPES)[number];
+
+export const CONTRACT_TYPE_LABEL: Record<ContractType, string> = {
+  apartment: "Орон сууц захиалга",
+  rental: "Байр түрээс",
+  loan: "Зээл",
+  employment: "Хөдөлмөрийн гэрээ",
+  vehicle: "Машин худалдах",
+  other: "Бусад",
+};
+
+export function isContractType(v: unknown): v is ContractType {
+  return typeof v === "string" && (CONTRACT_TYPES as readonly string[]).includes(v);
+}
+
+export const CHECK_STATUSES = [
+  "AWAITING_PAYMENT",
+  "PAID",
+  "READING",
+  "NEEDS_REUPLOAD",
+  "ANALYZING",
+  "DONE",
+  "FAILED",
+  "EXPIRED",
+  "DELETED",
+] as const;
+export type CheckStatus = (typeof CHECK_STATUSES)[number];
+
+export const LAW_CODES = ["IH", "HT", "HEHT", "ZG406"] as const;
+export type LawCode = (typeof LAW_CODES)[number];
+
+export interface LawParagraph {
+  /** "232.4", "3.1.1" эсвэл дугааргүй бол "" */
+  num: string;
+  text: string;
+  /** «/Энэ хэсэгт … өөрчлөлт оруулсан/» гэх мэт тэмдэглэл */
+  notes: string[];
+}
+
+export interface LawArticleData {
+  /** `${lawCode}-${number}`, жишээ "IH-232" */
+  id: string;
+  lawCode: LawCode;
+  /** "232" эсвэл "5/1" */
+  number: string;
+  title: string;
+  paragraphs: LawParagraph[];
+  /** Хэсгүүдийг "232.4.Текст" хэлбэрээр мөр мөрөөр */
+  text: string;
+  sourceUrl: string;
+}
+
+export interface TranscriptPage {
+  page: number;
+  text: string;
+  /** «[уншигдахгүй]» тэмдэглэгээний тоо */
+  unreadable: number;
+}
+
+export interface Segment {
+  /** "S1", "S2"… */
+  id: string;
+  page: number;
+  text: string;
+}
+
+export type Severity = "high" | "medium" | "low";
+
+export interface Quote {
+  segmentId: string;
+  text: string;
+}
+
+export interface LawRef {
+  articleId: string;
+  /** "232.4" — заавал биш */
+  paragraph?: string;
+  /** Тухайн заалтаас яг үг — заавал биш */
+  quote?: string;
+}
+
+/** AI-ийн түүхий шинжилгээ (zod-оор шалгагдсан, хараахан баталгаажаагүй) */
+export interface RawFinding {
+  id: string;
+  title: string;
+  severity: Severity;
+  quotes: Quote[];
+  explanation: string;
+  lawRefs: LawRef[];
+  recommendation: string;
+  suggestedText?: string;
+}
+
+export interface RawMissing {
+  id: string;
+  title: string;
+  why: string;
+  /** AI гэрээнээс хайсан түлхүүр үгс — гэрээнд байвал «дутуу» биш */
+  searchTerms: string[];
+  lawRefs: LawRef[];
+  suggestedText?: string;
+}
+
+export interface RawReport {
+  findings: RawFinding[];
+  missing: RawMissing[];
+  questions: string[];
+  notChecked: string[];
+  isContract: boolean;
+}
+
+/** Тайланд харуулах хуулийн лавлагаа — текст нь САНГААС (AI биш) */
+export interface VerifiedLawRef {
+  articleId: string;
+  lawTitle: string;
+  articleNumber: string;
+  articleTitle: string;
+  paragraphs: LawParagraph[];
+  sourceUrl: string;
+}
+
+export interface VerifiedFinding {
+  id: string;
+  title: string;
+  severity: Severity;
+  quotes: (Quote & { page: number })[];
+  explanation: string;
+  basis: "law" | "advice";
+  law: VerifiedLawRef[];
+  recommendation: string;
+  suggestedText?: string;
+  /** Дотоод: хуулийн үндэслэлгүй атлаа хууль дурдсан — нягтлах дамжлагад. Хадгалахын өмнө арилгана. */
+  needsReview?: boolean;
+}
+
+export interface VerifiedMissing {
+  id: string;
+  title: string;
+  why: string;
+  basis: "law" | "advice";
+  law: VerifiedLawRef[];
+  suggestedText?: string;
+  needsReview?: boolean;
+}
+
+export interface VerifiedReport {
+  version: 1;
+  riskLevel: Severity;
+  /** Хамгийн чухал 3 эрсдэлийн гарчиг */
+  top: string[];
+  findings: VerifiedFinding[];
+  missing: VerifiedMissing[];
+  questions: string[];
+  notChecked: string[];
+  dropped: { findings: number; quotes: number; lawRefs: number; missing: number };
+}
+
+export interface Usage {
+  inputTokens: number;
+  outputTokens: number;
+}
