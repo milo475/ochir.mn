@@ -48,7 +48,8 @@ export interface ReviewDecision {
 }
 
 export interface GereeAi {
-  transcribe(files: AiFile[]): Promise<TranscribeResult>;
+  /** `onBatch` — багц бүрийн дараа (ажлын lease сунгахад) */
+  transcribe(files: AiFile[], opts?: { onBatch?: () => Promise<void> }): Promise<TranscribeResult>;
   analyze(i: { type: ContractType; segments: Segment[]; articles: LawArticleData[]; checklist: string[] }): Promise<{ report: RawReport; usage: Usage }>;
   review(i: { findings: VerifiedFinding[]; segments: Segment[]; articles: LawArticleData[] }): Promise<{ decisions: ReviewDecision[]; usage: Usage }>;
 }
@@ -196,7 +197,7 @@ export function anthropicAi(o: { apiKey: string; model: string; client?: Anthrop
   }
 
   return {
-    async transcribe(files) {
+    async transcribe(files, opts) {
       let usage = ZERO;
       const pages: TranscriptPage[] = [];
       let mnPages = 0;
@@ -218,6 +219,7 @@ export function anthropicAi(o: { apiKey: string; model: string; client?: Anthrop
         }
         if (r.data.language === "mn") mnPages += b.pages;
         isContract ||= r.data.isContract;
+        await opts?.onBatch?.();
       }
       const language = pages.length > 0 && mnPages * 2 >= pages.length ? "mn" : "other";
       return { pages, language, isContract, usage };

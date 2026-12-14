@@ -9,7 +9,7 @@ import type {
 import type { LawArticleData, LawCode } from "@/lib/geree/types";
 
 /** Тест, локал туршилтад — процессын санах ойд. Production-д хэрэглэхгүй. */
-export function memoryStore(): GereeStore {
+export function memoryStore(clock: () => Date = () => new Date()): GereeStore {
   const checks = new Map<string, CheckRecord>();
   const files = new Map<string, StoredFile[]>();
   const articles = new Map<string, LawArticleData>();
@@ -24,7 +24,7 @@ export function memoryStore(): GereeStore {
 
   return {
     async createCheck(i: CreateCheckInput) {
-      const now = new Date();
+      const now = clock();
       const rec: CheckRecord = {
         id: i.id,
         tokenHash: i.tokenHash,
@@ -62,7 +62,13 @@ export function memoryStore(): GereeStore {
     },
     async update(id, patch: CheckPatch) {
       const c = must(id);
-      Object.assign(c, copy(patch), { updatedAt: new Date() });
+      Object.assign(c, copy(patch), { updatedAt: clock() });
+      return copy(c);
+    },
+    async updateIf(id, from, patch: CheckPatch) {
+      const c = checks.get(id);
+      if (!c || !from.includes(c.status)) return null;
+      Object.assign(c, copy(patch), { updatedAt: clock() });
       return copy(c);
     },
     async claim(id, from, to, leaseMs, now) {
@@ -72,7 +78,7 @@ export function memoryStore(): GereeStore {
       c.status = to;
       c.lockedUntil = new Date(now.getTime() + leaseMs);
       c.attempts += 1;
-      c.updatedAt = new Date();
+      c.updatedAt = clock();
       return copy(c);
     },
     async files(id) {
@@ -89,7 +95,7 @@ export function memoryStore(): GereeStore {
       return [...checks.values()].filter((c) => c.status === "AWAITING_PAYMENT" && c.createdAt < t).map(copy);
     },
     async listDoneOlderThan(t) {
-      return [...checks.values()].filter((c) => c.status === "DONE" && c.doneAt !== null && c.doneAt < t).map(copy);
+      return [...checks.values()].filter((c) => (c.status === "DONE" || c.status === "FAILED") && c.doneAt !== null && c.doneAt < t).map(copy);
     },
     async listRecent(limit) {
       return [...checks.values()]

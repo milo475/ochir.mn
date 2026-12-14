@@ -26,15 +26,14 @@ export function formatOrderMessage(o: NotifyOrder): string {
 /**
  * ORDER_WEBHOOK_URL тохируулсан бол мэдэгдэл явуулна.
  * Telegram: https://api.telegram.org/bot<TOKEN>/sendMessage?chat_id=<CHAT_ID>
- * Бусад webhook-д { text, order } JSON илгээнэ. Алдаа гарвал захиалгыг унагахгүй.
+ * Бусад webhook-д { text, ...extra } JSON илгээнэ. Алдаа гарвал үндсэн үйлдлийг унагахгүй.
  */
-export async function notifyNewOrder(order: NotifyOrder): Promise<void> {
+export async function notifyText(text: string, extra: Record<string, unknown> = {}): Promise<void> {
   const raw = process.env.ORDER_WEBHOOK_URL;
   if (!raw) return;
   try {
     const url = new URL(raw);
-    const text = formatOrderMessage(order);
-    const body: Record<string, unknown> = { text, order };
+    const body: Record<string, unknown> = { text, ...extra };
     const chatId = url.searchParams.get("chat_id");
     if (chatId) body.chat_id = chatId;
     const res = await fetch(url, {
@@ -48,4 +47,8 @@ export async function notifyNewOrder(order: NotifyOrder): Promise<void> {
   } catch (err) {
     console.error("[notify] webhook failed", err);
   }
+}
+
+export async function notifyNewOrder(order: NotifyOrder): Promise<void> {
+  await notifyText(formatOrderMessage(order), { order });
 }

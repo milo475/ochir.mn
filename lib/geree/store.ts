@@ -72,6 +72,8 @@ export interface GereeStore {
   getById(id: string): Promise<CheckRecord | null>;
   getByTokenHash(tokenHash: string): Promise<CheckRecord | null>;
   update(id: string, patch: CheckPatch): Promise<CheckRecord>;
+  /** Атомаар: төлөв `from`-д байвал л өөрчилнө, үгүй бол null (зэрэг ажиллахад дарж бичихгүй) */
+  updateIf(id: string, from: CheckStatus[], patch: CheckPatch): Promise<CheckRecord | null>;
   /**
    * Атомаар «түрээслэх»: төлөв `from`-д байгаа бөгөөд lease чөлөөтэй (null
    * эсвэл `< now`) үед л `to` болгож, lockedUntil = now + leaseMs, attempts += 1.
@@ -81,6 +83,7 @@ export interface GereeStore {
   replaceFiles(id: string, files: StoredFile[]): Promise<void>;
   deleteFiles(id: string): Promise<void>;
   listUnpaidOlderThan(t: Date): Promise<CheckRecord[]>;
+  /** DONE эсвэл FAILED, doneAt < t (агуулгатай дууссан шалгалтууд — 30 хоногийн дараа устгана) */
   listDoneOlderThan(t: Date): Promise<CheckRecord[]>;
   /** Админд — transcript/report-гүй */
   listRecent(limit: number): Promise<CheckRecord[]>;

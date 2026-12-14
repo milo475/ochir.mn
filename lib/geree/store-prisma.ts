@@ -91,6 +91,12 @@ export function prismaStore(prisma: PrismaClient): GereeStore {
       const c = await prisma.contractCheck.update({ where: { id }, data: toData(patch) });
       return toRecord(c);
     },
+    async updateIf(id, from, patch) {
+      const r = await prisma.contractCheck.updateMany({ where: { id, status: { in: from } }, data: toData(patch) as Prisma.ContractCheckUpdateManyMutationInput });
+      if (r.count !== 1) return null;
+      const c = await prisma.contractCheck.findUnique({ where: { id } });
+      return c ? toRecord(c) : null;
+    },
     async claim(id, from, to, leaseMs, now) {
       const r = await prisma.contractCheck.updateMany({
         where: { id, status: { in: from }, OR: [{ lockedUntil: null }, { lockedUntil: { lt: now } }] },
@@ -120,7 +126,7 @@ export function prismaStore(prisma: PrismaClient): GereeStore {
       return rows.map(toRecord);
     },
     async listDoneOlderThan(t) {
-      const rows = await prisma.contractCheck.findMany({ where: { status: "DONE", doneAt: { lt: t } }, take: 200 });
+      const rows = await prisma.contractCheck.findMany({ where: { status: { in: ["DONE", "FAILED"] }, doneAt: { lt: t } }, take: 200 });
       return rows.map(toRecord);
     },
     async listRecent(limit) {

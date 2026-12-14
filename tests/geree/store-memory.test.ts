@@ -88,3 +88,25 @@ describe("memoryStore — хуулийн сан", () => {
     expect(await s.articles(["IH-232"])).toHaveLength(1);
   });
 });
+
+describe("memoryStore — updateIf, цаг", () => {
+  it("updateIf зөвхөн төлөв таарвал өөрчилнө (атом)", async () => {
+    const s = await seeded();
+    expect(await s.updateIf("c1", ["PAID"], { status: "READING" })).toBeNull();
+    const r = await s.updateIf("c1", ["AWAITING_PAYMENT", "EXPIRED"], { status: "PAID", paidAt: t0 });
+    expect(r).toMatchObject({ status: "PAID", paidAt: t0 });
+    expect(await s.updateIf("c1", ["AWAITING_PAYMENT"], { status: "EXPIRED" })).toBeNull();
+    expect(await s.updateIf("nope", ["PAID"], { status: "DONE" })).toBeNull();
+  });
+
+  it("createdAt нь өгсөн цагаар; listDoneOlderThan нь FAILED-ийг ч буцаана", async () => {
+    let now = t0;
+    const s = memoryStore(() => now);
+    await s.createCheck({ id: "a", tokenHash: "ha", type: "loan", priceMnt: 1, pageCount: 1, files: [] });
+    expect((await s.getById("a"))!.createdAt).toEqual(t0);
+    now = new Date(t0.getTime() + 1000);
+    await s.update("a", { status: "FAILED", doneAt: t0 });
+    expect((await s.getById("a"))!.updatedAt).toEqual(now);
+    expect((await s.listDoneOlderThan(new Date(t0.getTime() + 1))).map((c) => c.id)).toEqual(["a"]);
+  });
+});
