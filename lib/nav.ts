@@ -11,7 +11,7 @@ export interface NavLink {
  * FB пост, системийн линк эвдрэхгүй. Дараа нь «Хувь хүнд» бүлэг нэмэгдэнэ.
  */
 export interface ServiceGroup {
-  id: "delivery" | "digital";
+  id: "delivery" | "digital" | "personal";
   label: string;
   items: NavLink[];
 }
@@ -34,6 +34,11 @@ export const serviceGroups: ServiceGroup[] = [
       { href: "/services/system", label: "Систем" },
       { href: "/services/automation", label: "AI автоматжуулалт" },
     ],
+  },
+  {
+    id: "personal",
+    label: "Хувь хүнд",
+    items: [{ href: "/services/geree", label: "Гэрээ шалгах" }],
   },
 ];
 

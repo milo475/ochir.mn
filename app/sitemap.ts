@@ -6,7 +6,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const now = new Date();
   return [
     { url: `${SITE_URL}/`, lastModified: now, priority: 1 },
-    // Үйлчилгээний хуудас бүр (2 бүлэг × 3, «Систем» 12/12-нд нэмэгдсэн)
+    // Үйлчилгээний хуудас бүр (бүлгүүдээс; «Хувь хүнд» → /services/geree 12/14)
     ...serviceGroups.flatMap((g) => g.items).map((it) => ({ url: `${SITE_URL}${it.href}`, lastModified: now, priority: 0.8 })),
     { url: `${SITE_URL}/pricing`, lastModified: now, priority: 0.9 },
     { url: `${SITE_URL}/faq`, lastModified: now, priority: 0.7 },

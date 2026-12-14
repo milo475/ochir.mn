@@ -8,12 +8,25 @@ async function font(file: string) {
   return readFile(join(process.cwd(), "node_modules/@fontsource/inter/files", file));
 }
 
-export async function renderOg({ title, subtitle, tag }: { title: string; subtitle: string; tag?: string }) {
-  const [l400, l800, c400, c800] = await Promise.all([
+/** Доод мөрийн алхмууд — анхдагч нь хүргэлтийн урсгал */
+const DEFAULT_STEPS = ["Баталгаажсан захиалга", "Хүргэлт", "Тайлан"];
+
+/** «→» тэмдэгт фонтын файлд байхгүй тул SVG-ээр зурна */
+const Arrow = () => (
+  <svg width="26" height="26" viewBox="0 0 24 24">
+    <path d="M4 12h14M13 6l6 6-6 6" fill="none" stroke="#FF6B2C" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
+export async function renderOg({ title, subtitle, tag, steps = DEFAULT_STEPS }: { title: string; subtitle: string; tag?: string; steps?: string[] }) {
+  // ү, ө (Монгол) нь Inter-ийн cyrillic-ext хэсэгт — сүлжээнээс фонт татахгүйгээр зурагдана
+  const [l400, l800, c400, c800, x400, x800] = await Promise.all([
     font("inter-latin-400-normal.woff"),
     font("inter-latin-800-normal.woff"),
     font("inter-cyrillic-400-normal.woff"),
     font("inter-cyrillic-800-normal.woff"),
+    font("inter-cyrillic-ext-400-normal.woff"),
+    font("inter-cyrillic-ext-800-normal.woff"),
   ]);
   return new ImageResponse(
     (
@@ -27,7 +40,7 @@ export async function renderOg({ title, subtitle, tag }: { title: string; subtit
           padding: 72,
           background: "#EFF0F3",
           color: "#0D0D0D",
-          fontFamily: "Inter, InterCyr",
+          fontFamily: "Inter, InterCyr, InterCyrExt",
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
@@ -57,11 +70,12 @@ export async function renderOg({ title, subtitle, tag }: { title: string; subtit
           <div style={{ marginTop: 24, fontSize: 30, color: "#2A2A2A", maxWidth: 940, lineHeight: 1.35 }}>{subtitle}</div>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 18, fontSize: 26, color: "#6B6B6B" }}>
-          <span style={{ color: "#0D0D0D" }}>Баталгаажсан захиалга</span>
-          <span style={{ color: "#FF6B2C" }}>→</span>
-          <span style={{ color: "#0D0D0D" }}>Хүргэлт</span>
-          <span style={{ color: "#FF6B2C" }}>→</span>
-          <span style={{ color: "#0D0D0D" }}>Тайлан</span>
+          {steps.flatMap((st, i) => [
+            ...(i ? [<Arrow key={`a${i}`} />] : []),
+            <span key={st} style={{ color: "#0D0D0D" }}>
+              {st}
+            </span>,
+          ])}
           <span style={{ marginLeft: "auto" }}>ochirservice.com</span>
         </div>
       </div>
@@ -73,6 +87,8 @@ export async function renderOg({ title, subtitle, tag }: { title: string; subtit
         { name: "InterCyr", data: c400, weight: 400, style: "normal" },
         { name: "Inter", data: l800, weight: 800, style: "normal" },
         { name: "InterCyr", data: c800, weight: 800, style: "normal" },
+        { name: "InterCyrExt", data: x400, weight: 400, style: "normal" },
+        { name: "InterCyrExt", data: x800, weight: 800, style: "normal" },
       ],
     },
   );

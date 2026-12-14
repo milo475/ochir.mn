@@ -13,7 +13,8 @@ import { groupOf, isActive } from "@/lib/nav";
 export function ServiceGroupNav() {
   const pathname = usePathname();
   const group = groupOf(pathname);
-  if (!group) return null;
+  // Ганц хуудастай бүлэгт (Хувь хүнд) сонгох таб хэрэггүй
+  if (!group || group.items.length < 2) return null;
   return (
     <div className="border-b border-line bg-surface sm:sticky sm:top-16 sm:z-40">
       <div className="container-page flex items-center gap-6 py-2.5">

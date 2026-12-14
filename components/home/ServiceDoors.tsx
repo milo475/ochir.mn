@@ -1,10 +1,11 @@
 import Link from "next/link";
-import { PRICE } from "@/data/prices";
+import { PRICE, tg } from "@/data/prices";
+import { gereeConfig } from "@/lib/geree/config";
 import { Reveal } from "@/components/Reveal";
 import { serviceGroups, type ServiceGroup } from "@/lib/nav";
 import { AddonsStrip } from "./AddonsStrip";
 
-/** Нүүрний "хаалганууд" — 2 бүлэг × 3 (12/12), дэлгэрэнгүйг тус тусын хуудас руу */
+/** Нүүрний "хаалганууд" — бизнесийн 2 бүлэг × 3 (12/12) + «Хувь хүнд» (12/14), дэлгэрэнгүйг тус тусын хуудас руу */
 type Door = { href: string; label: string; situation: string; text: string; link: string };
 
 const doors: Record<ServiceGroup["id"], Door[]> = {
@@ -52,6 +53,15 @@ const doors: Record<ServiceGroup["id"], Door[]> = {
       situation: "Шөнийн 2 цагт ч чатад хариулмаар бол",
       text: "FB/IG хуудсанд тань тохируулж чатбот хийж өгнө — асуултад 24/7 хариулж, захиалгыг бүртгэдэг.",
       link: "Автоматжуулалтын хуудас",
+    },
+  ],
+  personal: [
+    {
+      href: "/services/geree",
+      label: "Гэрээ шалгах",
+      situation: "Гэрээнд гарын үсэг зурахаас өмнө",
+      text: `Гэрээгээ утсаараа оруул — AI эрсдэлтэй заалт, дутуу зүйл, засах саналыг хуулийн албан ёсны тексттэй нь гаргана. Нэг гэрээ ${tg(gereeConfig().priceMnt)}.`,
+      link: "Гэрээ шалгах хуудас",
     },
   ],
 };

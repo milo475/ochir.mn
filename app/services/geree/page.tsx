@@ -1,0 +1,165 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Breadcrumb } from "@/components/Breadcrumb";
+import { Reveal } from "@/components/Reveal";
+import { ServiceFaq } from "@/components/ServiceFaq";
+import { TalkEnd } from "@/components/TalkEnd";
+import { ReportView } from "@/components/geree/ReportView";
+import { FinePrint } from "@/components/geree/landing/FinePrint";
+import { SAMPLE_REPORT } from "@/components/geree/landing/sample";
+import { tg } from "@/data/prices";
+import { gereeConfig } from "@/lib/geree/config";
+
+const title = "Гэрээ шалгах";
+const description =
+  "Гэрээгээ гарын үсэг зурахаас өмнө утсаараа шалгуул: AI заалт бүрийг уншиж эрсдэлтэй заалт, дутуу зүйл, засах саналыг Иргэний хууль, Хөдөлмөрийн тухай хуулийн албан ёсны тексттэй нь гаргана.";
+
+export const metadata: Metadata = {
+  title,
+  description,
+  alternates: { canonical: "/services/geree" },
+  openGraph: { title: `${title} | Ochir`, description, url: "/services/geree" },
+};
+
+const STEPS = [
+  { t: "Хуудас бүрийн зургийг ав", d: "Утасны камераар 1–20 хуудас, эсвэл нэг PDF. Гэрэлтэй газар, бүтнээр нь." },
+  { t: "Төлбөрөө төл", d: "QPay эсвэл банкны аппаар. Төлмөгц шалгалт өөрөө эхэлнэ." },
+  { t: "Тайлангаа ав", d: "Эрсдэлтэй заалт, хуулийн албан ёсны текст, санал болгох найруулга — нууц линкээр." },
+];
+
+const TRUST = [
+  { t: "Гэрээний ишлэл бүрийг тулгана", d: "Тайлангийн «Гэрээнд» хэсгийн үг бүрийг таны гэрээний уншсан тексттэй програм тулгадаг. Олдоогүй ишлэлтэй зүйл тайланд орохгүй." },
+  { t: "Хуулийн текстийг AI бичдэггүй", d: "Хуулийн заалтыг legalinfo.mn-ийн албан ёсны текстээс шууд харуулна. AI аль заалт гэдгийг л заадаг — тэр нь ч заалтын үгтэй таарч байж тайланд орно." },
+  { t: "Хууль, зөвлөмж хоёрыг ялгана", d: "Хуулийн үндэслэлтэйг «Хуульд заасан», бусдыг «Зөвлөмж» гэж тусад нь тэмдэглэнэ." },
+  { t: "Хоёр дахь удаа нягтална", d: "Хоёр дахь AI шалгалт тайлбар бүрийг ишлэлтэй нь дахин тулгаж, батлагдаагүйг хасна." },
+];
+
+const NOT_DO = [
+  "Хуульчийн зөвлөгөө өгөхгүй, хуульчийг орлохгүй.",
+  "Нөгөө талын найдвартай байдал, байр, машины өмчлөлийг шалгахгүй.",
+  "Бичиг баримт, тамга, гарын үсэг жинхэнэ эсэхийг шалгахгүй.",
+  "Одоогоор зөвхөн монгол хэлээрх гэрээ шалгана.",
+  "Иргэний хууль, Хөдөлмөрийн тухай хууль, Засгийн газрын 2026 оны 406 дугаар тогтоолоос өөр хууль ишлэхгүй.",
+];
+
+export default function GereeServicePage() {
+  const price = tg(gereeConfig().priceMnt);
+  return (
+    <>
+      <section className="relative overflow-hidden">
+        <div className="container-page pt-8 sm:pt-14">
+          <Breadcrumb jsonLdOnly items={[{ href: "/services/geree", label: "Гэрээ шалгах" }]} />
+          <div className="grid items-center gap-12 lg:grid-cols-[1.05fr_1fr]">
+            <div>
+              <h1 className="text-balance text-[38px] font-bold leading-[1.04] tracking-tight sm:text-6xl">Гарын үсэг зурахаас өмнө</h1>
+              <p className="mt-5 max-w-xl text-[17px] leading-relaxed text-text sm:text-lg">
+                Гэрээгээ утсаараа оруул — эрсдэлтэй заалт, дутуу зүйл, засах саналыг хэдэн минутад гаргана. Хууль дурдсан бол албан ёсны текстийг нь хамт.
+              </p>
+              <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+                <Link href="/geree" className="btn-primary">
+                  Гэрээгээ шалгуулах · {price}
+                </Link>
+                <a href="#sample" className="btn-ghost">
+                  Жишээ тайлан
+                </a>
+              </div>
+              <p className="mt-4 text-[13px] text-muted">Хуулийн зөвлөгөө биш — мэдээлэл. Бүртгэл шаардахгүй.</p>
+            </div>
+            <FinePrint />
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="steps-h" className="container-page mt-20 sm:mt-28">
+        <Reveal>
+          <h2 id="steps-h" className="text-[28px] font-bold leading-tight tracking-tight sm:text-4xl">
+            Гурван алхам
+          </h2>
+        </Reveal>
+        <ol className="mt-8 grid gap-4 sm:grid-cols-3">
+          {STEPS.map((s, i) => (
+            <li key={s.t} className="card p-5 sm:p-6">
+              <span className="grid h-9 w-9 place-items-center rounded-full bg-ink text-[15px] font-bold text-surface">{i + 1}</span>
+              <h3 className="mt-4 text-lg font-bold">{s.t}</h3>
+              <p className="mt-1.5 text-[15px] leading-relaxed text-text">{s.d}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section id="sample" aria-labelledby="sample-h" className="container-page mt-20 scroll-mt-24 sm:mt-28">
+        <div className="mx-auto max-w-3xl">
+          <Reveal>
+            <h2 id="sample-h" className="text-[28px] font-bold leading-tight tracking-tight sm:text-4xl">
+              Тайлан ийм байна
+            </h2>
+            <p className="mt-3 inline-flex rounded-full border border-ink px-3 py-1 text-[13px] font-semibold text-ink">Жишээ — зохиомол гэрээ</p>
+          </Reveal>
+          <div className="mt-8">
+            <ReportView report={SAMPLE_REPORT} transcript={null} typeLabel="Байр түрээс" />
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="trust-h" className="container-page mt-20 sm:mt-28">
+        <Reveal>
+          <h2 id="trust-h" className="max-w-2xl text-[28px] font-bold leading-tight tracking-tight sm:text-4xl">
+            Ишлэл бүрийг шалгаж байж тайланд оруулна
+          </h2>
+        </Reveal>
+        <div className="mt-8 grid gap-4 sm:grid-cols-2">
+          {TRUST.map((x) => (
+            <div key={x.t} className="card p-5 sm:p-6">
+              <h3 className="text-lg font-bold">{x.t}</h3>
+              <p className="mt-1.5 text-[15px] leading-relaxed text-text">{x.d}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section aria-labelledby="price-h" className="container-page mt-20 sm:mt-28">
+        <div className="grid gap-6 lg:grid-cols-2">
+          <div className="card flex flex-col p-6 sm:p-8">
+            <h2 id="price-h" className="text-[15px] font-semibold text-muted">
+              Нэг гэрээ
+            </h2>
+            <p className="mt-2 text-5xl font-bold tracking-tight text-ink">{price}</p>
+            <ul className="mt-6 space-y-2.5 text-[15px] leading-snug">
+              <li>20 хүртэл хуудас</li>
+              <li>Уншигдахгүй бол нэг удаа үнэгүй дахин оруулна</li>
+              <li>Тайлан 30 хоног нээлттэй, PDF болгож хадгална</li>
+              <li>Бүртгэлгүй — нууц линкээр</li>
+            </ul>
+            <Link href="/geree" className="btn-primary mt-8">
+              Гэрээгээ шалгуулах
+            </Link>
+          </div>
+          <div className="p-1 sm:p-2">
+            <h2 className="text-xl font-bold">Юу хийдэггүй</h2>
+            <ul className="mt-4 space-y-2.5 text-[15px] leading-snug text-text">
+              {NOT_DO.map((n) => (
+                <li key={n} className="flex gap-2.5">
+                  <span className="text-muted" aria-hidden="true">
+                    —
+                  </span>
+                  {n}
+                </li>
+              ))}
+            </ul>
+            <h2 className="mt-10 text-xl font-bold">Таны гэрээ</h2>
+            <p className="mt-3 text-[15px] leading-relaxed text-text">
+              Зургийг уншиж дуусмагц устгана. Уншсан текст, тайлан 30 хоногийн дараа өөрөө устна — хүссэн үедээ «Одоо устгах». AI боловсруулалтыг Anthropic (Claude) хийдэг; тэд API-аар ирсэн мэдээллийг загвар сургахад
+              ашигладаггүй.{" "}
+              <Link href="/privacy#geree" className="link">
+                Нууцлал
+              </Link>
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <ServiceFaq category="geree" title="Гэрээ шалгагчийн асуулт" />
+      <TalkEnd text="Гарын үсэг зурахаас өмнө гэрээгээ шалгуул. Асуулт байвал бичээрэй." href="/geree" cta="Шалгуулах" />
+    </>
+  );
+}

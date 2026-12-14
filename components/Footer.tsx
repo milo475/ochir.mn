@@ -11,7 +11,7 @@ export function Footer() {
   if (pathname?.startsWith("/admin")) return null;
   return (
     <footer className="mt-16 border-t border-line bg-bg sm:mt-24">
-      <div className="container-page grid grid-cols-2 gap-6 py-8 sm:gap-10 sm:py-12 lg:grid-cols-4">
+      <div className="container-page grid grid-cols-2 gap-6 py-8 sm:gap-10 sm:py-12 lg:grid-cols-5">
         {/* Үйлчилгээ бүлгээрээ — хуудас бүр шууд */}
         {serviceGroups.map((g) => (
           <div key={g.id}>
