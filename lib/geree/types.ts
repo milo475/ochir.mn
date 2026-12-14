@@ -3,15 +3,32 @@
  * Загвар: docs/superpowers/specs/2026-12-14-geree-shalgagch-design.md
  */
 
-export const CONTRACT_TYPES = ["apartment", "rental", "loan", "employment", "vehicle", "other"] as const;
+export const CONTRACT_TYPES = [
+  "apartment",
+  "property",
+  "rental",
+  "loan",
+  "employment",
+  "vehicle",
+  "work",
+  "service",
+  "insurance",
+  "telecom",
+  "other",
+] as const;
 export type ContractType = (typeof CONTRACT_TYPES)[number];
 
 export const CONTRACT_TYPE_LABEL: Record<ContractType, string> = {
   apartment: "Орон сууц захиалга",
+  property: "Байр, газар худалдах",
   rental: "Байр түрээс",
   loan: "Зээл",
   employment: "Хөдөлмөрийн гэрээ",
   vehicle: "Машин худалдах",
+  work: "Засвар, ажил гүйцэтгэх",
+  service: "Сургалт, агентлаг",
+  insurance: "Даатгал",
+  telecom: "Утас, интернэт",
   other: "Бусад",
 };
 

@@ -1,5 +1,6 @@
 import { tg } from "@/data/prices";
 import { AiOutputError, type GereeAi, type ReviewDecision, type TranscribeResult } from "@/lib/geree/ai";
+import { inForce } from "@/lib/geree/laws/in-force";
 import { articlesForBasis } from "@/lib/geree/laws/selection";
 import { lawLibraryStatus, maybeAutoSync } from "@/lib/geree/laws/sync";
 import { pdfPageCount } from "@/lib/geree/pdf";
@@ -452,8 +453,10 @@ export async function runJob(d: GereeDeps, id: string): Promise<void> {
 
     const segments = segmentTranscript(transcript);
     const wanted = d.relevant[c.type];
-    const articles = await d.store.articles(wanted);
-    if (articles.length < wanted.length) throw new Error("LawLibraryIncomplete");
+    const stored = await d.store.articles(wanted);
+    if (stored.length < wanted.length) throw new Error("LawLibraryIncomplete");
+    // Хүчингүй болсон, хараахан мөрдөгдөөгүй хэсгийг AI-д, тайланд хуулийн заалт гэж өгөхгүй
+    const articles = inForce(stored, d.now());
     const a = await d.ai.analyze({ type: c.type, segments, articles, checklist: d.checklists[c.type], signal });
     usage = addUsage(usage, a.usage);
     if (!a.report.isContract) return await needsReupload(d, c, "notContract", usage, ["ANALYZING"]);

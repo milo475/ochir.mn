@@ -119,14 +119,14 @@ describe("lawLibraryStatus", () => {
     let s = await lawLibraryStatus(store);
     expect(s.ready).toBe(false);
     expect(s.missing).toContain("IH-232");
-    await syncLaws(deps(store).d, ["IH", "HT"]);
+    await syncLaws(deps(store).d, ["IH", "HT", "ZG406", "HEHT", "DT"]);
     s = await lawLibraryStatus(store);
     expect(s.ready).toBe(false);
-    expect(s.missing).toEqual(["ZG406-1"]);
-    await syncLaws(deps(store).d, ["ZG406"]);
+    expect(s.missing).toEqual(["HHT-24", "HHT-25", "HHT-26", "HHT-31"]);
+    await syncLaws(deps(store).d, ["HHT"]);
     s = await lawLibraryStatus(store);
     expect(s).toMatchObject({ ready: true, missing: [] });
-    expect(s.sources).toHaveLength(3);
+    expect(s.sources).toHaveLength(LAW_SOURCES.length);
   });
 });
 

@@ -38,3 +38,21 @@ describe("ANALYZE_SYSTEM — эрсдэлийн зэрэг", () => {
     expect(rule).toMatch(/applies equally to both parties[\s\S]*at most "medium"/);
   });
 });
+
+// Хэрэглэгчийн эрхийг хамгаалах тухай хууль 3.1.1–3.1.4: хэрэглэгч — хувийн хэрэгцээндээ авч буй хувь хүн;
+// худалдагч, гүйцэтгэгч — бараа, ажил, үйлчилгээ борлуулж буй этгээд. Хоёр хувь хүний гэрээнд ишлэхгүй.
+describe("Хэрэглэгчийн эрхийн хууль — зөвхөн бизнестэй гэрээнд", () => {
+  it("ANALYZE_SYSTEM-д хэрэглэх нөхцөл бий", () => {
+    expect(ANALYZE_SYSTEM).toMatch(/HEHT-[\s\S]*business[\s\S]*personal, family or household[\s\S]*two private persons/);
+  });
+});
+
+describe("сургалт, агентлаг — Иргэний хуулийн бүлэг сонгох заавар", () => {
+  const seg = [{ id: "S1", page: 1, text: "Агентлаг сургуульд бүртгүүлэх үйлчилгээ үзүүлнэ." }];
+
+  it("зөвхөн «Сургалт, агентлаг» төрөлд", () => {
+    const t = analyzeTask("service", [], seg);
+    for (const id of ["IH-359", "IH-370", "IH-399", "IH-410"]) expect(t).toContain(id);
+    expect(analyzeTask("work", [], seg)).not.toContain("IH-370");
+  });
+});

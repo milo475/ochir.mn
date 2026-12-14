@@ -5,7 +5,7 @@ import { adminRetry, cleanup, confirmById, createCheck, deleteCheck, gereeOpen, 
 import { memoryStore } from "@/lib/geree/store-memory";
 import type { StoredFile } from "@/lib/geree/store";
 import { hashToken, newToken } from "@/lib/geree/token";
-import type { LawArticleData, LawCode } from "@/lib/geree/types";
+import type { ContractType, LawArticleData, LawCode } from "@/lib/geree/types";
 import { fakeWire, type WirePort } from "@/lib/geree/wire";
 import { DEFAULT_PRICING } from "@/lib/geree/price";
 
@@ -57,7 +57,7 @@ async function setup(o: { ai?: Partial<FakeAiScript>; wire?: (w: WirePort) => Wi
 }
 
 /** Төлбөрийн шатыг алгасаад PAID шалгалт үүсгэнэ */
-async function paidCheck(s: Awaited<ReturnType<typeof setup>>, id = "chk1", type: "rental" | "apartment" = "rental") {
+async function paidCheck(s: Awaited<ReturnType<typeof setup>>, id = "chk1", type: ContractType = "rental") {
   const token = newToken();
   await s.store.createCheck({ id, tokenHash: hashToken(token), type, priceMnt: 15000, pageCount: 2, files: [jpeg(0), jpeg(1)], status: "PAID" });
   return token;
@@ -389,5 +389,20 @@ describe("орон сууц захиалга — нэг бүлгийн хуул�
     const ids = await reviewedIds("sale");
     expect(ids).toContain("IH-251");
     expect(ids).not.toContain("IH-350");
+  });
+});
+
+// legalinfo.mn: ИХ 283.3 «… зээлдүүлэгч зөвшөөрсөн тохиолдолд л хугацаанаас өмнө …» 2022 онд хүчингүй болсон
+// боловч текст нь тэмдэглэлтэйгээр үлддэг — AI-д хуулийн заалт гэж очвол буруу дүгнэнэ
+describe("хүчингүй болсон хэсэг шинжилгээнд орохгүй", () => {
+  it("зээлийн гэрээнд ИХ 283.3-ыг AI-д өгөхгүй", async () => {
+    let seen: LawArticleData | undefined;
+    const s = await setup({ ai: { analyze: async (i) => ((seen = i.articles.find((a) => a.id === "IH-283")), fakeAi().analyze(i)) } });
+    const repealed = { num: "283.3", text: "Зээлдүүлэгч зөвшөөрсөн тохиолдолд л хугацаанаас өмнө буцаан өгч болно.", notes: ["/Энэ хэсгийг 2022 оны 11 дүгээр сарын 04-ний өдрийн хуулиар хүчингүй болсонд тооцсон./"] };
+    const ih = libraryArticles().get("IH")!.map((a) => (a.id === "IH-283" ? { ...a, paragraphs: [...a.paragraphs, repealed] } : a));
+    await s.store.replaceLaw("IH", { title: "IH", url: "u", syncedAt: new Date("2026-12-14T03:00:00Z") }, ih);
+    await paidCheck(s, "chk1", "loan");
+    await runJob(s.d, "chk1");
+    expect(seen!.paragraphs.map((p) => p.num)).toEqual(["283.1"]);
   });
 });

@@ -180,7 +180,8 @@ Rules — follow all of them:
 8. questions: up to 10 questions the person should ask the other party before signing. notChecked: up to 8 things this review did not or could not check (for example unreadable parts, documents mentioned but not provided, ownership or registration records).
 9. The checklist lists topics worth looking at for this contract type. It is not a statement of facts about this contract.
 10. If the text is not a contract, set isContract to false and return empty lists.
-11. Keep each explanation to 2–4 short sentences. Do not repeat the same issue in several findings.`;
+11. Keep each explanation to 2–4 short sentences. Do not repeat the same issue in several findings.
+12. Articles of the consumer protection law (ids starting with "HEHT-") apply only when the other party is a business — a company, organization or individual entrepreneur that sells goods, performs work or provides services — and the person buys or orders it for personal, family or household needs (HEHT-3, 3.1.1–3.1.4). Never cite them for a contract between two private persons. If the contract does not show that the other party is a business, do not cite them and add a question asking it.`;
 
 export const REVIEW_SYSTEM = `You check findings about a Mongolian contract before they are shown to the person who uploaded it. The contract is given as segments "[S12 | х.3] text"; the laws cited are inside <article> tags (official texts from legalinfo.mn).
 
@@ -219,10 +220,22 @@ const APARTMENT_BASIS = `Apartment pre-purchase (орон сууц захиал�
 - "sale" only if the contract says the apartment already exists (built or commissioned) when it is signed — then rely only on the sale articles (IH-243 to IH-261), never on the work-contract articles (IH-343 to IH-353).
 Never mix the two chapters in one report. If the contract does not make clear whether the apartment already exists, add a question asking it.`;
 
+/**
+ * «Сургалт, агентлаг» нь Иргэний хуулийн хэд хэдэн бүлгийг хамардаг: хөлсөөр ажиллах (359), аялал жуулчлал (370),
+ * даалгавар (399), зуучлал (410). Гэрээний бодит агуулгаар нь бүлгээ сонгоно.
+ */
+const SERVICE_BASIS = `Training, agency and travel services: rely on the Civil Code chapter that matches what each obligation actually is:
+- a course, lessons or another service done for a fee: contract for services (IH-359 to IH-367);
+- a trip or tour organised by a tour operator or travel agent: tourism contract (IH-370 to IH-379);
+- the agency acts in the person's name, for example filing visa or school applications for them: mandate (IH-399 to IH-405);
+- the agency's job is to find and connect the person with another party (an employer, school or landlord) for a fee: brokerage (IH-410, IH-411).
+Do not apply a chapter to obligations it does not cover.`;
+
 export function analyzeTask(type: ContractType, checklist: string[], segments: Segment[]): string {
   return [
     `Contract type chosen by the person: ${CONTRACT_TYPE_LABEL[type]}.`,
     type === "apartment" ? APARTMENT_BASIS : "",
+    type === "service" ? SERVICE_BASIS : "",
     checklist.length ? `Checklist (topics to look at):\n${checklist.map((c) => `- ${c}`).join("\n")}` : "",
     `Contract:\n${segmentLines(segments)}`,
     "Review the contract following all the rules.",
