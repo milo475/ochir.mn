@@ -60,7 +60,7 @@ function toData(patch: CheckPatch): Prisma.ContractCheckUpdateInput {
   return d as Prisma.ContractCheckUpdateInput;
 }
 
-export function prismaStore(prisma: PrismaClient): GereeStore {
+function storeFor(prisma: PrismaClient): GereeStore {
   return {
     async createCheck(i: CreateCheckInput) {
       const c = await prisma.contractCheck.create({
@@ -200,5 +200,35 @@ export function prismaStore(prisma: PrismaClient): GereeStore {
         update: { error, errorAt: at },
       });
     },
+  };
+}
+
+/**
+ * Prisma adapter. Функц өгвөл PrismaClient-ийг эхний дуудлагад л үүсгэнэ
+ * (импорт хийхэд engine ачаалахгүй — тест, memory горимд хэрэгтэй).
+ */
+export function prismaStore(source: PrismaClient | (() => Promise<PrismaClient>)): GereeStore {
+  if (typeof source !== "function") return storeFor(source);
+  let inner: Promise<GereeStore> | null = null;
+  const get = () => (inner ??= source().then(storeFor));
+  const m = <K extends keyof GereeStore>(k: K): GereeStore[K] =>
+    (async (...a: unknown[]) => ((await get())[k] as (...x: unknown[]) => unknown)(...a)) as GereeStore[K];
+  return {
+    createCheck: m("createCheck"),
+    getById: m("getById"),
+    getByTokenHash: m("getByTokenHash"),
+    update: m("update"),
+    updateIf: m("updateIf"),
+    claim: m("claim"),
+    files: m("files"),
+    replaceFiles: m("replaceFiles"),
+    deleteFiles: m("deleteFiles"),
+    listUnpaidOlderThan: m("listUnpaidOlderThan"),
+    listDoneOlderThan: m("listDoneOlderThan"),
+    listRecent: m("listRecent"),
+    replaceLaw: m("replaceLaw"),
+    lawSources: m("lawSources"),
+    articles: m("articles"),
+    recordLawError: m("recordLawError"),
   };
 }

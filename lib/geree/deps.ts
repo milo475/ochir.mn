@@ -1,5 +1,4 @@
 import "server-only";
-import { prisma } from "@/lib/prisma";
 import { notifyText } from "@/lib/notify";
 import { SITE_URL } from "@/lib/site";
 import { anthropicAi, AiOutputError, fakeAi, type GereeAi } from "@/lib/geree/ai";
@@ -41,7 +40,7 @@ export function getDeps(): GereeDeps {
       ? devFakeWire()!
       : wireClient({ apiKey: c.wireKey ?? "", baseUrl: c.wireBaseUrl ?? undefined, allowedOperators: c.allowedOperators });
   g.__gereeDeps = {
-    store: c.store === "memory" ? memoryStore() : prismaStore(prisma),
+    store: c.store === "memory" ? memoryStore() : prismaStore(() => import("@/lib/prisma").then((m) => m.prisma)),
     ai,
     wire,
     now: () => new Date(),

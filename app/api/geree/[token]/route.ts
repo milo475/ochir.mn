@@ -1,0 +1,26 @@
+import { getDeps } from "@/lib/geree/deps";
+import { deleteCheck, viewByToken } from "@/lib/geree/service";
+import { errorResponse, json } from "../http";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+type Ctx = { params: { token: string } };
+
+export async function GET(_req: Request, { params }: Ctx) {
+  try {
+    const v = await viewByToken(getDeps(), params.token);
+    return v ? json(v) : json({ error: "Шалгалт олдсонгүй" }, 404);
+  } catch (e) {
+    return errorResponse(e, "view");
+  }
+}
+
+export async function DELETE(_req: Request, { params }: Ctx) {
+  try {
+    const ok = await deleteCheck(getDeps(), params.token);
+    return ok ? new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } }) : json({ error: "Шалгалт олдсонгүй" }, 404);
+  } catch (e) {
+    return errorResponse(e, "delete");
+  }
+}
