@@ -16,6 +16,8 @@ export interface LawSource {
   lawId: string;
   url: string;
   minArticles: number;
+  /** Зүйлгүй баримт (тогтоол): заалтууд нь «1.1», «2.1»… — тайланд «N дүгээр зүйл» гэж бичихгүй */
+  flat?: boolean;
 }
 
 const url = (lawId: string) => `https://legalinfo.mn/mn/detail?lawId=${lawId}`;
@@ -29,6 +31,7 @@ export const LAW_SOURCES: LawSource[] = [
     lawId: "17909594590852",
     url: url("17909594590852"),
     minArticles: 1,
+    flat: true,
   },
 ];
 

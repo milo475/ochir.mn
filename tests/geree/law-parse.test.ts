@@ -72,4 +72,29 @@ describe("parseLawHtml (legalinfo.mn)", () => {
     expect(r.articles[0]!.id).toBe("ZG406-1");
     expect(r.articles[0]!.paragraphs.map((p) => p.num)).toEqual(["1", "2", "2.1"]);
   });
+
+  // legalinfo.mn: хуулийн хуудсанд 2 дахь .main-huuliin-content нь англи орчуулга; монгол текст гарын үсгээр төгсдөг
+  it("англи орчуулгын хэсэг, гарын үсгийн мөр сүүлийн зүйлд наалдахгүй", () => {
+    const doc = `<html><head><title>ХӨДӨЛМӨРИЙН ТУХАЙ</title></head><body>
+      <div class="main-huuliin-content"><p>166 дугаар зүйл.Хууль хүчин төгөлдөр болох</p>
+        <p>166.1.Энэ хуулийг 2022 оны 1 дүгээр сарын 1-ний өдрөөс эхлэн дагаж мөрдөнө.</p>
+        <p>МОНГОЛ УЛСЫН ИХ ХУРЛЫН ДАРГА С.ТӨМӨР-ОЧИР</p></div>
+      <div class="main-huuliin-content"><p>A</p><p>LAW OF MONGOLIA</p><p>Article 166. Entry into force</p>
+        <p>166.1. This law shall come into force on January 1, 2022.</p>
+        <p>CHAIRMAN OF THE STATE GREAT KHURAL OF MONGOLIA G.ZANDANSHATAR</p></div></body></html>`;
+    const r = parseLawHtml(doc, "HT", "u");
+    expect(r.articles.map((a) => a.id)).toEqual(["HT-166"]);
+    expect(r.articles[0]!.paragraphs).toEqual([
+      { num: "166.1", text: "Энэ хуулийг 2022 оны 1 дүгээр сарын 1-ний өдрөөс эхлэн дагаж мөрдөнө.", notes: [] },
+    ]);
+  });
+
+  it("тогтоолын гарын үсгийн мөрүүд сүүлийн заалтад наалдахгүй", () => {
+    const doc = `<html><head><title>ТОГТООЛ</title></head><body><div class="main-huuliin-content">
+      <p>МОНГОЛ УЛСЫН ЗАСГИЙН ГАЗРЫН ТОГТООЛ</p><p>4.Дөрөвдүгээр заалт.</p><p>5.Сайд нарт тус тус үүрэг болгосугай.</p>
+      <p>МОНГОЛ УЛСЫН ЕРӨНХИЙ САЙД Н.УЧРАЛ</p><p>ХУУЛЬ ЗҮЙ, ДОТООД ХЭРГИЙН САЙД Г.ТЭМҮҮЛЭН</p></div></body></html>`;
+    const p = parseLawHtml(doc, "ZG406", "u").articles[0]!.paragraphs;
+    expect(p.map((x) => x.num)).toEqual(["4", "5"]);
+    expect(p[1]!.text).toBe("Сайд нарт тус тус үүрэг болгосугай.");
+  });
 });

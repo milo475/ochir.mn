@@ -1,3 +1,6 @@
+import { lawSource } from "@/lib/geree/laws/sources";
+import type { LawCode } from "@/lib/geree/types";
+
 /**
  * Монгол дэс тооны нөхцөл: сүүлчийн үгийн эгшгээс хамаарна —
  * нэг, дөрөв, ес, дөч, ер → «дүгээр»; бусад → «дугаар» (legalinfo.mn-ийн бичиглэлтэй ижил).
@@ -16,4 +19,11 @@ function suffix(num: string): string {
 
 export function articleLabel(num: string): string {
   return `${num} ${suffix(num)} зүйл`;
+}
+
+/** Тайлан дахь хуулийн гарчиг: «Иргэний хууль, 232 дугаар зүйл. Анз»; зүйлгүй тогтоолд зөвхөн баримтын нэр */
+export function lawHeading(law: { articleId: string; lawTitle: string; articleNumber: string; articleTitle: string }): string {
+  const code = law.articleId.slice(0, law.articleId.indexOf("-")) as LawCode;
+  if (lawSource(code)?.flat) return law.lawTitle;
+  return `${law.lawTitle}, ${articleLabel(law.articleNumber)}. ${law.articleTitle}`;
 }

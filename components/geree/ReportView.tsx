@@ -1,5 +1,5 @@
 import type { Severity, TranscriptPage, VerifiedLawRef, VerifiedReport } from "@/lib/geree/types";
-import { articleLabel } from "@/lib/geree/mn";
+import { lawHeading } from "@/lib/geree/mn";
 import { CopyButton } from "./CopyButton";
 
 export const DISCLAIMER =
@@ -43,9 +43,7 @@ function Label({ children }: { children: React.ReactNode }) {
 function LawBlock({ law }: { law: VerifiedLawRef }) {
   return (
     <div className="rounded-lg border border-line bg-bg p-3.5">
-      <p className="text-[14px] font-semibold text-ink">
-        {law.lawTitle}, {articleLabel(law.articleNumber)}. {law.articleTitle}
-      </p>
+      <p className="text-[14px] font-semibold text-ink">{lawHeading(law)}</p>
       <div className="mt-2 space-y-1.5 font-serif text-[15px] leading-relaxed text-ink">
         {law.paragraphs.map((p, i) => (
           <p key={i}>

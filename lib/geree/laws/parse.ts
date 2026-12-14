@@ -20,6 +20,10 @@ const FLAT_PARA_RE = /^(\d+(?:\.\d+)*)\.\s*([\s\S]*)$/;
 const NOTE_RE = /^\/[\s\S]*\/\.?$/;
 /** «I ХЭСЭГ», «I ДЭД ХЭСЭГ», «НЭГДҮГЭЭР БҮЛЭГ», «АРВАН ЕСДҮГЭЭР БҮЛЭГ» */
 const HEADING_RE = /^[IVXLC\dА-ЯЁӨҮ\s.,-]*(?:БҮЛЭГ|ХЭСЭГ)$/u;
+/** Гарын үсэг: «МОНГОЛ УЛСЫН ИХ ХУРЛЫН ДАРГА С.ТӨМӨР-ОЧИР», «… САЙД Н.УЧРАЛ» — албан ёсны текст энд дуусна */
+const SIGNATURE_RE = /(?:^|\s)[А-ЯЁӨҮ]\.[А-ЯЁӨҮ]+(?:-[А-ЯЁӨҮ]+)*$/u;
+const CYRILLIC_RE = /[А-ЯЁӨҮа-яёөү]/g;
+const LATIN_RE = /[A-Za-z]/g;
 
 function decode(s: string): string {
   return s
@@ -37,6 +41,27 @@ function isUpperHeading(line: string): boolean {
   return HEADING_RE.test(line) && line === line.toUpperCase();
 }
 
+function isSignature(line: string): boolean {
+  return line === line.toUpperCase() && SIGNATURE_RE.test(line);
+}
+
+const count = (s: string, re: RegExp) => s.match(re)?.length ?? 0;
+
+/**
+ * legalinfo.mn-ийн хуулийн хуудсанд хоёр `.main-huuliin-content` байдаг: эхнийх нь монгол
+ * текст, дараагийнх нь албан бус англи орчуулга. Кирилл үсэг давамгайлсан хэсгүүдийг л уншина.
+ */
+function contentLines(root: ReturnType<typeof parse>): string[] {
+  const all = root.querySelectorAll(".main-huuliin-content");
+  const mongolian = all.filter((c) => count(c.text, CYRILLIC_RE) >= count(c.text, LATIN_RE));
+  const seen = new Set<unknown>();
+  return (mongolian.length ? mongolian : all)
+    .flatMap((c) => c.querySelectorAll("p"))
+    .filter((p) => !seen.has(p) && seen.add(p))
+    .map((p) => clean(p.text))
+    .filter((l) => l && l !== "Хэвлэх");
+}
+
 function articleText(paragraphs: LawParagraph[]): string {
   return paragraphs.map((p) => (p.num ? `${p.num}.${p.text}` : p.text)).join("\n");
 }
@@ -44,10 +69,7 @@ function articleText(paragraphs: LawParagraph[]): string {
 export function parseLawHtml(html: string, code: LawCode, sourceUrl: string): { title: string; articles: LawArticleData[] } {
   const root = parse(html);
   const title = clean(root.querySelector("title")?.text ?? "");
-  const lines = root
-    .querySelectorAll(".main-huuliin-content p")
-    .map((p) => clean(p.text))
-    .filter((l) => l && l !== "Хэвлэх");
+  const lines = contentLines(root);
 
   const hasHeaders = lines.some((l) => HEADER_RE.test(l));
   if (!hasHeaders) return { title, articles: flatDocument(lines, code, sourceUrl, title) };
@@ -75,6 +97,7 @@ export function parseLawHtml(html: string, code: LawCode, sourceUrl: string): { 
       continue;
     }
     if (!cur) continue; // оршил (хуулийн нэр, огноо, эхний бүлгийн гарчиг)
+    if (isSignature(line)) break;
     const article: LawArticleData = cur;
     if (isUpperHeading(line)) {
       inHeading = true;
@@ -112,6 +135,7 @@ function flatDocument(lines: string[], code: LawCode, sourceUrl: string, title: 
       continue;
     }
     if (!started) continue; // гарчиг, огноо
+    if (isSignature(line)) break;
     if (NOTE_RE.test(line) && paragraphs.length) {
       paragraphs[paragraphs.length - 1]!.notes.push(line);
       continue;

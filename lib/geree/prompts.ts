@@ -164,7 +164,10 @@ Rules — follow all of them:
 4. Missing items: things this kind of contract should contain but this one does not. For each, list in searchTerms the Mongolian words you looked for in the contract (as they would appear in it). If any of them appears in the contract, it is not missing — leave it out.
 5. suggestedText: concrete wording in Mongolian the person can propose. Use "" when you have none.
 6. Do not judge the other party's honesty, reliability or reputation, and do not assume facts that are not in the contract.
-7. Severity: "high" = could cause a large financial loss or loss of the person's rights; "medium" = could cause a dispute or extra cost; "low" = unclear wording or a minor improvement.
+7. Severity — judge what the clause can realistically do to this person:
+   - "high": the clause goes beyond a limit set in a provided article in a way that affects the person's money, pay, deposit, home, job or property (for example a penalty above the legal cap, a probation period longer than allowed, pay below the legal minimum); or the clause is one-sided against the person and can cost them a large amount of money, their deposit, home, job, property or a key right without fair notice or a way to object.
+   - "medium": a legal but unfavourable or one-sided term, or a term likely to cause a dispute or extra cost. A term that applies equally to both parties and that the provided articles let the parties agree on (for example a notice period different from the default one) is at most "medium"; differing from the law's default rule is not by itself unfair.
+   - "low": unclear wording or a minor improvement.
 8. questions: up to 10 questions the person should ask the other party before signing. notChecked: up to 8 things this review did not or could not check (for example unreadable parts, documents mentioned but not provided, ownership or registration records).
 9. The checklist lists topics worth looking at for this contract type. It is not a statement of facts about this contract.
 10. If the text is not a contract, set isContract to false and return empty lists.

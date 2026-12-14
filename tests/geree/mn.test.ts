@@ -1,5 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { articleLabel } from "@/lib/geree/mn";
+import { articleLabel, lawHeading } from "@/lib/geree/mn";
+
+describe("lawHeading — тайлан дахь хуулийн гарчиг", () => {
+  it("хуулийн зүйл: «Хууль, N дугаар зүйл. Гарчиг»", () => {
+    expect(lawHeading({ articleId: "IH-232", lawTitle: "Иргэний хууль", articleNumber: "232", articleTitle: "Анз" })).toBe(
+      "Иргэний хууль, 232 дугаар зүйл. Анз",
+    );
+  });
+
+  it("зүйлгүй тогтоол (ЗГ406): «1 дүгээр зүйл» гэж зохиохгүй, зөвхөн баримтын нэр", () => {
+    const title = "Засгийн газрын 2026 оны 406 дугаар тогтоол (орон сууцны залилах гэмт хэргээс урьдчилан сэргийлэх)";
+    expect(lawHeading({ articleId: "ZG406-1", lawTitle: title, articleNumber: "1", articleTitle: "ОРОН СУУЦЫН ЗАЛИЛАХ ГЭМТ ХЭРГЭЭС" })).toBe(title);
+  });
+});
 
 describe("articleLabel — дугаар/дүгээр", () => {
   it("legalinfo.mn-ийн хэлбэртэй таарна", () => {
