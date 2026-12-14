@@ -1,0 +1,132 @@
+import type {
+  CheckPatch,
+  CheckRecord,
+  CreateCheckInput,
+  GereeStore,
+  LawSourceRecord,
+  StoredFile,
+} from "@/lib/geree/store";
+import type { LawArticleData, LawCode } from "@/lib/geree/types";
+
+/** Тест, локал туршилтад — процессын санах ойд. Production-д хэрэглэхгүй. */
+export function memoryStore(): GereeStore {
+  const checks = new Map<string, CheckRecord>();
+  const files = new Map<string, StoredFile[]>();
+  const articles = new Map<string, LawArticleData>();
+  const sources = new Map<LawCode, LawSourceRecord>();
+
+  const copy = <T>(x: T): T => structuredClone(x);
+  const must = (id: string) => {
+    const c = checks.get(id);
+    if (!c) throw new Error(`check not found: ${id}`);
+    return c;
+  };
+
+  return {
+    async createCheck(i: CreateCheckInput) {
+      const now = new Date();
+      const rec: CheckRecord = {
+        id: i.id,
+        tokenHash: i.tokenHash,
+        type: i.type,
+        status: i.status ?? "AWAITING_PAYMENT",
+        pageCount: i.pageCount,
+        priceMnt: i.priceMnt,
+        wirePaymentId: null,
+        wireCheckedAt: null,
+        paidAt: null,
+        reuploadUsed: false,
+        attempts: 0,
+        lockedUntil: null,
+        transcript: null,
+        report: null,
+        message: null,
+        error: null,
+        test: i.test ?? false,
+        usage: null,
+        createdAt: now,
+        updatedAt: now,
+        doneAt: null,
+      };
+      checks.set(i.id, rec);
+      files.set(i.id, copy(i.files));
+      return copy(rec);
+    },
+    async getById(id) {
+      const c = checks.get(id);
+      return c ? copy(c) : null;
+    },
+    async getByTokenHash(h) {
+      for (const c of checks.values()) if (c.tokenHash === h) return copy(c);
+      return null;
+    },
+    async update(id, patch: CheckPatch) {
+      const c = must(id);
+      Object.assign(c, copy(patch), { updatedAt: new Date() });
+      return copy(c);
+    },
+    async claim(id, from, to, leaseMs, now) {
+      const c = checks.get(id);
+      if (!c || !from.includes(c.status)) return null;
+      if (c.lockedUntil && c.lockedUntil.getTime() >= now.getTime()) return null;
+      c.status = to;
+      c.lockedUntil = new Date(now.getTime() + leaseMs);
+      c.attempts += 1;
+      c.updatedAt = new Date();
+      return copy(c);
+    },
+    async files(id) {
+      return copy(files.get(id) ?? []);
+    },
+    async replaceFiles(id, f) {
+      must(id);
+      files.set(id, copy(f));
+    },
+    async deleteFiles(id) {
+      files.set(id, []);
+    },
+    async listUnpaidOlderThan(t) {
+      return [...checks.values()].filter((c) => c.status === "AWAITING_PAYMENT" && c.createdAt < t).map(copy);
+    },
+    async listDoneOlderThan(t) {
+      return [...checks.values()].filter((c) => c.status === "DONE" && c.doneAt !== null && c.doneAt < t).map(copy);
+    },
+    async listRecent(limit) {
+      return [...checks.values()]
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+        .slice(0, limit)
+        .map((c) => ({ ...copy(c), transcript: null, report: null }));
+    },
+    async replaceLaw(code, meta, list) {
+      for (const [id, a] of articles) if (a.lawCode === code) articles.delete(id);
+      for (const a of list) articles.set(a.id, copy(a));
+      sources.set(code, {
+        code,
+        title: meta.title,
+        url: meta.url,
+        syncedAt: meta.syncedAt,
+        articleCount: list.length,
+        error: null,
+        errorAt: null,
+      });
+    },
+    async lawSources() {
+      return [...sources.values()].map(copy);
+    },
+    async articles(ids) {
+      return ids.map((id) => articles.get(id)).filter((a): a is LawArticleData => !!a).map(copy);
+    },
+    async recordLawError(code, error, at) {
+      const prev = sources.get(code);
+      sources.set(code, {
+        code,
+        title: prev?.title ?? code,
+        url: prev?.url ?? "",
+        syncedAt: prev?.syncedAt ?? null,
+        articleCount: prev?.articleCount ?? 0,
+        error,
+        errorAt: at,
+      });
+    },
+  };
+}

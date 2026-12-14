@@ -1,0 +1,198 @@
+import { Prisma } from "@prisma/client";
+import type { ContractCheck, PrismaClient } from "@prisma/client";
+import { lawSource } from "@/lib/geree/laws/sources";
+import type {
+  CheckPatch,
+  CheckRecord,
+  CreateCheckInput,
+  GereeStore,
+  LawSourceRecord,
+  StoredFile,
+  StoredMime,
+} from "@/lib/geree/store";
+import type {
+  CheckStatus,
+  ContractType,
+  LawArticleData,
+  LawCode,
+  LawParagraph,
+  TranscriptPage,
+  Usage,
+  VerifiedReport,
+} from "@/lib/geree/types";
+
+/** Сайтын Postgres (Prisma) — production adapter */
+
+const jsonOrNull = (v: unknown) => (v === null ? Prisma.DbNull : (v as Prisma.InputJsonValue));
+
+function toRecord(c: ContractCheck): CheckRecord {
+  return {
+    id: c.id,
+    tokenHash: c.tokenHash,
+    type: c.type as ContractType,
+    status: c.status as CheckStatus,
+    pageCount: c.pageCount,
+    priceMnt: c.priceMnt,
+    wirePaymentId: c.wirePaymentId,
+    wireCheckedAt: c.wireCheckedAt,
+    paidAt: c.paidAt,
+    reuploadUsed: c.reuploadUsed,
+    attempts: c.attempts,
+    lockedUntil: c.lockedUntil,
+    transcript: (c.transcript as unknown as TranscriptPage[] | null) ?? null,
+    report: (c.report as unknown as VerifiedReport | null) ?? null,
+    message: c.message,
+    error: c.error,
+    test: c.test,
+    usage: (c.usage as unknown as Usage | null) ?? null,
+    createdAt: c.createdAt,
+    updatedAt: c.updatedAt,
+    doneAt: c.doneAt,
+  };
+}
+
+function toData(patch: CheckPatch): Prisma.ContractCheckUpdateInput {
+  const d: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(patch)) {
+    if (v === undefined) continue;
+    d[k] = k === "transcript" || k === "report" || k === "usage" ? jsonOrNull(v) : v;
+  }
+  return d as Prisma.ContractCheckUpdateInput;
+}
+
+export function prismaStore(prisma: PrismaClient): GereeStore {
+  return {
+    async createCheck(i: CreateCheckInput) {
+      const c = await prisma.contractCheck.create({
+        data: {
+          id: i.id,
+          tokenHash: i.tokenHash,
+          type: i.type,
+          status: i.status ?? "AWAITING_PAYMENT",
+          pageCount: i.pageCount,
+          priceMnt: i.priceMnt,
+          test: i.test ?? false,
+          files: {
+            create: i.files.map((f) => ({ index: f.index, mime: f.mime, bytes: Buffer.from(f.bytes), size: f.bytes.byteLength })),
+          },
+        },
+      });
+      return toRecord(c);
+    },
+    async getById(id) {
+      const c = await prisma.contractCheck.findUnique({ where: { id } });
+      return c ? toRecord(c) : null;
+    },
+    async getByTokenHash(tokenHash) {
+      const c = await prisma.contractCheck.findUnique({ where: { tokenHash } });
+      return c ? toRecord(c) : null;
+    },
+    async update(id, patch) {
+      const c = await prisma.contractCheck.update({ where: { id }, data: toData(patch) });
+      return toRecord(c);
+    },
+    async claim(id, from, to, leaseMs, now) {
+      const r = await prisma.contractCheck.updateMany({
+        where: { id, status: { in: from }, OR: [{ lockedUntil: null }, { lockedUntil: { lt: now } }] },
+        data: { status: to, lockedUntil: new Date(now.getTime() + leaseMs), attempts: { increment: 1 } },
+      });
+      if (r.count !== 1) return null;
+      const c = await prisma.contractCheck.findUnique({ where: { id } });
+      return c ? toRecord(c) : null;
+    },
+    async files(id) {
+      const rows = await prisma.contractFile.findMany({ where: { checkId: id }, orderBy: { index: "asc" } });
+      return rows.map((r): StoredFile => ({ index: r.index, mime: r.mime as StoredMime, bytes: new Uint8Array(r.bytes) }));
+    },
+    async replaceFiles(id, files) {
+      await prisma.$transaction([
+        prisma.contractFile.deleteMany({ where: { checkId: id } }),
+        prisma.contractFile.createMany({
+          data: files.map((f) => ({ checkId: id, index: f.index, mime: f.mime, bytes: Buffer.from(f.bytes), size: f.bytes.byteLength })),
+        }),
+      ]);
+    },
+    async deleteFiles(id) {
+      await prisma.contractFile.deleteMany({ where: { checkId: id } });
+    },
+    async listUnpaidOlderThan(t) {
+      const rows = await prisma.contractCheck.findMany({ where: { status: "AWAITING_PAYMENT", createdAt: { lt: t } }, take: 200 });
+      return rows.map(toRecord);
+    },
+    async listDoneOlderThan(t) {
+      const rows = await prisma.contractCheck.findMany({ where: { status: "DONE", doneAt: { lt: t } }, take: 200 });
+      return rows.map(toRecord);
+    },
+    async listRecent(limit) {
+      const rows = await prisma.contractCheck.findMany({
+        orderBy: { createdAt: "desc" },
+        take: limit,
+        omit: { transcript: true, report: true },
+      });
+      return rows.map((r) => toRecord({ ...r, transcript: null, report: null } as ContractCheck));
+    },
+    async replaceLaw(code, meta, list) {
+      await prisma.$transaction([
+        prisma.lawArticle.deleteMany({ where: { lawCode: code } }),
+        prisma.lawArticle.createMany({
+          data: list.map((a) => ({
+            id: a.id,
+            lawCode: a.lawCode,
+            number: a.number,
+            title: a.title,
+            paragraphs: a.paragraphs as unknown as Prisma.InputJsonValue,
+            text: a.text,
+            sourceUrl: a.sourceUrl,
+            fetchedAt: meta.syncedAt,
+          })),
+        }),
+        prisma.lawSource.upsert({
+          where: { code },
+          create: { code, title: meta.title, url: meta.url, syncedAt: meta.syncedAt, articleCount: list.length },
+          update: { title: meta.title, url: meta.url, syncedAt: meta.syncedAt, articleCount: list.length, error: null, errorAt: null },
+        }),
+      ]);
+    },
+    async lawSources() {
+      const rows = await prisma.lawSource.findMany();
+      return rows.map(
+        (r): LawSourceRecord => ({
+          code: r.code as LawCode,
+          title: r.title,
+          url: r.url,
+          syncedAt: r.syncedAt,
+          articleCount: r.articleCount,
+          error: r.error,
+          errorAt: r.errorAt,
+        }),
+      );
+    },
+    async articles(ids) {
+      if (!ids.length) return [];
+      const rows = await prisma.lawArticle.findMany({ where: { id: { in: ids } } });
+      const byId = new Map(rows.map((r) => [r.id, r]));
+      return ids
+        .map((id) => byId.get(id))
+        .filter((r): r is NonNullable<typeof r> => !!r)
+        .map(
+          (r): LawArticleData => ({
+            id: r.id,
+            lawCode: r.lawCode as LawCode,
+            number: r.number,
+            title: r.title,
+            paragraphs: r.paragraphs as unknown as LawParagraph[],
+            text: r.text,
+            sourceUrl: r.sourceUrl,
+          }),
+        );
+    },
+    async recordLawError(code, error, at) {
+      const src = lawSource(code);
+      await prisma.lawSource.upsert({
+        where: { code },
+        create: { code, title: src?.title ?? code, url: src?.url ?? "", error, errorAt: at },
+        update: { error, errorAt: at },
+      });
+    },
+  };
+}

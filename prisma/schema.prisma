@@ -30,3 +30,69 @@ model Order {
 
   @@index([status, createdAt])
 }
+
+/// Гэрээ шалгагч (2026-12-14) — status/type нь TEXT (lib/geree/types.ts-ээр шалгана)
+model ContractCheck {
+  id            String         @id
+  /// Нууц линкийн token-ий sha256 (token өөрөө хадгалагдахгүй)
+  tokenHash     String         @unique
+  type          String
+  status        String
+  pageCount     Int
+  priceMnt      Int
+  wirePaymentId String?        @unique
+  wireCheckedAt DateTime?
+  paidAt        DateTime?
+  reuploadUsed  Boolean        @default(false)
+  attempts      Int            @default(0)
+  lockedUntil   DateTime?
+  transcript    Json?
+  report        Json?
+  message       String?
+  error         String?
+  test          Boolean        @default(false)
+  usage         Json?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  doneAt        DateTime?
+  files         ContractFile[]
+
+  @@index([status, createdAt])
+}
+
+/// Гэрээний зураг/PDF — уншилт дуусмагц устгана
+model ContractFile {
+  id      String        @id @default(cuid())
+  checkId String
+  check   ContractCheck @relation(fields: [checkId], references: [id], onDelete: Cascade)
+  index   Int
+  mime    String
+  bytes   Bytes
+  size    Int
+
+  @@unique([checkId, index])
+}
+
+/// legalinfo.mn-ээс татсан хуулийн сан
+model LawSource {
+  code         String    @id
+  title        String
+  url          String
+  syncedAt     DateTime?
+  articleCount Int       @default(0)
+  error        String?
+  errorAt      DateTime?
+}
+
+model LawArticle {
+  id         String   @id
+  lawCode    String
+  number     String
+  title      String
+  paragraphs Json
+  text       String
+  sourceUrl  String
+  fetchedAt  DateTime
+
+  @@index([lawCode])
+}
