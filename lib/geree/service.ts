@@ -122,7 +122,11 @@ function errLabel(e: unknown): string {
 
 export async function gereeOpen(d: GereeDeps): Promise<{ open: boolean; reason: "config" | "library" | null }> {
   if (!d.configured) return { open: false, reason: "config" };
-  if (!(await lawLibraryStatus(d.store)).ready) return { open: false, reason: "library" };
+  if (!(await lawLibraryStatus(d.store)).ready) {
+    // Хаалттай үед хүсэлт (cleanup) ирэхгүй тул санг эндээс өөрөө татаж эхлүүлнэ (24 цагийн backoff-тэй)
+    if (d.fetchHtml) void maybeAutoSync({ store: d.store, fetchHtml: d.fetchHtml, now: d.now, notify: d.notify });
+    return { open: false, reason: "library" };
+  }
   return { open: true, reason: null };
 }
 

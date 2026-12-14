@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fakeAi, type FakeAiScript, type GereeAi } from "@/lib/geree/ai";
 import { CHECKLISTS, RELEVANT_ARTICLES, requiredArticleIds } from "@/lib/geree/laws/selection";
-import { adminRetry, cleanup, confirmById, createCheck, deleteCheck, jobsIdle, reupload, runJob, startPayment, viewByToken, type GereeDeps } from "@/lib/geree/service";
+import { adminRetry, cleanup, confirmById, createCheck, deleteCheck, gereeOpen, jobsIdle, reupload, runJob, startPayment, viewByToken, type GereeDeps } from "@/lib/geree/service";
 import { memoryStore } from "@/lib/geree/store-memory";
 import type { StoredFile } from "@/lib/geree/store";
 import { hashToken, newToken } from "@/lib/geree/token";
@@ -284,5 +284,17 @@ describe("админ", () => {
     await jobsIdle();
     expect((await s.store.getById(id))!).toMatchObject({ status: "DONE", test: true });
     expect(s.notes).toEqual([]);
+  });
+});
+
+describe("нээлттэй эсэх", () => {
+  it("хуулийн сан хоосон бол хаалттай, автомат татахыг өөрөө эхлүүлнэ (fetchHtml байвал)", async () => {
+    const s = await setup();
+    const fetched: string[] = [];
+    const empty: GereeDeps = { ...s.d, store: memoryStore(s.d.now), fetchHtml: async (u) => (fetched.push(u), "") };
+    expect(await gereeOpen(empty)).toEqual({ open: false, reason: "library" });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(fetched.length).toBeGreaterThan(0);
+    expect(await gereeOpen(s.d)).toEqual({ open: true, reason: null });
   });
 });
