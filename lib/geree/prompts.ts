@@ -1,0 +1,228 @@
+import { z } from "zod";
+import { CONTRACT_TYPE_LABEL, type ContractType, type LawArticleData, type Segment, type VerifiedFinding } from "@/lib/geree/types";
+import { lawTitle } from "@/lib/geree/laws/sources";
+
+/**
+ * AI-ийн заавар, гаралтын хэлбэр (structured outputs — JSON schema), zod шалгалт.
+ * Claude Opus 5.5 нь tool_choice-оор хэрэгсэл албадахыг хүлээж авдаггүй тул
+ * `output_config.format` (json_schema) ашиглана. Бүх талбар заавал (optional-ийн хязгаар 24),
+ * «байхгүй» бол хоосон мөр "" — zod үүнийг undefined болгоно.
+ */
+
+export const UNREADABLE = "[уншигдахгүй]";
+
+// ───────────────────────── JSON schema (Claude-д) ─────────────────────────
+
+const str = (description?: string) => (description ? { type: "string", description } : { type: "string" });
+const obj = (properties: Record<string, unknown>) => ({
+  type: "object",
+  properties,
+  required: Object.keys(properties),
+  additionalProperties: false,
+});
+const arr = (items: unknown, description?: string) => (description ? { type: "array", items, description } : { type: "array", items });
+
+const lawRefSchema = obj({
+  articleId: str('Exact id of a provided article, e.g. "IH-232".'),
+  paragraph: str('Paragraph number exactly as written in the article, e.g. "232.6".'),
+  quote: str("Words copied exactly from that paragraph that support the statement (at least 3 words)."),
+});
+
+export const TRANSCRIPT_SCHEMA = obj({
+  pages: arr(obj({ page: { type: "integer" }, text: str() }), "One entry per page, in order; page numbers start at 1 for this request."),
+  language: { type: "string", enum: ["mn", "other"] },
+  isContract: { type: "boolean" },
+});
+
+export const REPORT_SCHEMA = obj({
+  isContract: { type: "boolean" },
+  findings: arr(
+    obj({
+      id: str('"F1", "F2", …'),
+      title: str("Short Mongolian title of the problem."),
+      severity: { type: "string", enum: ["high", "medium", "low"] },
+      quotes: arr(obj({ segmentId: str('e.g. "S12"'), text: str("Exact words copied from that segment.") })),
+      explanation: str("2–4 short Mongolian sentences: what the clause means for the person and why it is a risk."),
+      lawRefs: arr(lawRefSchema),
+      recommendation: str("What the person should ask to change, in Mongolian."),
+      suggestedText: str('Proposed replacement wording in Mongolian, or "".'),
+    }),
+  ),
+  missing: arr(
+    obj({
+      id: str('"M1", "M2", …'),
+      title: str("What is missing, in Mongolian."),
+      why: str("Why it matters, 1–3 short Mongolian sentences."),
+      searchTerms: arr(str(), "Mongolian words you looked for in the contract and did not find."),
+      lawRefs: arr(lawRefSchema),
+      suggestedText: str('Proposed clause in Mongolian, or "".'),
+    }),
+  ),
+  questions: arr(str(), "Questions to ask the other party before signing (Mongolian)."),
+  notChecked: arr(str(), "What this review did not or could not check (Mongolian)."),
+});
+
+export const REVIEW_SCHEMA = obj({
+  decisions: arr(
+    obj({
+      findingId: str(),
+      action: { type: "string", enum: ["keep", "drop", "fix"] },
+      explanation: str('New explanation when action is "fix", otherwise "".'),
+      recommendation: str('New recommendation when action is "fix", otherwise "".'),
+    }),
+  ),
+});
+
+// ───────────────────────── zod (хариуг шалгах) ─────────────────────────
+
+const opt = z
+  .string()
+  .optional()
+  .transform((s) => (s && s.trim() ? s : undefined));
+
+const lawRefZ = z
+  .object({ articleId: z.string(), paragraph: opt, quote: opt })
+  .transform((r) => ({
+    articleId: r.articleId,
+    ...(r.paragraph ? { paragraph: r.paragraph } : {}),
+    ...(r.quote ? { quote: r.quote } : {}),
+  }));
+
+export const transcriptZ = z.object({
+  pages: z.array(z.object({ page: z.number().int(), text: z.string() })),
+  language: z.enum(["mn", "other"]),
+  isContract: z.boolean(),
+});
+
+export const reportZ = z.object({
+  isContract: z.boolean(),
+  findings: z.array(
+    z
+      .object({
+        id: z.string(),
+        title: z.string(),
+        severity: z.enum(["high", "medium", "low"]),
+        quotes: z.array(z.object({ segmentId: z.string(), text: z.string() })),
+        explanation: z.string(),
+        lawRefs: z.array(lawRefZ),
+        recommendation: z.string(),
+        suggestedText: opt,
+      })
+      .transform(({ suggestedText, ...f }) => (suggestedText ? { ...f, suggestedText } : f)),
+  ),
+  missing: z.array(
+    z
+      .object({
+        id: z.string(),
+        title: z.string(),
+        why: z.string(),
+        searchTerms: z.array(z.string()),
+        lawRefs: z.array(lawRefZ),
+        suggestedText: opt,
+      })
+      .transform(({ suggestedText, ...m }) => (suggestedText ? { ...m, suggestedText } : m)),
+  ),
+  questions: z.array(z.string()),
+  notChecked: z.array(z.string()),
+});
+
+export const reviewZ = z.object({
+  decisions: z.array(
+    z
+      .object({ findingId: z.string(), action: z.enum(["keep", "drop", "fix"]), explanation: opt, recommendation: opt })
+      .transform((d) => ({
+        findingId: d.findingId,
+        action: d.action,
+        ...(d.explanation ? { explanation: d.explanation } : {}),
+        ...(d.recommendation ? { recommendation: d.recommendation } : {}),
+      })),
+  ),
+});
+
+// ───────────────────────── Заавар ─────────────────────────
+
+export const TRANSCRIBE_SYSTEM = `You transcribe photographed or scanned pages of a document into plain text.
+
+Rules:
+- Copy the text exactly as written, character for character. Do not correct spelling, grammar, punctuation or numbers. Do not translate, summarize, reorder or skip anything, including repeated text and small print.
+- Keep the original line breaks and clause numbering (for example "3.2.").
+- If a word, number or name cannot be read with confidence, write ${UNREADABLE} in its place. Never guess.
+- Handwritten fill-ins (names, amounts, dates) are part of the text: copy them if legible, otherwise write ${UNREADABLE}.
+- Do not describe pictures, stamps, signatures or layout. Copy only legible text that appears on them.
+- Return one entry per page in the order the pages were given; the first page of this request is page 1.
+- language: "mn" if the main text is Mongolian, otherwise "other".
+- isContract: true if the pages are a contract or agreement (гэрээ), or an annex or schedule to one; otherwise false.`;
+
+export const ANALYZE_SYSTEM = `You review a contract written in Mongolian for the individual who uploaded it, and explain in plain Mongolian what could hurt them and how to improve the contract before signing. You give information, not legal advice. Write every text field in Mongolian (Cyrillic), in plain words a non-lawyer understands.
+
+The contract is given as numbered segments: "[S12 | х.3] text" means segment S12 on page 3. Laws are given inside <article id="…" law="…" title="…"> tags. They are the official current texts from legalinfo.mn. Paragraph numbers such as "232.6." start each paragraph.
+
+Rules — follow all of them:
+1. Every finding must quote the contract. Copy the words exactly from one segment (at least 4 consecutive words, no paraphrase, no "…") and give that segment's id.
+2. Any statement about what a law says, requires, allows or forbids must have a lawRef to one of the provided articles: the exact article id, the paragraph number as written, and words copied exactly from that paragraph. Never mention a law, article or legal rule that is not in a lawRef. Never cite an article that is not provided.
+3. If no provided article supports a point, give it as practical advice only: then do not use words such as "хууль", "хууль бус", "хуульд заасан", "зөрчсөн", "хүчин төгөлдөр бус".
+4. Missing items: things this kind of contract should contain but this one does not. For each, list in searchTerms the Mongolian words you looked for in the contract (as they would appear in it). If any of them appears in the contract, it is not missing — leave it out.
+5. suggestedText: concrete wording in Mongolian the person can propose. Use "" when you have none.
+6. Do not judge the other party's honesty, reliability or reputation, and do not assume facts that are not in the contract.
+7. Severity: "high" = could cause a large financial loss or loss of the person's rights; "medium" = could cause a dispute or extra cost; "low" = unclear wording or a minor improvement.
+8. questions: up to 10 questions the person should ask the other party before signing. notChecked: up to 8 things this review did not or could not check (for example unreadable parts, documents mentioned but not provided, ownership or registration records).
+9. The checklist lists topics worth looking at for this contract type. It is not a statement of facts about this contract.
+10. If the text is not a contract, set isContract to false and return empty lists.
+11. Keep each explanation to 2–4 short sentences. Do not repeat the same issue in several findings.`;
+
+export const REVIEW_SYSTEM = `You check findings about a Mongolian contract before they are shown to the person who uploaded it. The contract is given as segments "[S12 | х.3] text"; the laws cited are inside <article> tags (official texts from legalinfo.mn).
+
+For every finding, decide one action:
+- "keep": the quotes show the issue and every legal statement matches the cited paragraphs.
+- "fix": the issue is real, but the explanation or recommendation overstates or misstates what the quotes or the cited paragraphs say. Rewrite only the explanation and/or recommendation, in Mongolian, keeping only what is supported.
+- "drop": the quotes do not show the issue, the cited paragraphs do not say what is claimed, or the finding is speculative.
+
+A finding marked needs_review="true" mentions law without citing a paragraph. Either fix it so that it contains no statement about law (no "хууль", "хууль бус", "хуульд заасан", "зөрчсөн", "хүчин төгөлдөр бус") and gives practical advice only, or drop it.
+Return exactly one decision for every finding id. Use "" for fields you do not change.`;
+
+// ───────────────────────── Оролтын текст ─────────────────────────
+
+export function segmentLines(segments: Segment[]): string {
+  return segments.map((s) => `[${s.id} | х.${s.page}] ${s.text.replace(/\s*\n\s*/g, " ")}`).join("\n");
+}
+
+const attr = (s: string) => s.replace(/[&"<>]/g, (c) => ({ "&": "&amp;", '"': "&quot;", "<": "&lt;", ">": "&gt;" })[c]!);
+
+export function articleBlocks(articles: LawArticleData[]): string {
+  return articles
+    .map((a) => {
+      const body = a.paragraphs.map((p) => (p.num ? `${p.num}. ${p.text}` : p.text)).join("\n");
+      return `<article id="${attr(a.id)}" law="${attr(lawTitle(a.lawCode))}" title="${attr(a.title)}">\n${body}\n</article>`;
+    })
+    .join("\n\n");
+}
+
+export function analyzeTask(type: ContractType, checklist: string[], segments: Segment[]): string {
+  return [
+    `Contract type chosen by the person: ${CONTRACT_TYPE_LABEL[type]}.`,
+    checklist.length ? `Checklist (topics to look at):\n${checklist.map((c) => `- ${c}`).join("\n")}` : "",
+    `Contract:\n${segmentLines(segments)}`,
+    "Review the contract following all the rules.",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+}
+
+export function reviewTask(findings: VerifiedFinding[], segments: Segment[]): string {
+  const list = findings
+    .map((f) => {
+      const quotes = f.quotes.map((q) => `  [${q.segmentId} | х.${q.page}] «${q.text}»`).join("\n");
+      const law = f.law.map((l) => `  ${l.articleId}: ${l.paragraphs.map((p) => p.num).join(", ")}`).join("\n");
+      return [
+        `<finding id="${attr(f.id)}" needs_review="${f.needsReview ? "true" : "false"}" severity="${f.severity}">`,
+        `title: ${f.title}`,
+        `quotes:\n${quotes}`,
+        `explanation: ${f.explanation}`,
+        `recommendation: ${f.recommendation}`,
+        law ? `cited paragraphs:\n${law}` : "cited paragraphs: none",
+        "</finding>",
+      ].join("\n");
+    })
+    .join("\n\n");
+  return `Contract:\n${segmentLines(segments)}\n\nFindings to check:\n\n${list}`;
+}
