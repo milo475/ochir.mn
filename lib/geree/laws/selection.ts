@@ -106,3 +106,23 @@ export const CHECKLISTS: Record<ContractType, string[]> = {
 export function requiredArticleIds(): string[] {
   return [...new Set(Object.values(RELEVANT_ARTICLES).flat())];
 }
+
+/** Орон сууц захиалгын гэрээний бүлэг: ажил гүйцэтгэх (ИХ 343–359) эсвэл худалдах-худалдан авах (ИХ 243–262) */
+export type ApartmentBasis = "work" | "sale";
+
+const SALE_ARTICLES = [243, 262] as const;
+const WORK_ARTICLES = [343, 359] as const;
+
+/**
+ * Орон сууц захиалгад зөвхөн нэг бүлгийн зүйлсийг үлдээнэ — AI-ийн сонгосон бүлэг (тодорхойгүй бол ажил гүйцэтгэх).
+ * Нөгөө бүлгийн ишлэл verifyReport-д «байхгүй зүйл» болж хасагдана. Бусад төрөлд өөрчлөхгүй.
+ */
+export function articlesForBasis<T extends { id: string }>(type: ContractType, basis: ApartmentBasis | undefined, articles: T[]): T[] {
+  if (type !== "apartment") return articles;
+  const [lo, hi] = basis === "sale" ? WORK_ARTICLES : SALE_ARTICLES;
+  return articles.filter((a) => {
+    const m = /^IH-(\d+)/.exec(a.id);
+    const n = m ? Number(m[1]) : NaN;
+    return !(n >= lo && n <= hi);
+  });
+}

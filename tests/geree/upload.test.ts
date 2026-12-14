@@ -1,6 +1,6 @@
 import { PDFDocument } from "pdf-lib";
 import { describe, expect, it } from "vitest";
-import { imageSize, parseUpload } from "@/lib/geree/upload";
+import { imageSize, parseUpload, UPLOAD_ERRORS } from "@/lib/geree/upload";
 
 /** 1×1 PNG (жинхэнэ толгойтой) */
 const png = (w = 1, h = 1) => {
@@ -61,6 +61,15 @@ describe("parseUpload", () => {
     big.set(jpeg());
     expect(await parseUpload(form([big, "big.jpg"]))).toMatchObject({ ok: false, status: 413 });
     expect(await parseUpload(form([png(9000, 100), "wide.png"]))).toMatchObject({ ok: false, status: 400 });
+  });
+
+  it("15 МБ-аас том ЗУРАГ — «PDF хэт том» биш, зургийн алдаа; том PDF — PDF-ийн алдаа", async () => {
+    const hugeJpeg = new Uint8Array(15 * 1024 * 1024 + 1);
+    hugeJpeg.set(jpeg());
+    expect(await parseUpload(form([hugeJpeg, "huge.jpg"]))).toEqual({ ok: false, status: 413, error: UPLOAD_ERRORS.imageBig });
+    const hugePdf = new Uint8Array(15 * 1024 * 1024 + 1);
+    hugePdf.set([0x25, 0x50, 0x44, 0x46, 0x2d]);
+    expect(await parseUpload(form([hugePdf, "huge.pdf"]))).toEqual({ ok: false, status: 413, error: UPLOAD_ERRORS.pdfBig });
   });
 
   it("imageSize JPEG/PNG толгойгоос", () => {

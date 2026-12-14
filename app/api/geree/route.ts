@@ -35,10 +35,11 @@ export async function POST(req: Request) {
   if (!up.ok) return json({ error: up.error }, up.status);
 
   try {
-    const { id, token } = await createCheck(d, { type, files: up.files });
+    const { id, token, priceMnt, pageCount } = await createCheck(d, { type, files: up.files });
     if (created.size > 5000) created.clear();
     created.set(ip, [...recent(ip, now), now]);
-    const res = json({ id, token }, 201);
+    // Үнийг сервер тогтооно — хөтөч товчин дээрх үнээ үүнтэй тулгаж байж төлбөр рүү шилжинэ
+    const res = json({ id, token, priceMnt, pageCount }, 201);
     res.cookies.set(`geree_${id}`, token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",

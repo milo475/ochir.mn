@@ -54,7 +54,8 @@ describe("POST /api/geree", () => {
     await seedLibrary();
     const r = await create(createReq({ ip: "3.3.3.3" }));
     expect(r.status).toBe(201);
-    const { id, token } = (await r.json()) as { id: string; token: string };
+    const { id, token, priceMnt, pageCount } = (await r.json()) as { id: string; token: string; priceMnt: number; pageCount: number };
+    expect({ priceMnt, pageCount }).toEqual({ priceMnt: 15000, pageCount: 1 });
     const cookie = r.headers.get("set-cookie")!;
     expect(cookie).toContain(`geree_${id}=${token}`);
     expect(cookie).toMatch(/HttpOnly/i);

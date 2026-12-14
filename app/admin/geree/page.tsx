@@ -8,6 +8,7 @@ import { gereeConfig } from "@/lib/geree/config";
 import { getDeps } from "@/lib/geree/deps";
 import { LAW_SOURCES } from "@/lib/geree/laws/sources";
 import { lawLibraryStatus } from "@/lib/geree/laws/sync";
+import { tierLabels } from "@/lib/geree/price";
 import { gereeOpen } from "@/lib/geree/service";
 import { CONTRACT_TYPE_LABEL, type CheckStatus } from "@/lib/geree/types";
 import { retryCheck, syncLawsNow } from "./actions";
@@ -61,7 +62,7 @@ export default async function GereeAdminPage() {
         </p>
         <p>
           ANTHROPIC_API_KEY: {c.ai === "fake" ? "fake" : yes(!!c.anthropicKey)} · WIRE_API_KEY: {c.wire === "fake" ? "fake" : yes(!!c.wireKey)} · Загвар: {c.model} · Үнэ:{" "}
-          {tg(c.priceMnt)}
+          {tierLabels(c.pricing).base} {tg(c.pricing.baseMnt)}, {tierLabels(c.pricing).large} {tg(c.pricing.largeMnt)}
         </p>
         <p>Хуулийн сан: {lib.ready ? "бүрэн" : `${lib.missing.length} шаардлагатай зүйл дутуу`}</p>
         {fakes && <p className="font-semibold text-tertiary">Локал туршилтын горим (GEREE_DEV_FAKES)</p>}

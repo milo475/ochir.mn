@@ -22,7 +22,7 @@ export default async function GereeUploadPage() {
       </div>
       {open ? (
         <div className="card p-5 sm:p-8">
-          <UploadForm price={d.priceMnt} />
+          <UploadForm pricing={d.pricing} />
         </div>
       ) : (
         <div className="card p-5 sm:p-8" role="status">

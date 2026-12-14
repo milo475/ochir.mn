@@ -6,11 +6,13 @@
  * туршилтад: GEREE_DEV_FAKES=1 + тус бүрийн хувьсагч. Production-д тавихгүй.
  */
 
-export const DEFAULT_PRICE_MNT = 15000;
+import { DEFAULT_PRICING, type Pricing } from "@/lib/geree/price";
+
 export const DEFAULT_MODEL = "claude-opus-5-5";
 
 export interface GereeConfig {
-  priceMnt: number;
+  /** 1–10 хуудас үндсэн, 11–20 хуудас том гэрээний үнэ (lib/geree/price.ts) */
+  pricing: Pricing;
   model: string;
   anthropicKey: string | null;
   wireKey: string | null;
@@ -38,7 +40,11 @@ export function gereeConfig(env: Env = process.env): GereeConfig {
     .map((s) => s.trim())
     .filter(Boolean);
   return {
-    priceMnt: positiveInt(str(env, "GEREE_PRICE_MNT"), DEFAULT_PRICE_MNT),
+    pricing: {
+      baseMnt: positiveInt(str(env, "GEREE_PRICE_MNT"), DEFAULT_PRICING.baseMnt),
+      largeMnt: positiveInt(str(env, "GEREE_PRICE_LARGE_MNT"), DEFAULT_PRICING.largeMnt),
+      largeFromPages: DEFAULT_PRICING.largeFromPages,
+    },
     model: str(env, "GEREE_MODEL") ?? DEFAULT_MODEL,
     anthropicKey: str(env, "ANTHROPIC_API_KEY"),
     wireKey: str(env, "WIRE_API_KEY"),

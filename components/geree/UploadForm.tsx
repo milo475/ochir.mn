@@ -2,14 +2,15 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { priceForPages, tierLabels, type Pricing } from "@/lib/geree/price";
 import { CONTRACT_TYPE_LABEL, CONTRACT_TYPES, type ContractType } from "@/lib/geree/types";
-import { PagePicker, appendPages, type PageItem } from "./PagePicker";
+import { PagePicker, appendPages, pageTotal, type PageItem } from "./PagePicker";
 import { saveCheck } from "./storage";
 
 const priceText = (n: number) => `${String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ")}₮`;
 
 /** /geree — төрөл сонгох → хуудас оруулах → зөвшөөрөл → төлөх */
-export function UploadForm({ price }: { price: number }) {
+export function UploadForm({ pricing }: { pricing: Pricing }) {
   const [type, setType] = useState<ContractType | null>(null);
   const [items, setItems] = useState<PageItem[]>([]);
   const [infoOk, setInfoOk] = useState(false);
@@ -18,6 +19,9 @@ export function UploadForm({ price }: { price: number }) {
   const [error, setError] = useState<string | null>(null);
 
   const ready = !!type && items.length > 0 && infoOk && termsOk && !busy;
+  // 1–10 хуудас 15 000₮, 11–20 хуудас 20 000₮ — PDF, зургийг хуудасны тоогоор адил
+  const price = priceForPages(pageTotal(items), pricing);
+  const tiers = tierLabels(pricing);
 
   async function submit() {
     if (!ready || !type) return;
@@ -29,9 +33,11 @@ export function UploadForm({ price }: { price: number }) {
       form.append("consent", "1");
       appendPages(form, items);
       const r = await fetch("/api/geree", { method: "POST", body: form });
-      const body = (await r.json().catch(() => ({}))) as { id?: string; token?: string; error?: string };
+      const body = (await r.json().catch(() => ({}))) as { id?: string; token?: string; error?: string; priceMnt?: number };
       if (!r.ok || !body.id || !body.token) throw new Error(body.error ?? "Илгээж чадсангүй. Дахин оролдоно уу.");
       saveCheck({ id: body.id, token: body.token, type, createdAt: new Date().toISOString() });
+      // Үнийг сервер тогтооно. Товчин дээрхээс өөр бол төлбөр рүү шууд оруулахгүй — шалгалтын хуудас бодит үнийг харуулна.
+      if (body.priceMnt !== price) return location.assign(`/geree/${body.token}`);
       const p = await fetch(`/api/geree/${body.token}/pay`, { method: "POST" });
       const pay = (await p.json().catch(() => ({}))) as { url?: string };
       // Төлбөрийн хуудас үүсэхгүй бол шалгалтын хуудсанд «Төлөх» товч бий
@@ -104,7 +110,10 @@ export function UploadForm({ price }: { price: number }) {
         <button type="button" className="btn-primary w-full sm:w-auto" disabled={!ready} onClick={submit}>
           {busy ? "Илгээж байна…" : `${priceText(price)} төлөх`}
         </button>
-        <p className="mt-2 text-[13px] text-muted">QPay эсвэл банкны аппаар төлнө. Төлбөрийн дараа шалгалт автоматаар эхэлнэ (ихэвчлэн хэдэн минут).</p>
+        <p className="mt-2 text-[13px] text-muted">
+          Үнэ: {tiers.base} {priceText(pricing.baseMnt)}, {tiers.large} {priceText(pricing.largeMnt)}. QPay эсвэл банкны аппаар төлнө. Төлбөрийн дараа
+          шалгалт автоматаар эхэлнэ (ихэвчлэн хэдэн минут).
+        </p>
       </div>
     </div>
   );

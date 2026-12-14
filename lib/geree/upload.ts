@@ -73,7 +73,12 @@ export async function parseUpload(form: FormData): Promise<UploadResult> {
 
   const files: StoredFile[] = [];
   for (const [index, f] of entries.entries()) {
-    if (f.size > MAX_PDF_BYTES) return fail(413, UPLOAD_ERRORS.pdfBig);
+    if (f.size > MAX_PDF_BYTES) {
+      // Бүтэн файлыг уншихгүй — эхний байтаар төрлийг нь тогтоож тохирох алдаа өгнө
+      const head = sniff(new Uint8Array(await f.slice(0, 8).arrayBuffer()));
+      if (!head) return fail(415, UPLOAD_ERRORS.type);
+      return fail(413, head === "application/pdf" ? UPLOAD_ERRORS.pdfBig : UPLOAD_ERRORS.imageBig);
+    }
     const bytes = new Uint8Array(await f.arrayBuffer());
     const mime = sniff(bytes);
     if (!mime) return fail(415, UPLOAD_ERRORS.type);

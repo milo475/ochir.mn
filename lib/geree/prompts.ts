@@ -36,6 +36,11 @@ export const TRANSCRIPT_SCHEMA = obj({
 
 export const REPORT_SCHEMA = obj({
   isContract: { type: "boolean" },
+  apartmentBasis: {
+    type: "string",
+    enum: ["", "work", "sale"],
+    description: 'Only for apartment pre-purchase contracts (see the task): "work" or "sale". "" for every other contract type.',
+  },
   findings: arr(
     obj({
       id: str('"F1", "F2", …'),
@@ -96,6 +101,10 @@ export const transcriptZ = z.object({
 
 export const reportZ = z.object({
   isContract: z.boolean(),
+  apartmentBasis: z
+    .enum(["", "work", "sale"])
+    .optional()
+    .transform((v) => (v ? v : undefined)),
   findings: z.array(
     z
       .object({
@@ -200,9 +209,20 @@ export function articleBlocks(articles: LawArticleData[]): string {
     .join("\n\n");
 }
 
+/**
+ * Орон сууц захиалгын гэрээ Иргэний хуульд нэрлэгдээгүй: сууц баригдаж байгаа бол шүүх ажил гүйцэтгэх гэрээ
+ * (ИХ 343), гэрээ байгуулахад сууц бий болсон байсан бол худалдах-худалдан авах гэрээ (ИХ 243) гэж үздэг.
+ * AI бүлгээ гэрээний баримтаас сонгоно; сервер нөгөө бүлгийн ишлэлийг хасна (articlesForBasis).
+ */
+const APARTMENT_BASIS = `Apartment pre-purchase (орон сууц захиалга): the Civil Code has no article named for this contract, and which chapter applies depends on the facts. Set apartmentBasis:
+- "work" if the apartment is still to be built or is under construction, or the contract does not say — then rely only on the work-contract articles (IH-343 to IH-353), never on the sale articles (IH-243 to IH-261);
+- "sale" only if the contract says the apartment already exists (built or commissioned) when it is signed — then rely only on the sale articles (IH-243 to IH-261), never on the work-contract articles (IH-343 to IH-353).
+Never mix the two chapters in one report. If the contract does not make clear whether the apartment already exists, add a question asking it.`;
+
 export function analyzeTask(type: ContractType, checklist: string[], segments: Segment[]): string {
   return [
     `Contract type chosen by the person: ${CONTRACT_TYPE_LABEL[type]}.`,
+    type === "apartment" ? APARTMENT_BASIS : "",
     checklist.length ? `Checklist (topics to look at):\n${checklist.map((c) => `- ${c}`).join("\n")}` : "",
     `Contract:\n${segmentLines(segments)}`,
     "Review the contract following all the rules.",

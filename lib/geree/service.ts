@@ -1,7 +1,9 @@
 import { tg } from "@/data/prices";
 import { AiOutputError, type GereeAi, type ReviewDecision, type TranscribeResult } from "@/lib/geree/ai";
+import { articlesForBasis } from "@/lib/geree/laws/selection";
 import { lawLibraryStatus, maybeAutoSync } from "@/lib/geree/laws/sync";
 import { pdfPageCount } from "@/lib/geree/pdf";
+import { priceForPages, type Pricing } from "@/lib/geree/price";
 import type { CheckRecord, GereeStore, StoredFile } from "@/lib/geree/store";
 import { CHECK_ID_RE, TOKEN_RE, hashToken, newCheckId, newToken } from "@/lib/geree/token";
 import {
@@ -29,7 +31,8 @@ export interface GereeDeps {
   now(): Date;
   notify(t: string): Promise<void>;
   siteUrl: string;
-  priceMnt: number;
+  /** Хуудасны тоогоор үнэ (lib/geree/price.ts) */
+  pricing: Pricing;
   checklists: Record<ContractType, string[]>;
   relevant: Record<ContractType, string[]>;
   /** AI, Wire түлхүүр (эсвэл локал fake) бэлэн эсэх */
@@ -168,15 +171,19 @@ async function countPages(files: StoredFile[]): Promise<number> {
 
 // ───────────────────────── Үүсгэх, харах ─────────────────────────
 
-export async function createCheck(d: GereeDeps, i: { type: ContractType; files: StoredFile[]; test?: boolean }): Promise<{ id: string; token: string }> {
+export async function createCheck(
+  d: GereeDeps,
+  i: { type: ContractType; files: StoredFile[]; test?: boolean },
+): Promise<{ id: string; token: string; priceMnt: number; pageCount: number }> {
   const id = newCheckId();
   const token = newToken();
   const pageCount = await countPages(i.files);
+  const priceMnt = priceForPages(pageCount, d.pricing);
   await d.store.createCheck({
     id,
     tokenHash: hashToken(token),
     type: i.type,
-    priceMnt: d.priceMnt,
+    priceMnt,
     pageCount,
     files: i.files,
     test: !!i.test,
@@ -187,7 +194,7 @@ export async function createCheck(d: GereeDeps, i: { type: ContractType; files: 
     kick(d, id);
   }
   maybeCleanup(d);
-  return { id, token };
+  return { id, token, priceMnt, pageCount };
 }
 
 export async function viewByToken(d: GereeDeps, token: string): Promise<CheckView | null> {
@@ -315,6 +322,7 @@ export async function deleteCheck(d: GereeDeps, token: string): Promise<boolean>
   if (!c) return false;
   await d.store.deleteFiles(c.id);
   await d.store.update(c.id, { status: "DELETED", transcript: null, report: null, message: null, error: null, lockedUntil: null });
+  controllers.get(d.store)?.get(c.id)?.abort(); // ажиллаж буй AI дуудлагыг тасална
   return true;
 }
 
@@ -404,12 +412,23 @@ async function needsReupload(d: GereeDeps, c: CheckRecord, problem: Problem, usa
  * Нэг шалгалтыг ажиллуулна: унших → (файл устгах) → шинжлэх → баталгаажуулах → нягтлах → DONE.
  * Lease-ээр нэг удаа нэг л процесс; алдаа гарвал 1, 2 минутын дараа дахин, 3 дахь удаад FAILED.
  */
+/** Энэ процесст ажиллаж буй ажлууд — устгахад AI дуудлагыг тасална (store тус бүрээр) */
+const controllers = new WeakMap<GereeStore, Map<string, AbortController>>();
+
 export async function runJob(d: GereeDeps, id: string): Promise<void> {
   const c = await d.store.claim(id, RUNNABLE, "READING", LEASE_MS, d.now());
   if (!c) return;
+  let reg = controllers.get(d.store);
+  if (!reg) controllers.set(d.store, (reg = new Map()));
+  const ctl = new AbortController();
+  reg.set(id, ctl);
+  const { signal } = ctl;
   let usage = c.usage ?? ZERO;
-  const renew = async (status: CheckStatus) => {
-    await d.store.updateIf(id, [status], { lockedUntil: later(d, LEASE_MS) });
+  /** Lease сунгана. Шалгалт устгагдсан/өөрчлөгдсөн бол (өөр процесс ч байж болно) AI дуудлагыг тасална. */
+  const renew = async (status: CheckStatus): Promise<boolean> => {
+    const ok = !!(await d.store.updateIf(id, [status], { lockedUntil: later(d, LEASE_MS) }));
+    if (!ok) ctl.abort();
+    return ok;
   };
   try {
     let transcript = c.transcript;
@@ -418,7 +437,7 @@ export async function runJob(d: GereeDeps, id: string): Promise<void> {
       if (!files.length) return await needsReupload(d, c, "filesGone", usage, ["READING"]);
       const t = await d.ai.transcribe(
         files.map((f) => ({ mime: f.mime, bytes: f.bytes })),
-        { onBatch: () => renew("READING") },
+        { onBatch: async () => void (await renew("READING")), signal },
       );
       usage = addUsage(usage, t.usage);
       const problem = transcriptProblem(t);
@@ -435,21 +454,24 @@ export async function runJob(d: GereeDeps, id: string): Promise<void> {
     const wanted = d.relevant[c.type];
     const articles = await d.store.articles(wanted);
     if (articles.length < wanted.length) throw new Error("LawLibraryIncomplete");
-    const a = await d.ai.analyze({ type: c.type, segments, articles, checklist: d.checklists[c.type] });
+    const a = await d.ai.analyze({ type: c.type, segments, articles, checklist: d.checklists[c.type], signal });
     usage = addUsage(usage, a.usage);
     if (!a.report.isContract) return await needsReupload(d, c, "notContract", usage, ["ANALYZING"]);
 
-    let report = verifyReport(a.report, segments, articles);
+    // Орон сууц захиалга: AI-ийн сонгосон бүлгийн зүйлсийг л үлдээнэ — нөгөө бүлгийн ишлэл хасагдана
+    const usable = articlesForBasis(c.type, a.report.apartmentBasis, articles);
+    let report = verifyReport(a.report, segments, usable);
     let decisions: ReviewDecision[] = [];
     if (report.findings.length) {
-      await renew("ANALYZING");
-      const r = await d.ai.review({ findings: report.findings, segments, articles });
+      if (!(await renew("ANALYZING"))) return; // устгагдсан — хянах дуудлагад мөнгө үрэхгүй
+      const r = await d.ai.review({ findings: report.findings, segments, articles: usable, signal });
       usage = addUsage(usage, r.usage);
       decisions = r.decisions;
     }
     report = applyReview(report, decisions);
     await d.store.updateIf(id, ["ANALYZING"], { status: "DONE", report, doneAt: d.now(), lockedUntil: null, usage, error: null, message: null });
   } catch (e) {
+    if (signal.aborted) return; // устгагдсан — дуудлагыг санаатай тасалсан
     if (e instanceof AiOutputError) usage = addUsage(usage, e.usage);
     const error = errLabel(e);
     console.warn(`[geree] job ${id} attempt ${c.attempts}: ${error}`);
@@ -459,6 +481,8 @@ export async function runJob(d: GereeDeps, id: string): Promise<void> {
     } else {
       await d.store.updateIf(id, ["READING", "ANALYZING"], { error, usage, lockedUntil: later(d, BACKOFF_MS * c.attempts) });
     }
+  } finally {
+    if (reg.get(id) === ctl) reg.delete(id);
   }
 }
 

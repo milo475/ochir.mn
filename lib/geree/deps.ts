@@ -68,7 +68,7 @@ export function getDeps(): GereeDeps {
     now: () => new Date(),
     notify: (t) => notifyText(t),
     siteUrl: SITE_URL,
-    priceMnt: c.priceMnt,
+    pricing: c.pricing,
     checklists: CHECKLISTS,
     relevant: RELEVANT_ARTICLES,
     configured: (c.ai === "fake" || !!c.anthropicKey) && (c.wire === "fake" || !!c.wireKey),

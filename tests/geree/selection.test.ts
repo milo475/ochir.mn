@@ -1,5 +1,28 @@
 import { describe, expect, it } from "vitest";
-import { CHECKLISTS, RELEVANT_ARTICLES, requiredArticleIds } from "@/lib/geree/laws/selection";
+import { articlesForBasis, CHECKLISTS, RELEVANT_ARTICLES, requiredArticleIds } from "@/lib/geree/laws/selection";
+import type { LawArticleData } from "@/lib/geree/types";
+
+// Орон сууц захиалгын гэрээ Иргэний хуульд нэрлэгдээгүй: сууц баригдаж байгаа бол шүүх ажил гүйцэтгэх
+// гэрээ (ИХ 343), гэрээ байгуулахад сууц бий болсон байсан бол худалдах-худалдан авах гэрээ (ИХ 243) гэж
+// үздэг — нэг тайланд хоёр бүлгийг холихгүй
+describe("articlesForBasis — орон сууц захиалгад нэг л бүлэг", () => {
+  const art = (id: string): LawArticleData => ({ id, lawCode: id.startsWith("ZG") ? "ZG406" : "IH", number: id.split("-")[1]!, title: "", paragraphs: [], text: "", sourceUrl: "u" });
+  const list = ["IH-232", "IH-243", "IH-251", "IH-261", "IH-343", "IH-350", "IH-353", "ZG406-1"].map(art);
+  const ids = (a: LawArticleData[]) => a.map((x) => x.id);
+
+  it("work (баригдаж байгаа / тодорхойгүй) — худалдах гэрээний 243–262-ыг хасна", () => {
+    expect(ids(articlesForBasis("apartment", "work", list))).toEqual(["IH-232", "IH-343", "IH-350", "IH-353", "ZG406-1"]);
+    expect(ids(articlesForBasis("apartment", undefined, list))).toEqual(["IH-232", "IH-343", "IH-350", "IH-353", "ZG406-1"]);
+  });
+
+  it("sale (сууц аль хэдийн бий) — ажил гүйцэтгэх гэрээний 343–359-ийг хасна", () => {
+    expect(ids(articlesForBasis("apartment", "sale", list))).toEqual(["IH-232", "IH-243", "IH-251", "IH-261", "ZG406-1"]);
+  });
+
+  it("бусад төрөлд өөрчлөхгүй", () => {
+    expect(ids(articlesForBasis("vehicle", "work", list))).toEqual(ids(list));
+  });
+});
 import { LAW_SOURCES, lawTitle } from "@/lib/geree/laws/sources";
 import { CONTRACT_TYPES } from "@/lib/geree/types";
 

@@ -7,6 +7,7 @@ import type { StoredFile } from "@/lib/geree/store";
 import { hashToken, newToken } from "@/lib/geree/token";
 import type { LawArticleData, LawCode } from "@/lib/geree/types";
 import { fakeWire, type WirePort } from "@/lib/geree/wire";
+import { DEFAULT_PRICING } from "@/lib/geree/price";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -47,7 +48,7 @@ async function setup(o: { ai?: Partial<FakeAiScript>; wire?: (w: WirePort) => Wi
     now: clock,
     notify: async (t) => void notes.push(t),
     siteUrl: "https://ochirservice.com",
-    priceMnt: 15000,
+    pricing: DEFAULT_PRICING,
     checklists: CHECKLISTS,
     relevant: RELEVANT_ARTICLES,
     configured: true,
@@ -56,9 +57,9 @@ async function setup(o: { ai?: Partial<FakeAiScript>; wire?: (w: WirePort) => Wi
 }
 
 /** Төлбөрийн шатыг алгасаад PAID шалгалт үүсгэнэ */
-async function paidCheck(s: Awaited<ReturnType<typeof setup>>, id = "chk1") {
+async function paidCheck(s: Awaited<ReturnType<typeof setup>>, id = "chk1", type: "rental" | "apartment" = "rental") {
   const token = newToken();
-  await s.store.createCheck({ id, tokenHash: hashToken(token), type: "rental", priceMnt: 15000, pageCount: 2, files: [jpeg(0), jpeg(1)], status: "PAID" });
+  await s.store.createCheck({ id, tokenHash: hashToken(token), type, priceMnt: 15000, pageCount: 2, files: [jpeg(0), jpeg(1)], status: "PAID" });
   return token;
 }
 
@@ -296,5 +297,97 @@ describe("нээлттэй эсэх", () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(fetched.length).toBeGreaterThan(0);
     expect(await gereeOpen(s.d)).toEqual({ open: true, reason: null });
+  });
+});
+
+describe("үнэ хуудасны тоогоор (1–10 → 15 000₮, 11–20 → 20 000₮)", () => {
+  it("10 зураг — 15 000₮, 11 зураг — 20 000₮; Wire-д тэр дүнгээр", async () => {
+    const s = await setup();
+    const pages = (n: number) => Array.from({ length: n }, (_, i) => jpeg(i));
+    expect(await createCheck(s.d, { type: "rental", files: pages(10) })).toMatchObject({ priceMnt: 15000, pageCount: 10 });
+    const big = await createCheck(s.d, { type: "rental", files: pages(11) });
+    expect(big).toMatchObject({ priceMnt: 20000, pageCount: 11 });
+    expect((await viewByToken(s.d, big.token))!.priceMnt).toBe(20000);
+    await startPayment(s.d, big.token);
+    const pi = await s.fw.retrievePaymentIntent((await s.store.getById(big.id))!.wirePaymentId!);
+    expect(pi.amount).toBe(20000);
+  });
+});
+
+describe("устгасан шалгалтын AI дуудлага", () => {
+  it("энэ процесст ажиллаж буй шинжилгээг тасалж, review дуудахгүй", async () => {
+    let aborted = false;
+    let started!: () => void;
+    const startedP = new Promise<void>((r) => (started = r));
+    const s = await setup({
+      ai: {
+        analyze: (i) =>
+          new Promise((_, reject) => {
+            started();
+            i.signal?.addEventListener("abort", () => {
+              aborted = true;
+              reject(new Error("aborted"));
+            });
+          }),
+      },
+    });
+    const token = await paidCheck(s);
+    const job = runJob(s.d, "chk1");
+    await startedP;
+    expect(await deleteCheck(s.d, token)).toBe(true);
+    await job;
+    expect(aborted).toBe(true);
+    expect(s.calls.review).toBe(0);
+    expect((await s.store.getById("chk1"))!.status).toBe("DELETED");
+  });
+
+  it("өөр процесс устгасан бол (lease сунгаж чадахгүй) review дуудахгүй", async () => {
+    let s!: Awaited<ReturnType<typeof setup>>;
+    s = await setup({
+      ai: {
+        analyze: async (i) => {
+          await s.store.update("chk1", { status: "DELETED", lockedUntil: null });
+          return fakeAi().analyze(i);
+        },
+      },
+    });
+    await paidCheck(s);
+    await runJob(s.d, "chk1");
+    expect(s.calls.analyze).toBe(1);
+    expect(s.calls.review).toBe(0);
+  });
+});
+
+describe("орон сууц захиалга — нэг бүлгийн хууль", () => {
+  async function reviewedIds(basis: "work" | "sale") {
+    let ids: string[] = [];
+    const s = await setup({
+      ai: {
+        analyze: async (i) => {
+          const r = await fakeAi().analyze(i);
+          return { ...r, report: { ...r.report, apartmentBasis: basis } };
+        },
+        review: async (i) => {
+          ids = i.articles.map((a) => a.id);
+          return fakeAi().review(i);
+        },
+      },
+    });
+    await paidCheck(s, "chk1", "apartment");
+    await runJob(s.d, "chk1");
+    expect(s.calls.review).toBe(1);
+    return ids;
+  }
+
+  it("work — худалдах гэрээний зүйлсгүй (ИХ 343–353 үлдэнэ)", async () => {
+    const ids = await reviewedIds("work");
+    expect(ids).toContain("IH-350");
+    expect(ids).not.toContain("IH-251");
+  });
+
+  it("sale — ажил гүйцэтгэх гэрээний зүйлсгүй (ИХ 243–261 үлдэнэ)", async () => {
+    const ids = await reviewedIds("sale");
+    expect(ids).toContain("IH-251");
+    expect(ids).not.toContain("IH-350");
   });
 });

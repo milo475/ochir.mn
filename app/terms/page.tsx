@@ -3,6 +3,7 @@ import Link from "next/link";
 import { H2, InstagramLink, LegalPage, List, MessengerLink, PhoneLink } from "@/components/legal/LegalPage";
 import { ADDON_PRICE as AP } from "@/data/addons";
 import { PRICE, tg } from "@/data/prices";
+import { tierLabels } from "@/lib/geree/price";
 import { gereeConfig } from "@/lib/geree/config";
 
 const description =
@@ -153,7 +154,11 @@ export default function TermsPage() {
         <b className="text-ink">Хуулийн зөвлөгөө биш</b>, хуульчийн туслалцааг орлохгүй.
       </p>
       <List>
-        <li>Үнэ: нэг гэрээ {tg(gereeConfig().priceMnt)}, Wire (QPay, банкны апп)-ээр урьдчилан төлнө. 20 хүртэл хуудас, монгол хэлээрх гэрээ.</li>
+        <li>
+          Үнэ: {tierLabels(gereeConfig().pricing).base}тай гэрээ {tg(gereeConfig().pricing.baseMnt)}, {tierLabels(gereeConfig().pricing).large}тай гэрээ{" "}
+          {tg(gereeConfig().pricing.largeMnt)} — PDF, зургийг хуудасны тоогоор адил тооцно. Wire (QPay, банкны апп)-ээр урьдчилан төлнө. Монгол
+          хэлээрх гэрээ.
+        </li>
         <li>
           Хуудас уншигдахгүй, монгол хэл биш эсвэл гэрээ биш бол нэг удаа нэмэлт төлбөргүй дахин оруулна. Дахин ч уншигдахгүй эсвэл
           техникийн алдаагаар тайлан гараагүй бол холбогдоход төлбөрийг буцаана.

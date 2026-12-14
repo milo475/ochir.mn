@@ -113,6 +113,8 @@ export interface RawReport {
   questions: string[];
   notChecked: string[];
   isContract: boolean;
+  /** Зөвхөн орон сууц захиалга: ажил гүйцэтгэх (work) эсвэл худалдах-худалдан авах (sale) гэрээний бүлэг */
+  apartmentBasis?: "work" | "sale";
 }
 
 /** Тайланд харуулах хуулийн лавлагаа — текст нь САНГААС (AI биш) */

@@ -11,11 +11,13 @@ type Reply = { text: string; stop?: string };
 /** Anthropic client-ийн оронд — хүсэлт бүрийг бичиж, хариуг функцээр гаргана */
 function stubClient(reply: (body: Body, n: number) => Reply | Promise<Reply>) {
   const calls: Body[] = [];
+  const options: Array<{ signal?: AbortSignal } | undefined> = [];
   const client: AnthropicLike = {
     messages: {
-      stream(body) {
+      stream(body, opts) {
         const b = body as unknown as Body;
         calls.push(b);
+        options.push(opts);
         const n = calls.length;
         return {
           async finalMessage() {
@@ -31,7 +33,7 @@ function stubClient(reply: (body: Body, n: number) => Reply | Promise<Reply>) {
       },
     },
   };
-  return { client, calls };
+  return { client, calls, options };
 }
 
 const blocks = (b: Body) => b.messages[0]!.content;
@@ -121,6 +123,20 @@ describe("anthropicAi.analyze", () => {
 });
 
 describe("anthropicAi.transcribe", () => {
+  // Шалгалт устгагдвал (signal) ажиллаж буй дуудлага тасарч, дараагийн багцыг илгээхгүй — зардал хэмнэнэ
+  it("signal-ыг stream-д дамжуулна; тасарсны дараа дараагийн багцыг илгээхгүй", async () => {
+    const ctl = new AbortController();
+    const s = stubClient((b, n) => {
+      if (n === 1) ctl.abort();
+      const imgs = blocks(b).filter((x) => x.type === "image").length;
+      return { text: JSON.stringify({ language: "mn", isContract: true, pages: Array.from({ length: imgs }, (_, i) => ({ page: i + 1, text: `хуудас ${i + 1}` })) }) };
+    });
+    const files = Array.from({ length: 12 }, (_, i) => ({ mime: "image/jpeg" as const, bytes: new Uint8Array([0xff, 0xd8, i]) }));
+    await expect(ai(s.client).transcribe(files, { signal: ctl.signal })).rejects.toThrow();
+    expect(s.calls).toHaveLength(1);
+    expect(s.options[0]?.signal).toBe(ctl.signal);
+  });
+
   it("12 зураг → 3 дуудлага (5/5/2), хуудас 1–12", async () => {
     const s = stubClient((b) => {
       const imgs = blocks(b).filter((x) => x.type === "image").length;

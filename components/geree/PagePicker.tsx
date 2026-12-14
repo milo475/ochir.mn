@@ -10,6 +10,8 @@ export interface PageItem {
   /** Зургийн урьдчилсан харагдац (PDF-д null) */
   url: string | null;
   name: string;
+  /** Хуудасны тоо: зураг 1, PDF хөтөч дээр тоолсон — үнэ тооцоход (lib/geree/price.ts) */
+  pages: number;
 }
 
 const MAX_PAGES = 20;
@@ -21,7 +23,18 @@ export const PICK_ERRORS = {
   onePdf: "Нэг л PDF оруулна уу.",
   tooMany: `${MAX_PAGES}-оос ихгүй хуудас оруулна уу.`,
   pdfBig: "PDF хэт том байна (15 МБ хүртэл).",
+  pdfPages: `PDF ${MAX_PAGES}-оос ихгүй хуудастай байх ёстой.`,
+  pdfBroken: "PDF-ийг нээж чадсангүй — нууц үггүй, бүтэн файл оруулна уу.",
 } as const;
+
+/** Сонгосон хуудсуудын нийт тоо */
+export const pageTotal = (items: PageItem[]) => items.reduce((n, i) => n + i.pages, 0);
+
+/** PDF-ийн хуудсыг хөтөч дээр сервертэй ижил аргаар (pdf-lib) тоолно — PDF сонгоход л ачаална */
+async function countPdfPages(f: Blob): Promise<number> {
+  const { pdfPageCount } = await import("@/lib/geree/pdf");
+  return pdfPageCount(new Uint8Array(await f.arrayBuffer()));
+}
 
 let seq = 0;
 const isPdf = (f: File) => f.type === "application/pdf" || /\.pdf$/i.test(f.name);
@@ -49,7 +62,15 @@ export function PagePicker({ items, onChange, disabled }: { items: PageItem[]; o
           if (next.some((i) => i.kind === "image")) throw new Error(PICK_ERRORS.mixed);
           if (next.some((i) => i.kind === "pdf")) throw new Error(PICK_ERRORS.onePdf);
           if (f.size > MAX_PDF_BYTES) throw new Error(PICK_ERRORS.pdfBig);
-          next = [...next, { key: `p${++seq}`, kind: "pdf", blob: f, url: null, name: f.name }];
+          let pages: number;
+          try {
+            pages = await countPdfPages(f);
+          } catch {
+            throw new Error(PICK_ERRORS.pdfBroken);
+          }
+          if (pages < 1) throw new Error(PICK_ERRORS.pdfBroken);
+          if (pages > MAX_PAGES) throw new Error(PICK_ERRORS.pdfPages);
+          next = [...next, { key: `p${++seq}`, kind: "pdf", blob: f, url: null, name: f.name, pages }];
           continue;
         }
         if (next.some((i) => i.kind === "pdf")) throw new Error(PICK_ERRORS.mixed);
@@ -60,7 +81,7 @@ export function PagePicker({ items, onChange, disabled }: { items: PageItem[]; o
         } catch (e) {
           throw new Error(e instanceof ImageDecodeError ? PICK_ERRORS.decode : PICK_ERRORS.decode);
         }
-        next = [...next, { key: `i${++seq}`, kind: "image", blob, url: URL.createObjectURL(blob), name: f.name }];
+        next = [...next, { key: `i${++seq}`, kind: "image", blob, url: URL.createObjectURL(blob), name: f.name, pages: 1 }];
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : PICK_ERRORS.decode);
@@ -106,7 +127,7 @@ export function PagePicker({ items, onChange, disabled }: { items: PageItem[]; o
 
       {busy && (
         <p className="mt-3 text-sm text-ink" role="status">
-          Зургийг бэлтгэж байна…
+          Хуудсуудыг бэлтгэж байна…
         </p>
       )}
       {error && (
@@ -125,6 +146,7 @@ export function PagePicker({ items, onChange, disabled }: { items: PageItem[]; o
               ) : (
                 <div className="grid aspect-[3/4] place-items-center bg-bg p-2 text-center">
                   <span className="text-lg font-bold text-ink">PDF</span>
+                  <span className="text-[13px] font-semibold text-ink">{it.pages} хуудас</span>
                   <span className="line-clamp-2 break-all text-[11px] text-muted">{it.name}</span>
                 </div>
               )}

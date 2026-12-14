@@ -47,11 +47,12 @@ export interface ReviewDecision {
   recommendation?: string;
 }
 
+/** `signal` — шалгалт устгагдвал ажиллаж буй дуудлагыг тасалж, дараагийнхыг эхлүүлэхгүй (зардал хэмнэнэ) */
 export interface GereeAi {
   /** `onBatch` — багц бүрийн дараа (ажлын lease сунгахад) */
-  transcribe(files: AiFile[], opts?: { onBatch?: () => Promise<void> }): Promise<TranscribeResult>;
-  analyze(i: { type: ContractType; segments: Segment[]; articles: LawArticleData[]; checklist: string[] }): Promise<{ report: RawReport; usage: Usage }>;
-  review(i: { findings: VerifiedFinding[]; segments: Segment[]; articles: LawArticleData[] }): Promise<{ decisions: ReviewDecision[]; usage: Usage }>;
+  transcribe(files: AiFile[], opts?: { onBatch?: () => Promise<void>; signal?: AbortSignal }): Promise<TranscribeResult>;
+  analyze(i: { type: ContractType; segments: Segment[]; articles: LawArticleData[]; checklist: string[]; signal?: AbortSignal }): Promise<{ report: RawReport; usage: Usage }>;
+  review(i: { findings: VerifiedFinding[]; segments: Segment[]; articles: LawArticleData[]; signal?: AbortSignal }): Promise<{ decisions: ReviewDecision[]; usage: Usage }>;
 }
 
 /** AI-ийн гаралт 2 оролдлогоор ч хэлбэрт таараагүй */
@@ -68,7 +69,7 @@ export class AiOutputError extends Error {
 /** @anthropic-ai/sdk-ийн хэрэглэдэг хэсэг (тестэд stub) */
 export interface AnthropicLike {
   messages: {
-    stream(body: Record<string, unknown>): {
+    stream(body: Record<string, unknown>, options?: { signal?: AbortSignal }): {
       finalMessage(): Promise<{
         content: Array<{ type: string; text?: string }>;
         stop_reason: string | null;
@@ -109,19 +110,24 @@ export function anthropicAi(o: { apiKey: string; model: string; client?: Anthrop
     maxTokens: number;
     effort: "medium" | "high";
     check?: (v: z.output<S>) => string | null;
+    signal?: AbortSignal;
   }): Promise<{ data: z.output<S>; usage: Usage }> {
     let usage = ZERO;
     let maxTokens = x.maxTokens;
     let last = "";
     for (let attempt = 0; attempt < 2; attempt++) {
+      x.signal?.throwIfAborted();
       const msg = await client.messages
-        .stream({
-          model: o.model,
-          max_tokens: maxTokens,
-          system: x.system,
-          messages: [{ role: "user", content: x.content }],
-          output_config: { effort: x.effort, format: { type: "json_schema", schema: x.schema } },
-        })
+        .stream(
+          {
+            model: o.model,
+            max_tokens: maxTokens,
+            system: x.system,
+            messages: [{ role: "user", content: x.content }],
+            output_config: { effort: x.effort, format: { type: "json_schema", schema: x.schema } },
+          },
+          { signal: x.signal },
+        )
         .finalMessage();
       const u = msg.usage;
       usage = addUsage(usage, {
@@ -203,6 +209,7 @@ export function anthropicAi(o: { apiKey: string; model: string; client?: Anthrop
       let mnPages = 0;
       let isContract = false;
       for (const b of await batches(files)) {
+        opts?.signal?.throwIfAborted();
         const r = await callJson({
           system: TRANSCRIBE_SYSTEM,
           content: [...b.blocks, { type: "text", text: `Transcribe these ${b.pages} page(s).` }],
@@ -211,6 +218,7 @@ export function anthropicAi(o: { apiKey: string; model: string; client?: Anthrop
           maxTokens: MAX_TOKENS.transcribe,
           effort: "medium",
           check: (v) => (v.pages.length === b.pages ? null : "page_count"),
+          signal: opts?.signal,
         });
         usage = addUsage(usage, r.usage);
         const sorted = [...r.data.pages].sort((a, c) => a.page - c.page);
@@ -236,6 +244,7 @@ export function anthropicAi(o: { apiKey: string; model: string; client?: Anthrop
         zod: reportZ,
         maxTokens: MAX_TOKENS.analyze,
         effort: "high",
+        signal: i.signal,
       });
       return { report: r.data, usage: r.usage };
     },
@@ -253,6 +262,7 @@ export function anthropicAi(o: { apiKey: string; model: string; client?: Anthrop
         zod: reviewZ,
         maxTokens: MAX_TOKENS.review,
         effort: "high",
+        signal: i.signal,
       });
       return { decisions: r.data.decisions, usage: r.usage };
     },

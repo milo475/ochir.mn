@@ -8,6 +8,7 @@ import { ReportView } from "@/components/geree/ReportView";
 import { FinePrint } from "@/components/geree/landing/FinePrint";
 import { SAMPLE_REPORT } from "@/components/geree/landing/sample";
 import { tg } from "@/data/prices";
+import { tierLabels } from "@/lib/geree/price";
 import { gereeConfig } from "@/lib/geree/config";
 
 const title = "Гэрээ шалгах";
@@ -43,7 +44,8 @@ const NOT_DO = [
 ];
 
 export default function GereeServicePage() {
-  const price = tg(gereeConfig().priceMnt);
+  const { pricing } = gereeConfig();
+  const tiers = tierLabels(pricing);
   return (
     <>
       <section className="relative overflow-hidden">
@@ -57,7 +59,7 @@ export default function GereeServicePage() {
               </p>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row">
                 <Link href="/geree" className="btn-primary">
-                  Гэрээгээ шалгуулах · {price}
+                  Гэрээгээ шалгуулах · {tg(pricing.baseMnt)}-с
                 </Link>
                 <a href="#sample" className="btn-ghost">
                   Жишээ тайлан
@@ -123,9 +125,13 @@ export default function GereeServicePage() {
             <h2 id="price-h" className="text-[15px] font-semibold text-muted">
               Нэг гэрээ
             </h2>
-            <p className="mt-2 text-5xl font-bold tracking-tight text-ink">{price}</p>
+            <p className="mt-2 text-5xl font-bold tracking-tight text-ink">{tg(pricing.baseMnt)}</p>
+            <p className="mt-1 text-[15px] text-muted">{tiers.base}</p>
+            <p className="mt-3 text-[17px] text-ink">
+              <b className="font-bold">{tg(pricing.largeMnt)}</b> — {tiers.large}
+            </p>
             <ul className="mt-6 space-y-2.5 text-[15px] leading-snug">
-              <li>20 хүртэл хуудас</li>
+              <li>PDF, зургийг хуудасны тоогоор адил тооцно</li>
               <li>Уншигдахгүй бол нэг удаа үнэгүй дахин оруулна</li>
               <li>Тайлан 30 хоног нээлттэй, PDF болгож хадгална</li>
               <li>Бүртгэлгүй — нууц линкээр</li>
