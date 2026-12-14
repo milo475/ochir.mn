@@ -1,0 +1,266 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+import type { CheckView } from "@/lib/geree/service";
+import { messengerUrl, phone, phoneHref } from "@/lib/site";
+import { dateMn as dateText } from "@/lib/geree/date";
+import type { CheckStatus } from "@/lib/geree/types";
+import { CopyButton } from "./CopyButton";
+import { PagePicker, appendPages, type PageItem } from "./PagePicker";
+import { ReportView } from "./ReportView";
+import { forgetCheck, saveCheck } from "./storage";
+
+const POLLING: CheckStatus[] = ["AWAITING_PAYMENT", "PAID", "READING", "ANALYZING"];
+const priceText = (n: number) => `${String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ")}₮`;
+
+const STEPS = ["Төлбөр", "Унших", "Шалгах", "Тайлан"] as const;
+function stepOf(s: CheckStatus): number {
+  if (s === "AWAITING_PAYMENT") return 0;
+  if (s === "PAID" || s === "READING") return 1;
+  if (s === "ANALYZING") return 2;
+  return 3;
+}
+
+function Progress({ status }: { status: CheckStatus }) {
+  const at = stepOf(status);
+  return (
+    <ol className="grid grid-cols-4 gap-2" aria-label="Явц">
+      {STEPS.map((s, i) => (
+        <li key={s} aria-current={i === at ? "step" : undefined}>
+          <span className={`block h-1.5 rounded-full ${i < at ? "bg-ink" : i === at ? "animate-pulse bg-accent" : "bg-line"}`} />
+          <span className={`mt-1.5 block text-[12px] ${i === at ? "font-semibold text-ink" : "text-muted"}`}>{s}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function Contact() {
+  return (
+    <p className="text-[15px]">
+      <a href={messengerUrl} target="_blank" rel="noopener noreferrer" className="link">
+        Messenger-ээр бичих
+      </a>{" "}
+      эсвэл{" "}
+      <a href={phoneHref} className="link">
+        {phone}
+      </a>
+    </p>
+  );
+}
+
+export function CheckPage({ token, initial }: { token: string; initial: CheckView }) {
+  const [v, setV] = useState<CheckView>(initial);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [pages, setPages] = useState<PageItem[]>([]);
+
+  // Энэ хөтөч дээр «Миний шалгалтууд»-д санана (линкээр нээсэн ч)
+  useEffect(() => {
+    if (initial.status !== "DELETED") saveCheck({ id: initial.id, token, type: initial.typeLabel, createdAt: initial.createdAt });
+  }, [initial, token]);
+
+  const refresh = useCallback(async () => {
+    try {
+      const r = await fetch(`/api/geree/${token}`, { cache: "no-store" });
+      if (r.ok) setV((await r.json()) as CheckView);
+    } catch {
+      /* сүлжээ — дараагийн удаа */
+    }
+  }, [token]);
+
+  useEffect(() => {
+    if (!POLLING.includes(v.status)) return;
+    const t = setInterval(() => {
+      if (document.visibilityState === "visible") void refresh();
+    }, 3000);
+    return () => clearInterval(t);
+  }, [v.status, refresh]);
+
+  async function pay() {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await fetch(`/api/geree/${token}/pay`, { method: "POST" });
+      const body = (await r.json().catch(() => ({}))) as { url?: string; error?: string };
+      if (!r.ok || !body.url) throw new Error(body.error ?? "Төлбөрийн хуудас нээгдсэнгүй. Дахин оролдоно уу.");
+      location.assign(body.url);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Алдаа гарлаа.");
+      setBusy(false);
+    }
+  }
+
+  async function sendAgain() {
+    setBusy(true);
+    setError(null);
+    try {
+      const form = new FormData();
+      appendPages(form, pages);
+      const r = await fetch(`/api/geree/${token}/files`, { method: "POST", body: form });
+      if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { error?: string }).error ?? "Илгээж чадсангүй.");
+      setPages([]);
+      await refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Алдаа гарлаа.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove() {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await fetch(`/api/geree/${token}`, { method: "DELETE" });
+      if (!r.ok && r.status !== 404) throw new Error("Устгаж чадсангүй. Дахин оролдоно уу.");
+      forgetCheck(v.id);
+      setConfirmDelete(false);
+      await refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Алдаа гарлаа.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const running = v.status === "PAID" || v.status === "READING" || v.status === "ANALYZING";
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <p className="text-[13px] font-semibold text-muted">
+          {v.typeLabel} · {v.pageCount} хуудас · {dateText(v.createdAt)}
+        </p>
+        <h1 className="mt-1 text-[28px] font-bold leading-tight tracking-tight sm:text-4xl">
+          {v.status === "DONE" ? "Гэрээний шалгалтын тайлан" : "Гэрээ шалгалт"}
+        </h1>
+      </div>
+
+      {v.status !== "DELETED" && v.status !== "EXPIRED" && (
+        <div className="no-print flex flex-wrap items-center gap-3 rounded-lg border border-line bg-surface p-3.5 text-[14px] leading-snug text-ink">
+          <span className="min-w-0 flex-1">Энэ линкийг хадгална уу — тайлан зөвхөн энэ линкээр нээгдэнэ.</span>
+          <CopyButton text={typeof window === "undefined" ? "" : location.href} label="Линк хуулах" />
+        </div>
+      )}
+
+      {v.status === "AWAITING_PAYMENT" && (
+        <section className="card space-y-4 p-5 sm:p-6">
+          <Progress status={v.status} />
+          <h2 className="text-xl font-bold">Төлбөр хүлээгдэж байна</h2>
+          <p className="text-[15px] leading-relaxed">
+            Төлбөр ормогц шалгалт автоматаар эхэлнэ. Төлсөн бол хэдэн секунд хүлээнэ үү — хуудас өөрөө шинэчлэгдэнэ.
+          </p>
+          <button type="button" className="btn-primary w-full sm:w-auto" disabled={busy} onClick={pay}>
+            {busy ? "Нээж байна…" : `${priceText(v.priceMnt)} төлөх`}
+          </button>
+          {v.deleteAt && <p className="text-[13px] text-muted">Төлөхгүй бол оруулсан хуудсууд {dateText(v.deleteAt)}-нд автоматаар устна.</p>}
+        </section>
+      )}
+
+      {running && (
+        <section className="card space-y-4 p-5 sm:p-6" aria-live="polite">
+          <Progress status={v.status} />
+          <h2 className="text-xl font-bold">{v.status === "ANALYZING" ? "Гэрээг шалгаж байна…" : "Гэрээг уншиж байна…"}</h2>
+          <p className="text-[15px] leading-relaxed">
+            {v.status === "ANALYZING"
+              ? "Заалт бүрийг хуулийн албан ёсны тексттэй тулгаж, ишлэл бүрийг нягталж байна. Ихэвчлэн 2–5 минут."
+              : "Хуудсуудыг уншиж текст болгож байна. Уншиж дуусмагц зургуудыг устгана."}
+          </p>
+          <p className="text-[13px] text-muted">Энэ хуудсыг хааж болно — линкээрээ дараа нь орж үзнэ.</p>
+        </section>
+      )}
+
+      {v.status === "NEEDS_REUPLOAD" && (
+        <section className="card space-y-4 p-5 sm:p-6">
+          <h2 className="text-xl font-bold">Хуудсуудаа дахин оруулна уу</h2>
+          {v.message && <p className="text-[15px] leading-relaxed text-ink">{v.message}</p>}
+          {v.reuploadAvailable ? (
+            <>
+              <p className="text-[13px] text-muted">Нэмэлт төлбөргүй, нэг удаа дахин оруулах боломжтой.</p>
+              <PagePicker items={pages} onChange={setPages} disabled={busy} />
+              <button type="button" className="btn-primary w-full sm:w-auto" disabled={busy || !pages.length} onClick={sendAgain}>
+                {busy ? "Илгээж байна…" : "Дахин илгээх"}
+              </button>
+            </>
+          ) : (
+            <>
+              <p className="text-[15px]">Дахин оруулах боломж ашиглагдсан. Бидэнтэй холбогдоно уу:</p>
+              <Contact />
+            </>
+          )}
+        </section>
+      )}
+
+      {v.status === "FAILED" && (
+        <section className="card space-y-3 p-5 sm:p-6">
+          <h2 className="text-xl font-bold">Шалгалт дуусаагүй</h2>
+          <p className="text-[15px] leading-relaxed text-ink">{v.message ?? "Алдаа гарлаа."}</p>
+          <Contact />
+        </section>
+      )}
+
+      {v.status === "EXPIRED" && (
+        <section className="card space-y-3 p-5 sm:p-6">
+          <h2 className="text-xl font-bold">Хугацаа дууссан</h2>
+          <p className="text-[15px] leading-relaxed">Төлбөр хийгдээгүй тул оруулсан хуудсуудыг 24 цагийн дараа устгасан.</p>
+          <Link href="/geree" className="btn-primary w-full sm:w-auto">
+            Шинээр шалгуулах
+          </Link>
+        </section>
+      )}
+
+      {v.status === "DELETED" && (
+        <section className="card space-y-3 p-5 sm:p-6">
+          <h2 className="text-xl font-bold">Устгагдсан</h2>
+          <p className="text-[15px] leading-relaxed">Энэ шалгалтын хуудас, текст, тайланг бүрмөсөн устгасан.</p>
+          <Link href="/geree" className="link inline-block text-[15px]">
+            Өөр гэрээ шалгуулах
+          </Link>
+        </section>
+      )}
+
+      {v.status === "DONE" && v.report && (
+        <>
+          <div className="no-print flex flex-wrap gap-3">
+            <a href={`/geree/${token}/print`} className="btn-ghost">
+              PDF болгох
+            </a>
+            <button type="button" className="btn-ghost" onClick={() => setConfirmDelete(true)} disabled={busy}>
+              Одоо устгах
+            </button>
+          </div>
+          {v.deleteAt && <p className="text-[13px] text-muted">Тайлан, уншсан текст {dateText(v.deleteAt)}-нд автоматаар устна.</p>}
+          <ReportView report={v.report} transcript={v.transcript} typeLabel={v.typeLabel} />
+        </>
+      )}
+
+      {confirmDelete && (
+        <div className="no-print rounded-xl border border-ink bg-surface p-5" role="alertdialog" aria-labelledby="del-h" aria-describedby="del-d">
+          <h2 id="del-h" className="text-lg font-bold">
+            Бүрмөсөн устгах уу?
+          </h2>
+          <p id="del-d" className="mt-1 text-[15px]">
+            Тайлан болон уншсан текстийг сэргээх боломжгүй устгана.
+          </p>
+          <div className="mt-4 flex flex-wrap gap-3">
+            <button type="button" className="btn-dark" onClick={remove} disabled={busy}>
+              {busy ? "Устгаж байна…" : "Тийм, устгах"}
+            </button>
+            <button type="button" className="btn-ghost" onClick={() => setConfirmDelete(false)} disabled={busy}>
+              Болих
+            </button>
+          </div>
+        </div>
+      )}
+
+      {error && (
+        <p className="rounded-lg border border-tertiary/40 bg-tertiary/10 px-3 py-2 text-sm text-ink" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}

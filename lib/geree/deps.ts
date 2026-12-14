@@ -6,6 +6,7 @@ import { gereeConfig } from "@/lib/geree/config";
 import { CHECKLISTS, RELEVANT_ARTICLES } from "@/lib/geree/laws/selection";
 import { fetchLegalinfo } from "@/lib/geree/laws/sync";
 import type { GereeDeps } from "@/lib/geree/service";
+import { seedDevLibrary } from "@/lib/geree/dev-seed";
 import { memoryStore } from "@/lib/geree/store-memory";
 import { prismaStore } from "@/lib/geree/store-prisma";
 import { fakeWire, wireClient, type WirePort } from "@/lib/geree/wire";
@@ -30,17 +31,38 @@ export function devFakeWire(): ReturnType<typeof fakeWire> | null {
   return gereeConfig().wire === "fake" ? (g.__gereeFakeWire ??= fakeWire()) : null;
 }
 
+/** Локалд «уншиж байна» төлөвийг харахад: GEREE_FAKE_DELAY_MS — fake AI алхам бүрийг удаашруулна */
+function slowed(ai: GereeAi, ms: number): GereeAi {
+  if (!ms) return ai;
+  const wait = () => new Promise((r) => setTimeout(r, ms));
+  return {
+    transcribe: async (f, o) => (await wait(), ai.transcribe(f, o)),
+    analyze: async (i) => (await wait(), ai.analyze(i)),
+    review: async (i) => (await wait(), ai.review(i)),
+  };
+}
+
 export function getDeps(): GereeDeps {
   if (g.__gereeDeps) return g.__gereeDeps;
   const c = gereeConfig();
-  const ai: GereeAi =
-    c.ai === "fake" ? fakeAi() : c.anthropicKey ? anthropicAi({ apiKey: c.anthropicKey, model: c.model }) : unconfiguredAi;
+  const fakeDelay = c.ai === "fake" ? Number(process.env.GEREE_FAKE_DELAY_MS ?? 0) || 0 : 0;
+  const ai: GereeAi = slowed(
+    c.ai === "fake"
+      ? // Локалд «монгол биш» төлөвийг харуулахад: GEREE_FAKE_LANGUAGE=other
+        fakeAi(process.env.GEREE_FAKE_LANGUAGE === "other" ? { transcribe: async (f) => ({ ...(await fakeAi().transcribe(f)), language: "other" }) } : {})
+      : c.anthropicKey
+        ? anthropicAi({ apiKey: c.anthropicKey, model: c.model })
+        : unconfiguredAi,
+    fakeDelay,
+  );
   const wire: WirePort =
     c.wire === "fake"
       ? devFakeWire()!
       : wireClient({ apiKey: c.wireKey ?? "", baseUrl: c.wireBaseUrl ?? undefined, allowedOperators: c.allowedOperators });
+  const store = c.store === "memory" ? memoryStore() : prismaStore(() => import("@/lib/prisma").then((m) => m.prisma));
+  if (c.store === "memory" && process.env.GEREE_DEV_SEED_LAWS === "1") seedDevLibrary(store);
   g.__gereeDeps = {
-    store: c.store === "memory" ? memoryStore() : prismaStore(() => import("@/lib/prisma").then((m) => m.prisma)),
+    store,
     ai,
     wire,
     now: () => new Date(),
