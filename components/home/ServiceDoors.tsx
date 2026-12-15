@@ -77,21 +77,40 @@ export function ServiceDoors() {
       {serviceGroups.map((g, gi) => (
         <div key={g.id} className={gi === 0 ? "mt-10" : "mt-14"}>
           <Reveal>
-            <h3 className="text-lg font-bold tracking-tight text-ink">{g.label}</h3>
+            <h3 className="flex items-center gap-2 text-lg font-bold tracking-tight text-ink">
+              {g.label}
+              {g.id === "personal" && <span className="tag border-accent text-accent-strong">Шинэ</span>}
+            </h3>
           </Reveal>
           <ul className="mt-4 grid gap-4 md:grid-cols-3">
-            {doors[g.id].map((d) => (
-              <Reveal key={d.href} as="li" className="min-w-0">
-                <Link href={d.href} className="card card-hover flex h-full flex-col p-6">
-                  <span className="text-sm text-muted">{d.label}</span>
-                  <span className="mt-2 text-xl font-bold leading-snug tracking-tight text-ink">{d.situation}</span>
-                  <span className="mt-3 flex-1 text-[15px] leading-relaxed">{d.text}</span>
-                  <span className="mt-6 self-start text-sm link">
-                    {d.link} →
-                  </span>
-                </Link>
-              </Reveal>
-            ))}
+            {doors[g.id].map((d) =>
+              doors[g.id].length === 1 ? (
+                // Бүлэгт ганц үйлчилгээ бол бүтэн өргөнөөр — гуравны нэг карт шиг дарагдахгүй
+                <Reveal key={d.href} as="li" className="min-w-0 md:col-span-3">
+                  <Link href={d.href} className="card card-hover grid h-full gap-3 p-6 md:grid-cols-2 md:gap-x-10 md:p-8">
+                    <span className="flex flex-col">
+                      <span className="text-sm text-muted">{d.label}</span>
+                      <span className="mt-2 text-2xl font-bold leading-snug tracking-tight text-ink">{d.situation}</span>
+                    </span>
+                    <span className="flex flex-col">
+                      <span className="text-[15px] leading-relaxed">{d.text}</span>
+                      <span className="mt-6 self-start text-sm link">{d.link} →</span>
+                    </span>
+                  </Link>
+                </Reveal>
+              ) : (
+                <Reveal key={d.href} as="li" className="min-w-0">
+                  <Link href={d.href} className="card card-hover flex h-full flex-col p-6">
+                    <span className="text-sm text-muted">{d.label}</span>
+                    <span className="mt-2 text-xl font-bold leading-snug tracking-tight text-ink">{d.situation}</span>
+                    <span className="mt-3 flex-1 text-[15px] leading-relaxed">{d.text}</span>
+                    <span className="mt-6 self-start text-sm link">
+                      {d.link} →
+                    </span>
+                  </Link>
+                </Reveal>
+              ),
+            )}
           </ul>
           {/* Хүргэлтийн нэмэлт үйлчилгээ — хүргэлтийн бүлгийн доор */}
           {g.id === "delivery" && <AddonsStrip />}
