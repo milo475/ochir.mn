@@ -62,4 +62,13 @@ describe("гомдлын AI заавар", () => {
     expect(WRITE_SYSTEM).toMatch(/Do not write law names, article or paragraph numbers/);
     expect(WRITE_SYSTEM).toMatch(/named in a provided paragraph/);
   });
+
+  it("WRITE_SYSTEM — өөрийн дүгнэлтийг баримт болгохгүй, нөхцөл биелсэн гэж зохиохгүй, хүсэлтийг давтахгүй", () => {
+    // Жинхэнэ AI-ийн туршилтад: «хэрэглэх журмыг зөрчөөгүй» гэж хүний бичээгүйг нэмсэн; хууль хэрэглэх нөхцөл
+    // («нэмэлт хугацаа тогтоосон») биелсэн гэж үзсэн; шаардлагыг баримт хэсэгт давтсан; нэр, утсыг дутуу гэж жагсаасан
+    expect(WRITE_SYSTEM).toMatch(/Never add your own conclusions as facts/);
+    expect(WRITE_SYSTEM).toMatch(/never state that a condition was met/i);
+    expect(WRITE_SYSTEM).toMatch(/what the person wants goes only in demands/i);
+    expect(WRITE_SYSTEM).toMatch(/Do not list the person's own name, phone, address or signature/);
+  });
 });
