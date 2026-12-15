@@ -28,6 +28,7 @@ export async function renderOg({ title, subtitle, tag, steps = DEFAULT_STEPS }: 
     font("inter-cyrillic-ext-400-normal.woff"),
     font("inter-cyrillic-ext-800-normal.woff"),
   ]);
+  const logo = `data:image/png;base64,${(await readFile(join(process.cwd(), "public/brand/ochir-logo-128.png"))).toString("base64")}`;
   return new ImageResponse(
     (
       <div
@@ -44,11 +45,9 @@ export async function renderOg({ title, subtitle, tag, steps = DEFAULT_STEPS }: 
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-          {/* public/brand/mark-transparent.svg */}
-          <svg width="56" height="56" viewBox="0 0 512 512">
-            <path d="M 413.6 228.2 A 160 160 0 1 1 283.8 98.4" fill="none" stroke="#FF6B2C" strokeWidth="64" />
-            <circle cx="372" cy="140" r="34" fill="#0B1220" />
-          </svg>
+          {/* public/brand/ochir-logo-128.png */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={logo} width={64} height={64} alt="" style={{ borderRadius: 14 }} />
           <span style={{ fontSize: 40, fontWeight: 800, color: "#0D0D0D" }}>Ochir</span>
           {tag && (
             <span

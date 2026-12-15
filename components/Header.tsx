@@ -25,7 +25,7 @@ export function Header() {
       <div className="container-page flex h-16 items-center justify-between gap-6">
         <Link href="/" aria-label="Ochir нүүр хуудас" className="inline-flex items-center gap-2">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/mark-transparent.svg" width={24} height={24} alt="" aria-hidden="true" />
+          <img src="/brand/ochir-logo-128.png" width={40} height={40} alt="" aria-hidden="true" className="rounded-lg" />
           <span className="text-lg font-semibold leading-none text-ink">Ochir</span>
         </Link>
         <div className="flex items-center gap-6">
