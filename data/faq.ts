@@ -9,7 +9,7 @@ const AP = ADDON_PRICE;
  * Бизнесийн загвар: бид бэлэн мөнгө цуглуулдаггүй, зөвхөн төлбөр нь баталгаажсан захиалгыг хүргэнэ.
  */
 
-export type FaqCategoryId = "general" | "delivery" | "addons" | "fleet" | "subscription" | "web" | "system" | "automation" | "geree" | "billing";
+export type FaqCategoryId = "general" | "delivery" | "addons" | "fleet" | "subscription" | "web" | "system" | "automation" | "geree" | "gomdol" | "billing";
 
 export interface FaqItem {
   q: string;

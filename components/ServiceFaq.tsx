@@ -5,6 +5,8 @@ import { Reveal } from "./Reveal";
 
 /** Үйлчилгээний хуудсанд /faq-гийн тухайн ангиллын эхний 4 асуулт */
 export function ServiceFaq({ category, title = "Түгээмэл асуулт" }: { category: FaqCategoryId; title?: string }) {
+  const items = faqFor(category, 4);
+  if (!items.length) return null;
   return (
     <section aria-labelledby={`faq-${category}`} className="container-page mt-16 sm:mt-24">
       <div className="grid gap-8 lg:grid-cols-[1fr_1.6fr] lg:gap-12">
@@ -17,7 +19,7 @@ export function ServiceFaq({ category, title = "Түгээмэл асуулт" }
           </Link>
         </Reveal>
         <Reveal>
-          <FaqAccordion items={faqFor(category, 4)} />
+          <FaqAccordion items={items} />
         </Reveal>
       </div>
     </section>

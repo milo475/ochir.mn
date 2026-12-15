@@ -1,0 +1,44 @@
+import "server-only";
+import { notifyText } from "@/lib/notify";
+import { SITE_URL } from "@/lib/site";
+import { AiOutputError } from "@/lib/geree/ai";
+import { gereeConfig } from "@/lib/geree/config";
+import { getDeps as getGereeDeps } from "@/lib/geree/deps";
+import { anthropicGomdolAi, fakeGomdolAi, type GomdolAi } from "@/lib/gomdol/ai";
+import { gomdolConfig } from "@/lib/gomdol/config";
+import type { GomdolDeps } from "@/lib/gomdol/service";
+import { memoryGomdolStore } from "@/lib/gomdol/store-memory";
+import { prismaGomdolStore } from "@/lib/gomdol/store-prisma";
+
+/**
+ * Процесс бүрт нэг GomdolDeps (globalThis-д). Хуулийн сан, Wire-ийг гэрээ шалгагчтай хуваалцана;
+ * fake adapter-ууд зөвхөн GEREE_DEV_FAKES=1 үед (lib/geree/config.ts).
+ */
+
+const unconfiguredAi: GomdolAi = {
+  write: () => Promise.reject(new AiOutputError("ANTHROPIC_API_KEY missing", { inputTokens: 0, outputTokens: 0 })),
+};
+
+const g = globalThis as unknown as { __gomdolDeps?: GomdolDeps };
+
+export function getGomdolDeps(): GomdolDeps {
+  if (g.__gomdolDeps) return g.__gomdolDeps;
+  const gc = gereeConfig();
+  const c = gomdolConfig();
+  const geree = getGereeDeps();
+  const ai: GomdolAi =
+    gc.ai === "fake" ? fakeGomdolAi() : gc.anthropicKey ? anthropicGomdolAi({ apiKey: gc.anthropicKey, model: c.model }) : unconfiguredAi;
+  g.__gomdolDeps = {
+    store: gc.store === "memory" ? memoryGomdolStore() : prismaGomdolStore(() => import("@/lib/prisma").then((m) => m.prisma)),
+    laws: geree.store,
+    ai,
+    wire: geree.wire,
+    now: () => new Date(),
+    notify: (t) => notifyText(t),
+    siteUrl: SITE_URL,
+    priceMnt: c.priceMnt,
+    configured: (gc.ai === "fake" || !!gc.anthropicKey) && (gc.wire === "fake" || !!gc.wireKey),
+    enabled: c.enabled,
+  };
+  return g.__gomdolDeps;
+}

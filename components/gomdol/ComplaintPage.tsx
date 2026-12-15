@@ -1,0 +1,231 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+import { dateMn as dateText } from "@/lib/geree/date";
+import type { ComplaintView } from "@/lib/gomdol/service";
+import type { ComplaintStatus } from "@/lib/gomdol/types";
+import { messengerUrl, phone, phoneHref } from "@/lib/site";
+import { ComplaintForm } from "./ComplaintForm";
+import { LetterView } from "./LetterView";
+import { forgetComplaint, saveComplaint } from "./storage";
+
+const POLLING: ComplaintStatus[] = ["AWAITING_PAYMENT", "PAID", "WRITING"];
+const priceText = (n: number) => `${String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ")}₮`;
+
+const STEPS = ["Төлбөр", "Бичих", "Бэлэн"] as const;
+const stepOf = (s: ComplaintStatus) => (s === "AWAITING_PAYMENT" ? 0 : s === "PAID" || s === "WRITING" ? 1 : 2);
+
+function Progress({ status }: { status: ComplaintStatus }) {
+  const at = stepOf(status);
+  return (
+    <ol className="no-print grid grid-cols-3 gap-2" aria-label="Явц">
+      {STEPS.map((s, i) => (
+        <li key={s} aria-current={i === at ? "step" : undefined}>
+          <span className={`block h-1.5 rounded-full ${i < at ? "bg-ink" : i === at ? "animate-pulse bg-accent" : "bg-line"}`} />
+          <span className={`mt-1.5 block text-[12px] ${i === at ? "font-semibold text-ink" : "text-muted"}`}>{s}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function Contact() {
+  return (
+    <p className="text-[15px]">
+      <a href={messengerUrl} target="_blank" rel="noopener noreferrer" className="link">
+        Messenger-ээр бичих
+      </a>{" "}
+      эсвэл{" "}
+      <a href={phoneHref} className="link">
+        {phone}
+      </a>
+    </p>
+  );
+}
+
+export function ComplaintPage({ token, initial }: { token: string; initial: ComplaintView }) {
+  const [v, setV] = useState<ComplaintView>(initial);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  useEffect(() => {
+    if (initial.status !== "DELETED") saveComplaint({ id: initial.id, token, type: initial.typeLabel, createdAt: initial.createdAt });
+  }, [initial, token]);
+
+  const refresh = useCallback(async () => {
+    try {
+      const r = await fetch(`/api/gomdol/${token}`, { cache: "no-store" });
+      if (r.ok) setV((await r.json()) as ComplaintView);
+    } catch {
+      /* сүлжээ — дараагийн удаа */
+    }
+  }, [token]);
+
+  useEffect(() => {
+    if (!POLLING.includes(v.status)) return;
+    const t = setInterval(() => {
+      if (document.visibilityState === "visible") void refresh();
+    }, 3000);
+    return () => clearInterval(t);
+  }, [v.status, refresh]);
+
+  async function pay() {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await fetch(`/api/gomdol/${token}/pay`, { method: "POST" });
+      const body = (await r.json().catch(() => ({}))) as { url?: string; error?: string };
+      if (!r.ok || !body.url) throw new Error(body.error ?? "Төлбөрийн хуудас нээгдсэнгүй. Дахин оролдоно уу.");
+      location.assign(body.url);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Алдаа гарлаа.");
+      setBusy(false);
+    }
+  }
+
+  async function remove() {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await fetch(`/api/gomdol/${token}`, { method: "DELETE" });
+      if (!r.ok && r.status !== 404) throw new Error("Устгаж чадсангүй. Дахин оролдоно уу.");
+      forgetComplaint(v.id);
+      setConfirmDelete(false);
+      await refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Алдаа гарлаа.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const running = v.status === "PAID" || v.status === "WRITING";
+  const title =
+    v.status === "DONE" ? "Таны гомдол бэлэн" : v.status === "NEEDS_REVISION" ? "Мэдээллээ засна уу" : v.status === "AWAITING_PAYMENT" ? "Төлбөр төлөх" : "Гомдол бичих";
+
+  return (
+    <div className="space-y-6">
+      <div className="no-print">
+        <p className="text-[13px] font-semibold text-muted">
+          {v.typeLabel} · {dateText(v.createdAt)}
+        </p>
+        <h1 className="mt-1 text-[28px] font-bold leading-tight tracking-tight sm:text-4xl">{title}</h1>
+      </div>
+      {!["EXPIRED", "DELETED", "FAILED"].includes(v.status) && <Progress status={v.status} />}
+
+      {v.status === "AWAITING_PAYMENT" && (
+        <section className="card space-y-4 p-5 sm:p-6">
+          <p className="text-[15px] leading-relaxed">Төлбөр төлмөгц AI гомдлыг тань бичиж эхэлнэ — ихэвчлэн 1–3 минут.</p>
+          <p className="text-2xl font-bold">{priceText(v.priceMnt)}</p>
+          <button type="button" className="btn-primary w-full sm:w-auto" onClick={pay} disabled={busy}>
+            {busy ? "Нээж байна…" : "QPay эсвэл банкны аппаар төлөх"}
+          </button>
+          <p className="text-[13px] text-muted">24 цагийн дотор төлөөгүй бол бичсэн мэдээлэл тань устна.</p>
+        </section>
+      )}
+
+      {running && (
+        <section className="card p-5 sm:p-6" role="status">
+          <p className="text-[17px] font-semibold">Гомдлыг тань бичиж байна…</p>
+          <p className="mt-1 text-[15px] text-muted">Ихэвчлэн 1–3 минут. Хуудсаа хааж болно — энэ линкээр дараа нь орж үзнэ.</p>
+        </section>
+      )}
+
+      {v.status === "NEEDS_REVISION" && (
+        <section className="space-y-5">
+          <div className="rounded-lg border border-accent/50 bg-accent-soft p-4 text-[15px] leading-relaxed text-ink" role="alert">
+            {v.message}
+          </div>
+          {v.revisionAvailable && (
+            <div className="card p-5 sm:p-8">
+              <ComplaintForm priceMnt={v.priceMnt} mode="revise" token={token} initial={v.input} onDone={() => void refresh()} />
+            </div>
+          )}
+        </section>
+      )}
+
+      {v.status === "DONE" && v.result && (
+        <>
+          <LetterView result={v.result} date={v.doneAt ?? v.createdAt} />
+          <section className="card no-print space-y-3 p-5">
+            {v.revisionAvailable ? (
+              editing ? (
+                <ComplaintForm
+                  priceMnt={v.priceMnt}
+                  mode="revise"
+                  token={token}
+                  initial={v.input}
+                  onDone={() => {
+                    setEditing(false);
+                    void refresh();
+                  }}
+                />
+              ) : (
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-[15px]">Мэдээлэл дутуу эсвэл буруу байсан уу? Нэг удаа үнэгүй засаад дахин бичүүлж болно.</p>
+                  <button type="button" className="btn-ghost min-h-[40px] text-sm" onClick={() => setEditing(true)}>
+                    Засуулах
+                  </button>
+                </div>
+              )
+            ) : (
+              <p className="text-[14px] text-muted">Үнэгүй засварыг ашигласан.</p>
+            )}
+          </section>
+        </>
+      )}
+
+      {v.status === "FAILED" && (
+        <section className="card space-y-3 p-5 sm:p-6" role="alert">
+          <p className="text-[15px] leading-relaxed">{v.message ?? "Гомдол бичигдсэнгүй."}</p>
+          <Contact />
+        </section>
+      )}
+
+      {v.status === "EXPIRED" && (
+        <section className="card space-y-3 p-5 sm:p-6">
+          <p className="text-[15px] leading-relaxed">Төлбөр 24 цагийн дотор хийгдээгүй тул энэ хүсэлтийг устгасан.</p>
+          <Link href="/gomdol" className="link text-[15px]">
+            Дахин эхлэх
+          </Link>
+        </section>
+      )}
+
+      {v.status === "DELETED" && (
+        <section className="card p-5 sm:p-6">
+          <p className="text-[15px]">Энэ гомдлыг устгасан.</p>
+        </section>
+      )}
+
+      {error && (
+        <p className="no-print rounded-lg border border-tertiary/40 bg-tertiary/10 p-3 text-[15px] text-ink" role="alert">
+          {error}
+        </p>
+      )}
+
+      {v.status !== "DELETED" && v.status !== "EXPIRED" && (
+        <section className="no-print space-y-2 text-[13px] text-muted">
+          {v.deleteAt && <p>Энэ гомдол {dateText(v.deleteAt)}-нд автоматаар устна. Линк зөвхөн танд — бусдад бүү дамжуулаарай.</p>}
+          {confirmDelete ? (
+            <p className="flex flex-wrap items-center gap-3">
+              <span className="text-ink">Одоо устгах уу? Буцаах боломжгүй.</span>
+              <button type="button" className="link text-[13px]" onClick={remove} disabled={busy}>
+                Тийм, устгах
+              </button>
+              <button type="button" className="link text-[13px]" onClick={() => setConfirmDelete(false)}>
+                Болих
+              </button>
+            </p>
+          ) : (
+            <button type="button" className="link text-[13px]" onClick={() => setConfirmDelete(true)}>
+              Одоо устгах
+            </button>
+          )}
+        </section>
+      )}
+    </div>
+  );
+}

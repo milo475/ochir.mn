@@ -1,0 +1,125 @@
+import { Prisma } from "@prisma/client";
+import type { Complaint, PrismaClient } from "@prisma/client";
+import type { Usage } from "@/lib/geree/types";
+import type { ComplaintPatch, ComplaintRecord, GomdolStore } from "@/lib/gomdol/store";
+import type { ComplaintInput, ComplaintResult, ComplaintStatus, ComplaintType } from "@/lib/gomdol/types";
+
+/** Сайтын Postgres (Prisma) — production adapter */
+
+const jsonOrNull = (v: unknown) => (v === null ? Prisma.DbNull : (v as Prisma.InputJsonValue));
+const JSON_FIELDS = new Set(["input", "result", "usage"]);
+
+function toRecord(c: Complaint): ComplaintRecord {
+  return {
+    id: c.id,
+    tokenHash: c.tokenHash,
+    type: c.type as ComplaintType,
+    status: c.status as ComplaintStatus,
+    priceMnt: c.priceMnt,
+    input: (c.input as unknown as ComplaintInput | null) ?? null,
+    wirePaymentId: c.wirePaymentId,
+    wireCheckedAt: c.wireCheckedAt,
+    paidAt: c.paidAt,
+    revisionUsed: c.revisionUsed,
+    attempts: c.attempts,
+    lockedUntil: c.lockedUntil,
+    result: (c.result as unknown as ComplaintResult | null) ?? null,
+    message: c.message,
+    error: c.error,
+    test: c.test,
+    usage: (c.usage as unknown as Usage | null) ?? null,
+    createdAt: c.createdAt,
+    updatedAt: c.updatedAt,
+    doneAt: c.doneAt,
+  };
+}
+
+function toData(patch: ComplaintPatch): Prisma.ComplaintUpdateInput {
+  const d: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(patch)) {
+    if (v === undefined) continue;
+    d[k] = JSON_FIELDS.has(k) ? jsonOrNull(v) : v;
+  }
+  return d as Prisma.ComplaintUpdateInput;
+}
+
+const ENDED: ComplaintStatus[] = ["DONE", "FAILED", "NEEDS_REVISION"];
+
+function storeFor(prisma: PrismaClient): GomdolStore {
+  return {
+    async create(i) {
+      const c = await prisma.complaint.create({
+        data: {
+          id: i.id,
+          tokenHash: i.tokenHash,
+          type: i.type,
+          status: i.status ?? "AWAITING_PAYMENT",
+          priceMnt: i.priceMnt,
+          input: i.input as unknown as Prisma.InputJsonValue,
+          test: i.test ?? false,
+        },
+      });
+      return toRecord(c);
+    },
+    async getById(id) {
+      const c = await prisma.complaint.findUnique({ where: { id } });
+      return c ? toRecord(c) : null;
+    },
+    async getByTokenHash(tokenHash) {
+      const c = await prisma.complaint.findUnique({ where: { tokenHash } });
+      return c ? toRecord(c) : null;
+    },
+    async update(id, patch) {
+      return toRecord(await prisma.complaint.update({ where: { id }, data: toData(patch) }));
+    },
+    async updateIf(id, from, patch) {
+      const r = await prisma.complaint.updateMany({ where: { id, status: { in: from } }, data: toData(patch) as Prisma.ComplaintUpdateManyMutationInput });
+      if (r.count !== 1) return null;
+      const c = await prisma.complaint.findUnique({ where: { id } });
+      return c ? toRecord(c) : null;
+    },
+    async claim(id, from, to, leaseMs, now) {
+      const r = await prisma.complaint.updateMany({
+        where: { id, status: { in: from }, OR: [{ lockedUntil: null }, { lockedUntil: { lt: now } }] },
+        data: { status: to, lockedUntil: new Date(now.getTime() + leaseMs), attempts: { increment: 1 } },
+      });
+      if (r.count !== 1) return null;
+      const c = await prisma.complaint.findUnique({ where: { id } });
+      return c ? toRecord(c) : null;
+    },
+    async listUnpaidOlderThan(t) {
+      const rows = await prisma.complaint.findMany({ where: { status: "AWAITING_PAYMENT", createdAt: { lt: t } }, take: 200 });
+      return rows.map(toRecord);
+    },
+    async listDoneOlderThan(t) {
+      const rows = await prisma.complaint.findMany({
+        where: { status: { in: ENDED }, OR: [{ doneAt: { lt: t } }, { doneAt: null, updatedAt: { lt: t } }] },
+        take: 200,
+      });
+      return rows.map(toRecord);
+    },
+    async listRecent(limit) {
+      const rows = await prisma.complaint.findMany({ orderBy: { createdAt: "desc" }, take: limit, omit: { input: true, result: true } });
+      return rows.map((r) => toRecord({ ...r, input: null, result: null } as Complaint));
+    },
+  };
+}
+
+/** Prisma adapter — PrismaClient-ийг эхний дуудлагад л үүсгэнэ */
+export function prismaGomdolStore(source: () => Promise<PrismaClient>): GomdolStore {
+  let inner: Promise<GomdolStore> | null = null;
+  const get = () => (inner ??= source().then(storeFor));
+  const m = <K extends keyof GomdolStore>(k: K): GomdolStore[K] =>
+    (async (...a: unknown[]) => ((await get())[k] as (...x: unknown[]) => unknown)(...a)) as GomdolStore[K];
+  return {
+    create: m("create"),
+    getById: m("getById"),
+    getByTokenHash: m("getByTokenHash"),
+    update: m("update"),
+    updateIf: m("updateIf"),
+    claim: m("claim"),
+    listUnpaidOlderThan: m("listUnpaidOlderThan"),
+    listDoneOlderThan: m("listDoneOlderThan"),
+    listRecent: m("listRecent"),
+  };
+}

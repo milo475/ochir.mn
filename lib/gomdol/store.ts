@@ -1,0 +1,58 @@
+import type { Usage } from "@/lib/geree/types";
+import type { ComplaintInput, ComplaintResult, ComplaintStatus, ComplaintType } from "@/lib/gomdol/types";
+
+/** Гомдлын бичлэг (DB). Нэр, утас хадгалахгүй — тэдгээр нь зөвхөн хөтөч дээр. */
+export interface ComplaintRecord {
+  id: string;
+  /** Нууц линкийн token-ий sha256 (token өөрөө хадгалагдахгүй) */
+  tokenHash: string;
+  type: ComplaintType;
+  status: ComplaintStatus;
+  priceMnt: number;
+  /** Хэрэглэгчийн бичсэн мэдээлэл — хугацаа дуусахад, устгахад null */
+  input: ComplaintInput | null;
+  wirePaymentId: string | null;
+  wireCheckedAt: Date | null;
+  paidAt: Date | null;
+  revisionUsed: boolean;
+  attempts: number;
+  lockedUntil: Date | null;
+  result: ComplaintResult | null;
+  /** Хэрэглэгчид харуулах тайлбар (жишээ нь «юу болсныг тодорхой бичнэ үү») */
+  message: string | null;
+  /** Дотоод алдаа (агуулгагүй) */
+  error: string | null;
+  test: boolean;
+  usage: Usage | null;
+  createdAt: Date;
+  updatedAt: Date;
+  doneAt: Date | null;
+}
+
+export type ComplaintPatch = Partial<Omit<ComplaintRecord, "id" | "tokenHash" | "createdAt" | "updatedAt">>;
+
+export interface CreateComplaintInput {
+  id: string;
+  tokenHash: string;
+  type: ComplaintType;
+  priceMnt: number;
+  input: ComplaintInput;
+  test?: boolean;
+  status?: ComplaintStatus;
+}
+
+export interface GomdolStore {
+  create(i: CreateComplaintInput): Promise<ComplaintRecord>;
+  getById(id: string): Promise<ComplaintRecord | null>;
+  getByTokenHash(tokenHash: string): Promise<ComplaintRecord | null>;
+  update(id: string, patch: ComplaintPatch): Promise<ComplaintRecord>;
+  /** Атомаар: төлөв `from`-д байвал л өөрчилнө, үгүй бол null */
+  updateIf(id: string, from: ComplaintStatus[], patch: ComplaintPatch): Promise<ComplaintRecord | null>;
+  /** Атомаар «түрээслэх»: төлөв `from`-д, lease чөлөөтэй үед `to` болгож, lockedUntil = now + leaseMs, attempts += 1 */
+  claim(id: string, from: ComplaintStatus[], to: ComplaintStatus, leaseMs: number, now: Date): Promise<ComplaintRecord | null>;
+  listUnpaidOlderThan(t: Date): Promise<ComplaintRecord[]>;
+  /** DONE, FAILED эсвэл NEEDS_REVISION, doneAt/updatedAt < t — 30 хоногийн дараа устгана */
+  listDoneOlderThan(t: Date): Promise<ComplaintRecord[]>;
+  /** Админд — input/result-гүй */
+  listRecent(limit: number): Promise<ComplaintRecord[]>;
+}

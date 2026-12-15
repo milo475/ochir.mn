@@ -96,3 +96,31 @@ model LawArticle {
 
   @@index([lawCode])
 }
+
+/// Гомдол бичих (2026-12-15) — status/type нь TEXT (lib/gomdol/types.ts-ээр шалгана).
+/// input (хэрэглэгчийн бичсэн), result (гомдол) 30 хоногийн дараа устна; нэр, утас хадгалахгүй.
+model Complaint {
+  id            String    @id
+  /// Нууц линкийн token-ий sha256 (token өөрөө хадгалагдахгүй)
+  tokenHash     String    @unique
+  type          String
+  status        String
+  priceMnt      Int
+  input         Json?
+  wirePaymentId String?   @unique
+  wireCheckedAt DateTime?
+  paidAt        DateTime?
+  revisionUsed  Boolean   @default(false)
+  attempts      Int       @default(0)
+  lockedUntil   DateTime?
+  result        Json?
+  message       String?
+  error         String?
+  test          Boolean   @default(false)
+  usage         Json?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  doneAt        DateTime?
+
+  @@index([status, createdAt])
+}

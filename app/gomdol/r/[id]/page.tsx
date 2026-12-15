@@ -1,0 +1,28 @@
+import { cookies } from "next/headers";
+import { notFound, redirect } from "next/navigation";
+import { ReturnRedirect } from "@/components/gomdol/ReturnRedirect";
+import { TOKEN_RE, hashToken } from "@/lib/geree/token";
+import { getGomdolDeps } from "@/lib/gomdol/deps";
+import { confirmById } from "@/lib/gomdol/service";
+
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
+/**
+ * Wire-аас буцаж ирэх хуудас. Нууц token Wire-д явдаггүй тул энд зөвхөн гомдлын id ирнэ:
+ * төлбөрийг шалгаад, маягт бөглөсөн хөтчийн cookie (эсвэл localStorage)-оос token олж шилжүүлнэ.
+ */
+export default async function GomdolReturnPage({ params, searchParams }: { params: { id: string }; searchParams: { paid?: string } }) {
+  const c = await confirmById(getGomdolDeps(), params.id);
+  if (!c) notFound();
+  const token = cookies().get(`gomdol_${c.id}`)?.value;
+  if (token && TOKEN_RE.test(token) && hashToken(token) === c.tokenHash) redirect(`/gomdol/${token}`);
+  const paid = !["AWAITING_PAYMENT", "EXPIRED", "DELETED"].includes(c.status);
+  return (
+    <div className="mx-auto max-w-xl space-y-4">
+      <h1 className="text-[28px] font-bold leading-tight tracking-tight">{paid ? "Төлбөр баталгаажлаа" : "Гомдол бичих"}</h1>
+      {!paid && searchParams.paid === "1" && <p className="text-[15px] text-muted">Төлбөр хараахан баталгаажаагүй байна — гомдлын хуудсанд автоматаар шинэчлэгдэнэ.</p>}
+      <ReturnRedirect id={c.id} paid={paid} />
+    </div>
+  );
+}
