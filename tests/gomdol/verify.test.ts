@@ -115,10 +115,16 @@ describe("verifyDraft — үнэн зөв байдлын давхарга", () =
 
   it("хавсралтыг хэрэглэгчийн талбараас, хугацааг 3–30 хооронд, хүлээн авагчийг шалгана", () => {
     const r = verifyDraft({ ...base, deadlineDays: 90, addressee: "Нэр нь өөр компанид" }, input, articles);
-    expect(r.attachments).toEqual(["Төлбөрийн баримт", "утасны хайрцаг", "зураг"]);
+    expect(r.attachments).toEqual(["Төлбөрийн баримт", "Утасны хайрцаг", "Зураг"]);
     expect(r.deadlineDays).toBe(30);
-    expect(r.addressee).toBe("Гэрэл дэлгүүр-д");
+    // Нөхцөл залгахгүй (дэлгүүр-д гэх мэт буруу хэлбэр гарахгүй) — шошготой мөр
+    expect(r.addressee).toBe("Хэнд: Гэрэл дэлгүүр");
     expect(verifyDraft({ ...base, deadlineDays: 0 }, input, articles).deadlineDays).toBe(10);
+  });
+
+  it("хавсралтын эхний кирилл жижиг үсгийг томруулна, латин үгийг хэвээр үлдээнэ", () => {
+    const r = verifyDraft(base, { ...input, evidence: "eBarimt баримт\nөргөдлийн хуулбар" }, articles);
+    expect(r.attachments).toEqual(["eBarimt баримт", "Өргөдлийн хуулбар"]);
   });
 });
 

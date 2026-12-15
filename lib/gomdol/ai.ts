@@ -84,14 +84,14 @@ export function fakeGomdolAi(script: Partial<GomdolAi> = {}): GomdolAi {
           ok: true,
           reason: "",
           docTitle: input.demands.some((d) => d !== "other") ? "ШААРДЛАГА" : "ГОМДОЛ",
-          addressee: `${input.recipient}-д`,
-          subject: "Гомдлын тухай",
-          facts: [`Би ${words(input.facts, 400)}`, "Энэ талаар [огноо]-нд утсаар хандсан боловч шийдвэрлээгүй."],
+          addressee: `${input.recipient}-ийн удирдлагад`,
+          subject: input.demands.some((d) => d !== "other") ? "Шаардлага хүргүүлэх тухай" : "Гомдол гаргах тухай",
+          facts: [`Би ${words(input.facts, 400)}`, "Баримтын дугаар: [баримтын дугаар]."],
           legal:
             legalArt && legalPara
               ? [{ claim: "Энэ заалт миний нөхцөл байдалд хамаарна.", lawRef: { articleId: legalArt.id, paragraph: legalPara.num, quote: words(legalPara.text, 60) } }]
               : [],
-          demands: input.demands.map((d) => (d === "other" ? input.demandOther : `${DEMAND_LABEL[d]}-ыг хүсье.`)),
+          demands: input.demands.map((d) => (d === "other" ? input.demandOther : `Би ${DEMAND_LABEL[d].toLowerCase()} хүсэлтэй байна.`)),
           deadlineDays: 10,
           escalation:
             escArt && escPara
@@ -103,7 +103,7 @@ export function fakeGomdolAi(script: Partial<GomdolAi> = {}): GomdolAi {
                   },
                 ]
               : [],
-          missingInfo: ["Холбогдсон огноо"],
+          missingInfo: ["Төлбөрийн баримтын дугаар"],
         },
         usage: ZERO,
       };

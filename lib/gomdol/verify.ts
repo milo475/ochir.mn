@@ -138,7 +138,7 @@ export function verifyDraft(draft: RawDraft, input: ComplaintInput, articleList:
   const addressee =
     !LAW_TALK.test(draft.addressee) && mentionsRecipient(draft.addressee, input.recipient)
       ? clip(withNumbers(draft.addressee, new Set()), 300)
-      : `${input.recipient}-д`;
+      : `Хэнд: ${input.recipient}`;
 
   const missingInfo = draft.missingInfo
     .map((s) => s.trim())
@@ -152,7 +152,7 @@ export function verifyDraft(draft: RawDraft, input: ComplaintInput, articleList:
     .map((s) => s.trim())
     .filter(Boolean)
     .slice(0, MAX.attachments)
-    .map((s) => clip(s, 150));
+    .map((s) => clip(/^[а-яёөү]/u.test(s) ? s[0]!.toUpperCase() + s.slice(1) : s, 150));
 
   const days = Number.isInteger(draft.deadlineDays) && draft.deadlineDays > 0 ? draft.deadlineDays : 10;
 
