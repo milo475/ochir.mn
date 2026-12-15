@@ -48,7 +48,7 @@ export async function renderOg({ title, subtitle, tag, steps = DEFAULT_STEPS }: 
           {/* public/brand/ochir-logo-128.png */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={logo} width={64} height={64} alt="" style={{ borderRadius: 14 }} />
-          <span style={{ fontSize: 40, fontWeight: 800, color: "#0D0D0D" }}>Ochir</span>
+          <span style={{ fontSize: 40, fontWeight: 800, color: "#0D0D0D", letterSpacing: 5 }}>SERVICE</span>
           {tag && (
             <span
               style={{
