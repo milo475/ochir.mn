@@ -17,7 +17,8 @@ export default async function DevPayPage({ searchParams }: { searchParams: { pi?
     if (!w || !pi) notFound();
     w.pay(pi);
     const p = await w.retrievePaymentIntent(pi);
-    redirect(`/geree/r/${p.metadata.ref}?paid=1`);
+    // Гомдол бичих ч энэ fake Wire-ийг хэрэглэнэ
+    redirect(`/${p.metadata.kind === "gomdol" ? "gomdol" : "geree"}/r/${p.metadata.ref}?paid=1`);
   }
 
   return (

@@ -22,7 +22,7 @@ const obj = (properties: Record<string, unknown>) => ({
 });
 const arr = (items: unknown, description?: string) => (description ? { type: "array", items, description } : { type: "array", items });
 
-const lawRefSchema = obj({
+export const lawRefSchema = obj({
   articleId: str('Exact id of a provided article, e.g. "IH-232".'),
   paragraph: str('Paragraph number exactly as written in the article, e.g. "232.6".'),
   quote: str("Words copied exactly from that paragraph that support the statement (at least 3 words)."),
@@ -85,7 +85,7 @@ const opt = z
   .optional()
   .transform((s) => (s && s.trim() ? s : undefined));
 
-const lawRefZ = z
+export const lawRefZ = z
   .object({ articleId: z.string(), paragraph: opt, quote: opt })
   .transform((r) => ({
     articleId: r.articleId,
@@ -224,7 +224,7 @@ Never mix the two chapters in one report. If the contract does not make clear wh
  * «Сургалт, агентлаг» нь Иргэний хуулийн хэд хэдэн бүлгийг хамардаг: хөлсөөр ажиллах (359), аялал жуулчлал (370),
  * даалгавар (399), зуучлал (410). Гэрээний бодит агуулгаар нь бүлгээ сонгоно.
  */
-const SERVICE_BASIS = `Training, agency and travel services: rely on the Civil Code chapter that matches what each obligation actually is:
+export const SERVICE_BASIS = `Training, agency and travel services: rely on the Civil Code chapter that matches what each obligation actually is:
 - a course, lessons or another service done for a fee: contract for services (IH-359 to IH-367);
 - a trip or tour organised by a tour operator or travel agent: tourism contract (IH-370 to IH-379);
 - the agency acts in the person's name, for example filing visa or school applications for them: mandate (IH-399 to IH-405);

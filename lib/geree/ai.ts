@@ -95,23 +95,29 @@ const addUsage = (a: Usage, b: Usage): Usage => ({ inputTokens: a.inputTokens + 
 const b64 = (bytes: Uint8Array) => Buffer.from(bytes).toString("base64");
 const countUnreadable = (t: string) => t.split(UNREADABLE).length - 1;
 
-type Block = Record<string, unknown>;
+export type Block = Record<string, unknown>;
 
-export function anthropicAi(o: { apiKey: string; model: string; client?: AnthropicLike }): GereeAi {
-  const client: AnthropicLike =
-    o.client ?? (new Anthropic({ apiKey: o.apiKey, maxRetries: 2, timeout: 10 * 60_000 }) as unknown as AnthropicLike);
+export interface JsonCallArgs<S extends z.ZodTypeAny> {
+  system: string;
+  content: Block[];
+  schema: object;
+  zod: S;
+  maxTokens: number;
+  effort: "medium" | "high";
+  check?: (v: z.output<S>) => string | null;
+  signal?: AbortSignal;
+}
 
-  /** Нэг хүсэлт → JSON → zod. Буруу бол нэг удаа дахин (max_tokens-д тасарвал 2 дахин их). */
-  async function callJson<S extends z.ZodTypeAny>(x: {
-    system: string;
-    content: Block[];
-    schema: object;
-    zod: S;
-    maxTokens: number;
-    effort: "medium" | "high";
-    check?: (v: z.output<S>) => string | null;
-    signal?: AbortSignal;
-  }): Promise<{ data: z.output<S>; usage: Usage }> {
+export type JsonCall = <S extends z.ZodTypeAny>(x: JsonCallArgs<S>) => Promise<{ data: z.output<S>; usage: Usage }>;
+
+/** Жинхэнэ Anthropic клиент (гэрээ шалгагч, гомдол бичих хоёул хэрэглэнэ) */
+export function anthropicClient(apiKey: string): AnthropicLike {
+  return new Anthropic({ apiKey, maxRetries: 2, timeout: 10 * 60_000 }) as unknown as AnthropicLike;
+}
+
+/** Нэг хүсэлт → JSON → zod. Буруу бол нэг удаа дахин (max_tokens-д тасарвал 2 дахин их). */
+export function jsonCaller(client: AnthropicLike, model: string): JsonCall {
+  return async function callJson<S extends z.ZodTypeAny>(x: JsonCallArgs<S>): Promise<{ data: z.output<S>; usage: Usage }> {
     let usage = ZERO;
     let maxTokens = x.maxTokens;
     let last = "";
@@ -120,7 +126,7 @@ export function anthropicAi(o: { apiKey: string; model: string; client?: Anthrop
       const msg = await client.messages
         .stream(
           {
-            model: o.model,
+            model,
             max_tokens: maxTokens,
             system: x.system,
             messages: [{ role: "user", content: x.content }],
@@ -167,7 +173,11 @@ export function anthropicAi(o: { apiKey: string; model: string; client?: Anthrop
       return { data: parsed.data, usage };
     }
     throw new AiOutputError(`AI output rejected: ${last}`, usage);
-  }
+  };
+}
+
+export function anthropicAi(o: { apiKey: string; model: string; client?: AnthropicLike }): GereeAi {
+  const callJson = jsonCaller(o.client ?? anthropicClient(o.apiKey), o.model);
 
   /** Зураг ≤5-аар, PDF ≤5 хуудастай хэсгээр */
   async function batches(files: AiFile[]): Promise<{ blocks: Block[]; pages: number }[]> {

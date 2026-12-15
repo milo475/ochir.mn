@@ -5,7 +5,7 @@ import type { LawCode } from "@/lib/geree/types";
  * Монгол дэс тооны нөхцөл: сүүлчийн үгийн эгшгээс хамаарна —
  * нэг, дөрөв, ес, дөч, ер → «дүгээр»; бусад → «дугаар» (legalinfo.mn-ийн бичиглэлтэй ижил).
  */
-function suffix(num: string): string {
+export function ordinalSuffix(num: string): "дүгээр" | "дугаар" {
   // «42¹» → нөхцөл нь дээд индексийн тооноос («дүгээр»)
   const plain = num.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g, (s) => `/${[...s].map((c) => "⁰¹²³⁴⁵⁶⁷⁸⁹".indexOf(c)).join("")}`);
   const digits = (plain.match(/\d+/g) ?? []).pop() ?? "";
@@ -20,7 +20,7 @@ function suffix(num: string): string {
 }
 
 export function articleLabel(num: string): string {
-  return `${num} ${suffix(num)} зүйл`;
+  return `${num} ${ordinalSuffix(num)} зүйл`;
 }
 
 /** Тайлан дахь хуулийн гарчиг: «Иргэний хууль, 232 дугаар зүйл. Анз»; зүйлгүй тогтоолд зөвхөн баримтын нэр */

@@ -66,7 +66,7 @@ export function normalizeForMatch(s: string): string {
 const isWordChar = (ch: string | undefined) => !!ch && /[\p{L}\p{N}]/u.test(ch);
 
 /** `needle` нь `haystack`-д үгийн хилээр (эхлэл, төгсгөл) байгаа эсэх — хоёулаа нормчлогдсон */
-function containsAtWordBoundary(haystack: string, needle: string): boolean {
+export function containsAtWordBoundary(haystack: string, needle: string): boolean {
   if (!needle) return false;
   let from = 0;
   for (;;) {
@@ -131,11 +131,8 @@ export function segmentTranscript(pages: TranscriptPage[]): Segment[] {
 
 const SEVERITY_RANK: Record<Severity, number> = { high: 0, medium: 1, low: 2 };
 
-function verifyLawRefs(
-  refs: LawRef[],
-  articles: Map<string, LawArticleData>,
-  dropped: VerifiedReport["dropped"],
-): VerifiedLawRef[] {
+/** Хуулийн лавлагааг сангийн тексттэй тулгана (гомдол бичих ч хэрэглэнэ) */
+export function verifyLawRefs(refs: LawRef[], articles: Map<string, LawArticleData>, dropped: { lawRefs: number }): VerifiedLawRef[] {
   const out: VerifiedLawRef[] = [];
   const seen = new Set<string>();
   for (const ref of refs) {
