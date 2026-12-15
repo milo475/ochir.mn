@@ -70,5 +70,7 @@ describe("гомдлын AI заавар", () => {
     expect(WRITE_SYSTEM).toMatch(/never state that a condition was met/i);
     expect(WRITE_SYSTEM).toMatch(/what the person wants goes only in demands/i);
     expect(WRITE_SYSTEM).toMatch(/Do not list the person's own name, phone, address or signature/);
+    // «Цалин, төлбөрөө авах» гэж сонгоход «бусад төлбөрийг олгохыг» гэсэн тодорхойгүй 2 дахь шаардлага нэмсэн
+    expect(WRITE_SYSTEM).toMatch(/exactly one sentence for each demand the person chose/);
   });
 });

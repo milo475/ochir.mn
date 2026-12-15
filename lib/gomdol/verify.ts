@@ -1,5 +1,5 @@
 import { normalizeForMatch, verifyLawRefs } from "@/lib/geree/verify";
-import type { LawArticleData } from "@/lib/geree/types";
+import type { LawArticleData, VerifiedLawRef } from "@/lib/geree/types";
 import type { ComplaintInput, ComplaintResult, EscalationPoint, LegalPoint, RawDraft } from "@/lib/gomdol/types";
 
 /**
@@ -66,6 +66,19 @@ function mentionsRecipient(addressee: string, recipient: string): boolean {
 const sentences = (p: string) => p.split(/(?<=[.!?…])\s+/u).filter((s) => s.trim());
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
 
+/**
+ * «…дараах хугацаанд … хандах эрхтэй:» мэт «:»-ээр төгссөн хэсэг дэд заалтгүйгээр бүрэн биш (хугацаа, нөхцөл нь
+ * 154.2.1, 154.2.2-т байдаг) — дэд заалтыг хамт харуулж, тэндх тоог AI-ийн тайлбарт зөвшөөрнө.
+ */
+function withSubParagraphs(law: VerifiedLawRef, articles: Map<string, LawArticleData>): VerifiedLawRef {
+  const p = law.paragraphs.length === 1 ? law.paragraphs[0]! : undefined;
+  if (!p?.num || !/:\s*$/.test(p.text)) return law;
+  const kids = articles.get(law.articleId)?.paragraphs.filter((k) => k.num.startsWith(`${p.num}.`)) ?? [];
+  return kids.length ? { ...law, paragraphs: [p, ...kids] } : law;
+}
+
+const lawNumbers = (law: VerifiedLawRef) => numbersIn(law.paragraphs.map((p) => p.text).join(" "));
+
 const NUMBERS_HINT = "«[…]» гэсэн газарт тоо, дүн, огноогоо өөрөө шалгаж бичнэ үү";
 const MAX = { facts: 8, legal: 4, demands: 8, escalation: 3, missing: 6, attachments: 10 } as const;
 
@@ -111,8 +124,9 @@ export function verifyDraft(draft: RawDraft, input: ComplaintInput, articleList:
     const key = `${law.articleId}|${paragraph}`;
     if (seenLegal.has(key) || legal.length >= MAX.legal) continue;
     seenLegal.add(key);
-    const claim = withNumbers(l.claim, numbersIn(law.paragraphs.map((p) => p.text).join(" ")));
-    legal.push({ claim: clip(claim, 800), quote: clip(quote, 400), paragraph, law });
+    const shown = withSubParagraphs(law, articles);
+    const claim = withNumbers(l.claim, lawNumbers(shown));
+    legal.push({ claim: clip(claim, 800), quote: clip(quote, 400), paragraph, law: shown });
   }
 
   const escalation: EscalationPoint[] = [];
@@ -128,9 +142,13 @@ export function verifyDraft(draft: RawDraft, input: ComplaintInput, articleList:
     }
     if (seenBody.has(norm) || escalation.length >= MAX.escalation) continue;
     seenBody.add(norm);
-    const note = hasArticleNumber(e.note) ? "" : withNumbers(e.note, numbersIn(law.paragraphs.map((p) => p.text).join(" ")));
     const paragraph = e.lawRef.paragraph && law.paragraphs.length === 1 ? law.paragraphs[0]!.num : "";
-    escalation.push({ body: clip(body, 150), note: clip(note, 400), paragraph, law });
+    const shown = withSubParagraphs(law, articles);
+    // Тайлбар нь заавал биш: хуульд байхгүй тоо (хугацаа) байвал «[…]» харуулахын оронд тайлбарыг бүхэлд нь хасна —
+    // хүн хуулийн хугацааг өөрөө нөхөж чадахгүй, албан ёсны текст доор нь харагдана
+    const n = sanitizeNumbers(e.note.trim(), new Set([...allowed, ...lawNumbers(shown)]));
+    const note = hasArticleNumber(e.note) || n.count > 0 ? "" : n.text;
+    escalation.push({ body: clip(body, 150), note: clip(note, 400), paragraph, law: shown });
   }
 
   const subjectBad = LAW_TALK.test(draft.subject) || hasArticleNumber(draft.subject);

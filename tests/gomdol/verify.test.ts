@@ -122,6 +122,34 @@ describe("verifyDraft — үнэн зөв байдлын давхарга", () =
     expect(verifyDraft({ ...base, deadlineDays: 0 }, input, articles).deadlineDays).toBe(10);
   });
 
+  // Жинхэнэ AI-ийн туршилт: ХТ 154.2 «…дараах хугацаанд … хандах эрхтэй:» — хугацаа нь дэд заалтад (154.2.1 …)
+  const ht154 = art("HT-154", "HT", [
+    ["154.1", "Хөдөлмөрийн эрхийн маргааныг талууд эхний ээлжид харилцан тохиролцож шийдвэрлэнэ."],
+    ["154.2", "Маргалдагч тал эрхээ зөрчигдсөнийг мэдсэн өдрөөс хойш дараах хугацаанд хөдөлмөрийн эрхийн маргаан таслах комисст хандах эрхтэй:"],
+    ["154.2.1", "ажлаас халагдсан бол 30 хоногийн дотор;"],
+    ["154.2.2", "бусад маргааны хувьд 3 сарын дотор."],
+  ]);
+  const esc = (note: string): RawDraft => ({
+    ...base,
+    escalation: [{ body: "хөдөлмөрийн эрхийн маргаан таслах комисс", note, lawRef: { articleId: "HT-154", paragraph: "154.2", quote: "маргаан таслах комисст хандах эрхтэй" } }],
+  });
+
+  it("«:»-ээр төгссөн хэсгийн дэд заалтыг хамт харуулж, тэндх тоог зөвшөөрнө", () => {
+    const r = verifyDraft(esc("Эрхээ зөрчигдсөнийг мэдсэнээс хойш 3 сарын дотор хандана."), input, [...articles, ht154]);
+    expect(r.escalation).toHaveLength(1);
+    expect(r.escalation[0]!.note).toBe("Эрхээ зөрчигдсөнийг мэдсэнээс хойш 3 сарын дотор хандана.");
+    expect(r.escalation[0]!.paragraph).toBe("154.2");
+    expect(r.escalation[0]!.law.paragraphs.map((p) => p.num)).toEqual(["154.2", "154.2.1", "154.2.2"]);
+  });
+
+  it("хуульд байхгүй тоотой тэмдэглэлийг хасна — «[…]» харуулахгүй, хүнээс тоо нэхэхгүй", () => {
+    const r = verifyDraft(esc("Мэдсэнээс хойш 45 хоногийн дотор хандана."), input, [...articles, ht154]);
+    expect(r.escalation).toHaveLength(1);
+    expect(r.escalation[0]!.note).toBe("");
+    expect(r.dropped.numbers).toBe(0);
+    expect(r.missingInfo.join(" ")).not.toContain("[…]");
+  });
+
   it("хавсралтын эхний кирилл жижиг үсгийг томруулна, латин үгийг хэвээр үлдээнэ", () => {
     const r = verifyDraft(base, { ...input, evidence: "eBarimt баримт\nөргөдлийн хуулбар" }, articles);
     expect(r.attachments).toEqual(["eBarimt баримт", "Өргөдлийн хуулбар"]);
