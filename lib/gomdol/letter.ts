@@ -60,5 +60,6 @@ export function renderLetter(r: ComplaintResult, sender: Sender, date: Date): st
     lines.push("");
   }
   lines.push(`${r.docTitle === "ШААРДЛАГА" ? "Шаардлага" : "Гомдол"} гаргасан: ................ /${name}/`, dateMn(date));
-  return lines.join("\n");
+  // «450 000» мөрийн төгсгөлд «450 / 000» болж тасрахгүй — мянгатын бүлгийн хоорондох зайг тасрахгүй зай болгоно
+  return lines.join("\n").replace(/(\d) (?=\d{3}(?!\d))/g, "$1\u00a0");
 }

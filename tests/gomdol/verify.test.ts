@@ -157,6 +157,13 @@ describe("verifyDraft — үнэн зөв байдлын давхарга", () =
 });
 
 describe("renderLetter — гомдлын текст", () => {
+  it("мянгатын бүлэгтэй тоог мөрөөр тасдахгүй (450 / 000 гэж хуваагдахгүй)", () => {
+    const r = verifyDraft(base, input, articles);
+    const text = renderLetter(r, { name: "", phone: "", contact: "" }, new Date("2026-12-15T03:00:00Z"));
+    expect(text).toContain("450\u00a0000 төгрөгөөр");
+    expect(text).not.toMatch(/450 000/);
+  });
+
   const result = verifyDraft(
     {
       ...base,
