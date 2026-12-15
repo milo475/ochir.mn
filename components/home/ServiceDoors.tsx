@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { PRICE, tg } from "@/data/prices";
 import { gereeConfig } from "@/lib/geree/config";
+import { gomdolConfig } from "@/lib/gomdol/config";
 import { Reveal } from "@/components/Reveal";
 import { serviceGroups, type ServiceGroup } from "@/lib/nav";
 import { AddonsStrip } from "./AddonsStrip";
@@ -62,6 +63,13 @@ const doors: Record<ServiceGroup["id"], Door[]> = {
       situation: "Гэрээнд гарын үсэг зурахаас өмнө",
       text: `Гэрээгээ утсаараа оруул — AI эрсдэлтэй заалт, дутуу зүйл, засах саналыг хуулийн албан ёсны тексттэй нь гаргана. Нэг гэрээ ${tg(gereeConfig().pricing.baseMnt)}-с.`,
       link: "Гэрээ шалгах хуудас",
+    },
+    {
+      href: "/services/gomdol",
+      label: "Гомдол бичих",
+      situation: "Дэлгүүр, ажил олгогч асуудлаа шийдэхгүй бол",
+      text: `Юу болсноо бичихэд AI хуулийн зүйл заалттай албан гомдол бэлдэнэ — та уншаад өөрөө илгээнэ. Нэг гомдол ${tg(gomdolConfig().priceMnt)}.`,
+      link: "Гомдол бичих хуудас",
     },
   ],
 };

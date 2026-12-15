@@ -38,7 +38,10 @@ export const serviceGroups: ServiceGroup[] = [
   {
     id: "personal",
     label: "Хувь хүнд",
-    items: [{ href: "/services/geree", label: "Гэрээ шалгах" }],
+    items: [
+      { href: "/services/geree", label: "Гэрээ шалгах" },
+      { href: "/services/gomdol", label: "Гомдол бичих" },
+    ],
   },
 ];
 

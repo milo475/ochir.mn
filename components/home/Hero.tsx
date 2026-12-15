@@ -1,8 +1,6 @@
 import Link from "next/link";
 import { IsometricCity } from "@/components/IsometricCity";
 import { InstagramIcon, MessengerIcon } from "@/components/SocialIcons";
-import { tg } from "@/data/prices";
-import { gereeConfig } from "@/lib/geree/config";
 import { serviceGroups, type ServiceGroup } from "@/lib/nav";
 import { instagramDmUrl, messengerUrl } from "@/lib/site";
 
@@ -14,7 +12,6 @@ const groupLead: Record<ServiceGroup["id"], string> = {
 };
 
 export function Hero() {
-  const gereeFrom = tg(gereeConfig().pricing.baseMnt);
   return (
     <section>
       <div className="container-page pb-0 pt-12 sm:pt-16 lg:pt-20">
@@ -26,7 +23,7 @@ export function Hero() {
           </h1>
           <p className="mx-auto mt-5 max-w-xl text-balance text-[16px] leading-relaxed text-text sm:text-lg">
             Онлайн бизнест хүргэлт, вэб сайт, систем, чатбот. <span className="whitespace-nowrap">Хувь хүнд</span> гэрээ
-            шалгах зэрэг өдөр тутмын хэрэгцээнд тусална.
+            шалгах, гомдол бичих зэрэг өдөр тутмын хэрэгцээнд тусална.
           </p>
           <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
             <Link href="/order" className="btn-primary">
@@ -55,7 +52,7 @@ export function Hero() {
               <p className="mt-1 text-sm text-muted">{groupLead[g.id]}</p>
               {g.id === "personal" && (
                 <p className="mt-3 text-[15px] leading-relaxed">
-                  Гэрээгээ гарын үсэг зурахаас өмнө AI-аар шалгуулна. Нэг гэрээ {gereeFrom}-с.
+                  AI гэрээг тань гарын үсэг зурахаас өмнө шалгаж, маргаантай үед хуулийн үндэслэлтэй гомдол бичнэ.
                 </p>
               )}
               <ul className="mt-3 space-y-2">
