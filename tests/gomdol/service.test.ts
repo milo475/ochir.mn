@@ -35,14 +35,14 @@ function lawArticle(id: string): LawArticleData {
   };
 }
 
-async function setup(o: { ai?: GomdolAi; enabled?: boolean; configured?: boolean; skip?: string } = {}) {
+async function setup(o: { ai?: GomdolAi; enabled?: boolean; configured?: boolean; skip?: string; article?: LawArticleData } = {}) {
   let now = new Date("2026-12-15T02:00:00Z");
   const clock = () => now;
   const laws = memoryStore(clock);
   const byLaw = new Map<LawCode, LawArticleData[]>();
   for (const id of gomdolRequiredIds()) {
     if (id === o.skip) continue;
-    const a = lawArticle(id);
+    const a = o.article?.id === id ? o.article : lawArticle(id);
     byLaw.set(a.lawCode, [...(byLaw.get(a.lawCode) ?? []), a]);
   }
   for (const [code, list] of byLaw) await laws.replaceLaw(code, { title: code, url: "u", syncedAt: now }, list);
@@ -104,6 +104,49 @@ describe("гомдол бичих — үйлчилгээ", () => {
     expect(v.input!.recipient).toBe("Гэрэл дэлгүүр");
     expect(s.notify).toHaveBeenCalledWith(expect.stringMatching(/10[\s\u00a0]000₮/));
     expect(s.notify.mock.calls.flat().join(" ")).not.toContain("450");
+  });
+
+  it("хүчингүй болсон хэсгийг AI-д өгөхгүй, ишилсэн ч гомдолд оруулахгүй", async () => {
+    const article: LawArticleData = {
+      ...lawArticle("IH-243"),
+      paragraphs: [
+        { num: "243.1", text: "Хүчинтэй заалтын текст энд байна гэж үзье.", notes: [] },
+        {
+          num: "243.2",
+          text: "Хүчингүй болсон заалтын текст энд байна гэж үзье.",
+          notes: ["/Энэ хэсгийг 2022 оны 11 дүгээр сарын 04-ний өдрийн хуулиар хүчингүй болсонд тооцсон./"],
+        },
+      ],
+    };
+    let given: LawArticleData | undefined;
+    const ai = fakeGomdolAi({
+      async write({ articles }) {
+        given = articles.find((x) => x.id === "IH-243");
+        const cite = (paragraph: string, quote: string) => ({ claim: "Энэ миний хэрэгт хамаарна.", lawRef: { articleId: "IH-243", paragraph, quote } });
+        return {
+          draft: {
+            ok: true,
+            reason: "",
+            docTitle: "ШААРДЛАГА",
+            addressee: "Гэрэл дэлгүүрийн удирдлагад",
+            subject: "Утас солиулах тухай",
+            facts: ["Би утас авсан, дэлгэц нь асахаа больсон."],
+            legal: [cite("243.2", "Хүчингүй болсон заалтын текст энд"), cite("243.1", "Хүчинтэй заалтын текст энд")],
+            demands: ["Утсыг солихыг хүсье."],
+            deadlineDays: 10,
+            escalation: [],
+            missingInfo: [],
+          },
+          usage: { inputTokens: 0, outputTokens: 0 },
+        };
+      },
+    });
+    const s = await setup({ ai, article });
+    const c = await paid(s);
+    expect(given!.paragraphs.map((p) => p.num)).toEqual(["243.1"]);
+    const v = (await viewByToken(s.d, c.token))!;
+    expect(v.status).toBe("DONE");
+    expect(v.result!.legal.map((l) => l.paragraph)).toEqual(["243.1"]);
   });
 
   it("AI бичих боломжгүй гэвэл засуулна; нэг л удаа", async () => {
