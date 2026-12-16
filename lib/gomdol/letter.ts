@@ -114,7 +114,11 @@ export function letterModel(r: ComplaintResult, sender: Sender, date: Date): Let
 
 /** Хуулах, имэйлд буулгах текст — албан бичгийн бүрдлийн дарааллаар */
 export function renderLetter(r: ComplaintResult, sender: Sender, date: Date): string {
-  const m = letterModel(r, sender, date);
+  return renderLetterModel(letterModel(r, sender, date));
+}
+
+/** Албан бичгийн загварыг (шаардлага, гомдол, гэрээний санал) текст болгоно */
+export function renderLetterModel(m: LetterModel): string {
   const lines: string[] = [m.addressee, "", `${m.sender.role}: ${m.sender.name}`, `Хаяг: ${m.sender.address}`, `Утас: ${m.sender.phone}`];
   if (m.sender.email) lines.push(`И-мэйл: ${m.sender.email}`);
   lines.push(m.date, "", m.title);

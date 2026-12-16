@@ -54,6 +54,8 @@ export interface CheckView {
   reuploadAvailable: boolean;
   report: VerifiedReport | null;
   transcript: TranscriptPage[] | null;
+  /** Шалгахаас өмнөх асуултын хариу (саналын хүлээн авагч) */
+  context: CheckContext | null;
   createdAt: string;
   deleteAt: string | null;
   message: string | null;
@@ -130,6 +132,7 @@ function toView(c: CheckRecord): CheckView {
     reuploadAvailable: c.status === "NEEDS_REUPLOAD" && !c.reuploadUsed,
     report: deleted ? null : c.report,
     transcript: deleted ? null : c.transcript,
+    context: deleted ? null : c.context,
     createdAt: c.createdAt.toISOString(),
     deleteAt,
     message: deleted ? null : c.message,
@@ -304,7 +307,7 @@ export async function deleteCheck(d: GereeDeps, token: string): Promise<boolean>
   const c = await findByToken(d, token);
   if (!c) return false;
   await d.store.deleteFiles(c.id);
-  await d.store.update(c.id, { status: "DELETED", transcript: null, report: null, message: null, error: null, lockedUntil: null });
+  await d.store.update(c.id, { status: "DELETED", transcript: null, report: null, context: null, message: null, error: null, lockedUntil: null });
   controllers.get(d.store)?.get(c.id)?.abort(); // ажиллаж буй AI дуудлагыг тасална
   return true;
 }
@@ -520,13 +523,13 @@ export async function cleanup(d: GereeDeps): Promise<{ expired: number; purged: 
       }
       if (pi.status === "processing") continue;
     }
-    if (await d.store.updateIf(c.id, ["AWAITING_PAYMENT"], { status: "EXPIRED", lockedUntil: null })) {
+    if (await d.store.updateIf(c.id, ["AWAITING_PAYMENT"], { status: "EXPIRED", context: null, lockedUntil: null })) {
       await d.store.deleteFiles(c.id);
       expired += 1;
     }
   }
   for (const c of await d.store.listDoneOlderThan(new Date(now.getTime() - RETENTION_MS))) {
-    if (await d.store.updateIf(c.id, ["DONE", "FAILED"], { status: "DELETED", transcript: null, report: null, message: null })) {
+    if (await d.store.updateIf(c.id, ["DONE", "FAILED"], { status: "DELETED", transcript: null, report: null, context: null, message: null })) {
       await d.store.deleteFiles(c.id);
       purged += 1;
     }

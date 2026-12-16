@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { CheckPage } from "@/components/geree/CheckPage";
+import { gereeConfig } from "@/lib/geree/config";
 import { getDeps } from "@/lib/geree/deps";
 import { viewByToken } from "@/lib/geree/service";
 
@@ -11,7 +12,7 @@ export default async function GereeCheckPage({ params }: { params: { token: stri
   if (!v) notFound();
   return (
     <div className="mx-auto max-w-3xl">
-      <CheckPage token={params.token} initial={v} />
+      <CheckPage token={params.token} initial={v} proposal={gereeConfig().v2} />
     </div>
   );
 }

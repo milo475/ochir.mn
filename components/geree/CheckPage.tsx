@@ -8,6 +8,9 @@ import { dateMn as dateText } from "@/lib/geree/date";
 import type { CheckStatus } from "@/lib/geree/types";
 import { CopyButton } from "./CopyButton";
 import { PagePicker, appendPages, type PageItem } from "./PagePicker";
+import { ProposalPanel } from "./ProposalPanel";
+import { proposalModel } from "@/lib/geree/proposal";
+import { EMPTY_ME } from "@/lib/gomdol/v2/docs";
 import { ReportView } from "./ReportView";
 import { forgetCheck, saveCheck } from "./storage";
 
@@ -50,7 +53,8 @@ function Contact() {
   );
 }
 
-export function CheckPage({ token, initial }: { token: string; initial: CheckView }) {
+export function CheckPage({ token, initial, proposal = false }: { token: string; initial: CheckView; proposal?: boolean }) {
+  const [tab, setTab] = useState<"report" | "proposal">("report");
   const [v, setV] = useState<CheckView>(initial);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -233,7 +237,32 @@ export function CheckPage({ token, initial }: { token: string; initial: CheckVie
             </button>
           </div>
           {v.deleteAt && <p className="text-[13px] text-muted">Тайлан, уншсан текст {dateText(v.deleteAt)}-нд автоматаар устна.</p>}
-          <ReportView report={v.report} transcript={v.transcript} typeLabel={v.typeLabel} date={v.createdAt} pages={v.pageCount} />
+          {proposal && proposalModel(v.report, v.transcript, v.context, EMPTY_ME, new Date(v.createdAt)) && (
+            <div className="no-print flex gap-2" role="tablist" aria-label="Бичиг">
+              {(
+                [
+                  ["report", "Тайлан"],
+                  ["proposal", "Гэрээнд өөрчлөлт оруулах санал"],
+                ] as const
+              ).map(([k, l]) => (
+                <button
+                  key={k}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === k}
+                  onClick={() => setTab(k)}
+                  className={`min-h-[44px] rounded-full border px-4 text-[15px] font-semibold ${tab === k ? "border-ink bg-ink text-surface" : "border-line bg-surface text-ink hover:border-ink"}`}
+                >
+                  {l}
+                </button>
+              ))}
+            </div>
+          )}
+          {proposal && tab === "proposal" ? (
+            <ProposalPanel report={v.report} transcript={v.transcript} context={v.context} date={v.createdAt} />
+          ) : (
+            <ReportView report={v.report} transcript={v.transcript} typeLabel={v.typeLabel} date={v.createdAt} pages={v.pageCount} />
+          )}
         </>
       )}
 
