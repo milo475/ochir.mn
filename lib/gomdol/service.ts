@@ -1,5 +1,5 @@
 import { tg } from "@/data/prices";
-import { AiOutputError } from "@/lib/geree/ai";
+import { AiOutputError, type GereeAi } from "@/lib/geree/ai";
 import { inForce } from "@/lib/geree/laws/in-force";
 import { CHECK_ID_RE, TOKEN_RE, hashToken, newCheckId, newToken } from "@/lib/geree/token";
 import type { LawArticleData, Usage } from "@/lib/geree/types";
@@ -40,6 +40,12 @@ export interface GomdolDeps {
   enabled: boolean;
   /** GOMDOL_V2=1 — олон нийтийн маягт v2 */
   v2?: boolean;
+  /** «Гэрээ хийсэн» хаалга: гэрээ унших, «хуульд нийцэхгүй байж болох заалт»-ыг нягтлах (гэрээ шалгагчийн AI) */
+  contractAi?: Pick<GereeAi, "transcribe" | "review">;
+  /** «Гэрээ хийсэн» хаалганы үнэ (анхдагч 25 000₮) */
+  signedPriceMnt?: number;
+  /** MARGAAN_ENABLED=1 — /margaan олон нийтэд нээлттэй */
+  margaanEnabled?: boolean;
 }
 
 export interface ComplaintView {

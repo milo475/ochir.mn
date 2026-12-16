@@ -1,18 +1,18 @@
 import "server-only";
 import { anthropicClient, jsonCaller, type AnthropicLike } from "@/lib/geree/ai";
 import { articleBlocks } from "@/lib/geree/prompts";
-import type { LawArticleData, Usage } from "@/lib/geree/types";
+import type { LawArticleData, Segment, Usage } from "@/lib/geree/types";
 import { DRAFT_SCHEMA, WRITE_SYSTEM, draftZ, writeTask } from "@/lib/gomdol/prompts";
 import { DEMAND_LABEL, type ComplaintInput, type RawDraft } from "@/lib/gomdol/types";
 import type { ComplaintInputV2 } from "@/lib/gomdol/v2/input";
-import { DRAFT_V2_SCHEMA, WRITE_V2_SYSTEM, draftV2Z, writeTaskV2, type RawDraftV2 } from "@/lib/gomdol/v2/prompts";
+import { CONTRACT_RULES, DRAFT_V2C_SCHEMA, DRAFT_V2_SCHEMA, WRITE_V2_SYSTEM, draftV2cZ, draftV2Z, writeTaskV2, type RawDraftV2 } from "@/lib/gomdol/v2/prompts";
 import { UNKNOWN, visibleQuestions } from "@/lib/gomdol/v2/questions";
 
 /** `signal` — гомдол устгагдвал ажиллаж буй дуудлагыг тасална */
 export interface GomdolAi {
   write(i: { input: ComplaintInput; articles: LawArticleData[]; today: string; signal?: AbortSignal }): Promise<{ draft: RawDraft; usage: Usage }>;
-  /** v2: тайлан + шаардлага + нэхэмжлэл (өргөдөл) нэг дуудлагаар */
-  writeV2(i: { input: ComplaintInputV2; articles: LawArticleData[]; today: string; signal?: AbortSignal }): Promise<{ draft: RawDraftV2; usage: Usage }>;
+  /** v2: тайлан + шаардлага + нэхэмжлэл (өргөдөл) нэг дуудлагаар; `segments` — гэрээ хийсэн хаалганы гэрээ */
+  writeV2(i: { input: ComplaintInputV2; articles: LawArticleData[]; today: string; segments?: Segment[]; signal?: AbortSignal }): Promise<{ draft: RawDraftV2; usage: Usage }>;
 }
 
 /** Opus 5.5-д thinking үргэлж асаалттай — max_tokens түүнийг ч багтаана */
@@ -41,14 +41,15 @@ export function anthropicGomdolAi(o: { apiKey: string; model: string; client?: A
       return { draft: r.data, usage: r.usage };
     },
     async writeV2(i) {
+      const contract = i.input.door === "signed" && !!i.segments?.length;
       const r = await callJson({
-        system: WRITE_V2_SYSTEM,
+        system: contract ? `${WRITE_V2_SYSTEM}\n\n${CONTRACT_RULES}` : WRITE_V2_SYSTEM,
         content: [
           { type: "text", text: `Laws:\n\n${articleBlocks(i.articles)}`, cache_control: { type: "ephemeral" } },
-          { type: "text", text: writeTaskV2(i.input, i.today) },
+          { type: "text", text: writeTaskV2(i.input, i.today, contract ? i.segments : undefined) },
         ],
-        schema: DRAFT_V2_SCHEMA,
-        zod: draftV2Z,
+        schema: contract ? DRAFT_V2C_SCHEMA : DRAFT_V2_SCHEMA,
+        zod: contract ? draftV2cZ : draftV2Z,
         maxTokens: MAX_TOKENS_V2,
         effort: "high",
         check: (v) => (v.ok && (!v.facts.length || !v.claim.demands.length) ? "no_facts" : null),
@@ -136,7 +137,7 @@ export function fakeGomdolAi(script: Partial<GomdolAi> = {}): GomdolAi {
 }
 
 /** Локал туршилт v2: хариултаас ноорог; «ТЕСТ_БОЛОХГҮЙ» → ok=false; «Мэдэхгүй» хариулт бүрд нэмэлт асуулт */
-async function fakeWriteV2({ input, articles }: Parameters<GomdolAi["writeV2"]>[0]): Promise<{ draft: RawDraftV2; usage: Usage }> {
+async function fakeWriteV2({ input, articles, segments }: Parameters<GomdolAi["writeV2"]>[0]): Promise<{ draft: RawDraftV2; usage: Usage }> {
   const problem = input.answers.problem ?? input.answers.eventWhat ?? "";
   const empty: RawDraftV2 = {
     ok: false,
@@ -159,7 +160,7 @@ async function fakeWriteV2({ input, articles }: Parameters<GomdolAi["writeV2"]>[
   const legalPara = legalArt?.paragraphs.find((p) => p.num && p.text.split(/\s+/).length >= 4);
   const escArt = withPara.find((a) => a !== legalArt);
   const escPara = escArt?.paragraphs.find((p) => p.num);
-  const qs = visibleQuestions(input.type, input.answers);
+  const qs = visibleQuestions(input.type, input.answers, input.door);
   const dated = qs.filter((q) => q.kind === "date" && input.answers[q.id] && input.answers[q.id] !== UNKNOWN);
   const demand = (d: ComplaintInputV2["demands"][number]) => (d.id === "other" ? input.demandOther : DEMAND_LABEL[d.id].toLowerCase());
   const amount = (d: ComplaintInputV2["demands"][number]) => (d.amount !== null ? ` ${d.amount} төгрөг` : "");
@@ -191,7 +192,21 @@ async function fakeWriteV2({ input, articles }: Parameters<GomdolAi["writeV2"]>[
       escalation: escArt && escPara ? [{ body: escPara.text.split(/\s+/).slice(0, 2).join(" ").replace(/[.,;:]$/, ""), note: "Хариу ирэхгүй бол хандана.", lawRef: { articleId: escArt.id, paragraph: escPara.num, quote: words(escPara.text, 50) } }] : [],
       followUps: qs.filter((q) => input.answers[q.id] === UNKNOWN).slice(0, 5).map((q) => q.label),
       missingInfo: ["Төлбөрийн баримтын дугаар"],
+      ...(input.door === "signed" && segments?.length ? { contract: fakeContract(segments, problem, legalArt, legalPara) } : {}),
     },
     usage: ZERO,
   };
+}
+
+/** Хаалга 2-ын локал туршилт: 5+ үгтэй эхний сегментийг иш татна; «ТЕСТ_ЗӨРЧИЛ» бол хоёр дахь сегментийг зөрчил гэнэ */
+function fakeContract(segments: Segment[], problem: string, art?: LawArticleData, para?: LawArticleData["paragraphs"][number]): NonNullable<RawDraftV2["contract"]> {
+  const usable = segments.filter((x) => x.text.split(/\s+/).length >= 6);
+  const quote = (x: Segment) => x.text.replace(/^\s*\d+(?:\.\d+)*[.)]\s*/, "").split(/\s+/).slice(0, 6).join(" ");
+  const terms = usable.slice(0, 2).map((x) => ({ segmentId: x.id, quote: quote(x), meaning: "Энэ заалтаар талууд үүргээ тохирсон." }));
+  const bad = usable[1] ?? usable[0];
+  const conflicts =
+    problem.includes("ТЕСТ_ЗӨРЧИЛ") && bad && art && para
+      ? [{ segmentId: bad.id, quote: quote(bad), why: "Энэ заалт хуульд нийцэхгүй байж болзошгүй.", lawRef: { articleId: art.id, paragraph: para.num, quote: words(para.text, 60) } }]
+      : [];
+  return { terms, conflicts };
 }

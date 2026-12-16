@@ -39,6 +39,9 @@ export function getGomdolDeps(): GomdolDeps {
     configured: (gc.ai === "fake" || !!gc.anthropicKey) && (gc.wire === "fake" || !!gc.wireKey),
     enabled: c.enabled,
     v2: c.v2,
+    contractAi: geree.ai,
+    signedPriceMnt: c.signedPriceMnt,
+    margaanEnabled: c.margaanEnabled,
   };
   return g.__gomdolDeps;
 }
