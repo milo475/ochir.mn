@@ -2,7 +2,6 @@ import { notFound, redirect } from "next/navigation";
 import { PrintButton } from "@/components/geree/PrintButton";
 import { ReportView } from "@/components/geree/ReportView";
 import { getDeps } from "@/lib/geree/deps";
-import { dateMn } from "@/lib/geree/date";
 import { viewByToken } from "@/lib/geree/service";
 
 export const dynamic = "force-dynamic";
@@ -21,13 +20,14 @@ export default async function GereePrintPage({ params }: { params: { token: stri
           Буцах
         </a>
       </div>
-      <div>
-        <p className="text-[13px] font-semibold text-muted">
-          Ochir · Гэрээ шалгагч · {dateMn(v.createdAt)} · {v.pageCount} хуудас
-        </p>
-        <h1 className="mt-1 text-[28px] font-bold leading-tight tracking-tight">Гэрээний шалгалтын тайлан</h1>
-      </div>
-      <ReportView report={v.report} transcript={null} typeLabel={v.typeLabel} />
+      <h1 className="sr-only">Гэрээ шалгасан тайлан</h1>
+      {/* Хэвлэхэд A4, захын зай зүүн 30, баруун 15, дээд, доод 20 мм (Төрийн албан хэрэг хөтлөх үндсэн заавар) */}
+      <style>
+        {
+          "@media print { @page { size: A4; margin: 20mm 15mm 20mm 30mm; } main .container-page { padding: 0 !important; max-width: none !important; } .geree-print > * { margin-top: 0 !important; } }"
+        }
+      </style>
+      <ReportView report={v.report} transcript={null} typeLabel={v.typeLabel} date={v.createdAt} pages={v.pageCount} />
     </div>
   );
 }

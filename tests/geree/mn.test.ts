@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { articleLabel, lawHeading } from "@/lib/geree/mn";
+import { articleLabel, chapterWord, lawHeading } from "@/lib/geree/mn";
 
 describe("lawHeading — тайлан дахь хуулийн гарчиг", () => {
   it("хуулийн зүйл: «Хууль, N дугаар зүйл. Гарчиг»", () => {
@@ -34,5 +34,15 @@ describe("articleLabel — дугаар/дүгээр", () => {
     expect(articleLabel("42¹")).toBe("42¹ дүгээр зүйл");
     expect(articleLabel("12¹")).toBe("12¹ дүгээр зүйл");
     expect(articleLabel("6²")).toBe("6² дугаар зүйл");
+  });
+});
+
+describe("chapterWord — баримт бичгийн бүлгийн дугаар («НЭГ. ЕРӨНХИЙ ЗҮЙЛ»)", () => {
+  it("1–10-ыг монгол үгээр, том үсгээр", () => {
+    expect([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(chapterWord)).toEqual(["НЭГ", "ХОЁР", "ГУРАВ", "ДӨРӨВ", "ТАВ", "ЗУРГАА", "ДОЛОО", "НАЙМ", "ЕС", "АРАВ"]);
+  });
+  it("хүрээнээс гадуур бол тоогоор", () => {
+    expect(chapterWord(11)).toBe("11");
+    expect(chapterWord(0)).toBe("0");
   });
 });

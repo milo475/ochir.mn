@@ -233,7 +233,7 @@ export function CheckPage({ token, initial }: { token: string; initial: CheckVie
             </button>
           </div>
           {v.deleteAt && <p className="text-[13px] text-muted">Тайлан, уншсан текст {dateText(v.deleteAt)}-нд автоматаар устна.</p>}
-          <ReportView report={v.report} transcript={v.transcript} typeLabel={v.typeLabel} />
+          <ReportView report={v.report} transcript={v.transcript} typeLabel={v.typeLabel} date={v.createdAt} pages={v.pageCount} />
         </>
       )}
 

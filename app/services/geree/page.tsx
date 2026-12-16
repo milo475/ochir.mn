@@ -98,7 +98,7 @@ export default function GereeServicePage() {
             <p className="mt-3 inline-flex rounded-full border border-ink px-3 py-1 text-[13px] font-semibold text-ink">Жишээ — зохиомол гэрээ</p>
           </Reveal>
           <div className="mt-8">
-            <ReportView report={SAMPLE_REPORT} transcript={null} typeLabel="Байр түрээс" />
+            <ReportView report={SAMPLE_REPORT} transcript={null} typeLabel="Байр түрээс" date="2026-12-14T03:00:00Z" pages={2} />
           </div>
         </div>
       </section>

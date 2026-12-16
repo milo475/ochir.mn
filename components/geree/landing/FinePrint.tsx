@@ -1,22 +1,41 @@
 /**
- * Hero-ийн зураг: «жижиг үсгийг томруул» — жижиг бичигтэй гэрээний хуудас,
- * нэг заалт нь томруулдаг шилэн дор томорч, тэмдэглэгдсэн. (Зохиомол гэрээ.)
+ * Hero-ийн зураг: «жижиг үсгийг томруул» — жижиг бичигтэй гэрээний хуудас (жинхэнэ гэрээний бүтэцтэй:
+ * нэр, огноо, дугаар, газар, талуудын танилцуулга, «НЭГ. …» бүлгүүд, «ГЭРЭЭ БАЙГУУЛСАН» гарын үсэг),
+ * нэг заалт нь томруулдаг шилэн дор томорч, тэмдэглэгдсэн. (Зохиомол гэрээ, хүмүүс.)
  * Шил нь тэмдэглэсэн мөрийн дотор байрлана — дэлгэцийн өргөн өөрчлөгдөж мөр
  * хугарсан ч төв нь яг тэр мөр дээр байна.
  */
-const LINES = [
-  "1.1. Түрээслүүлэгч нь өөрийн өмчлөлийн орон сууцыг Түрээслэгчид түрээслүүлнэ.",
-  "1.2. Гэрээ 12 сарын хугацаатай бөгөөд талууд тохиролцож сунгаж болно.",
-  "2.1. Түрээсийн төлбөр сард 1 200 000 төгрөг байна.",
-  "2.2. Төлбөрийг сар бүрийн 5-ны дотор дансаар шилжүүлнэ.",
-  "3.1. Түрээслэгч байрыг зориулалтын дагуу ашиглана.",
-  "3.2. Төлбөрийг хугацаандаа төлөөгүй бол хоног тутамд төлбөрийн 1 хувиар алданги тооцно.",
-  "3.3. Түрээслэгч байранд өөрчлөлт хийхдээ зөвшөөрөл авна.",
-  "4.1. Түрээслүүлэгч гэрээг хүссэн үедээ мэдэгдэлгүйгээр цуцлах эрхтэй.",
-  "4.2. Барьцаа 1 200 000 төгрөгийг гэрээ дуусахад буцаан олгоно.",
-  "5.1. Гэрээнд гарын үсэг зурснаар хүчин төгөлдөр болно.",
+const CHAPTERS: { h: string; lines: string[] }[] = [
+  {
+    h: "НЭГ. ЕРӨНХИЙ ЗҮЙЛ",
+    lines: [
+      "1.1. Түрээслүүлэгч нь өөрийн өмчлөлийн орон сууцыг Түрээслэгчид түрээслүүлнэ.",
+      "1.2. Гэрээ 12 сарын хугацаатай бөгөөд талууд тохиролцож сунгаж болно.",
+    ],
+  },
+  {
+    h: "ХОЁР. ТҮРЭЭСИЙН ТӨЛБӨР",
+    lines: ["2.1. Түрээсийн төлбөр сард 1 200 000 төгрөг байна.", "2.2. Төлбөрийг сар бүрийн 5-ны дотор дансаар шилжүүлнэ."],
+  },
+  {
+    h: "ГУРАВ. ТАЛУУДЫН ЭРХ, ҮҮРЭГ",
+    lines: [
+      "3.1. Түрээслэгч байрыг зориулалтын дагуу ашиглана.",
+      "3.2. Төлбөрийг хугацаандаа төлөөгүй бол хоног тутамд төлбөрийн 1 хувиар алданги тооцно.",
+      "3.3. Түрээслэгч байранд өөрчлөлт хийхдээ зөвшөөрөл авна.",
+    ],
+  },
+  {
+    h: "ДӨРӨВ. ГЭРЭЭ ЦУЦЛАХ",
+    lines: [
+      "4.1. Түрээслүүлэгч гэрээг хүссэн үедээ мэдэгдэлгүйгээр цуцлах эрхтэй.",
+      "4.2. Барьцаа 1 200 000 төгрөгийг гэрээ дуусахад буцаан олгоно.",
+    ],
+  },
+  { h: "ТАВ. БУСАД", lines: ["5.1. Гэрээ талууд гарын үсэг зурснаар хүчин төгөлдөр болно."] },
 ];
-const MARKED = 5;
+/** Томруулсан заалт: 3.2 */
+const MARKED = { chapter: 2, line: 1 };
 
 function Lens() {
   return (
@@ -40,25 +59,46 @@ export function FinePrint() {
   return (
     <figure className="relative mx-auto w-full max-w-[440px] pb-16 pr-4 sm:pr-8 lg:max-w-[500px]">
       <figcaption className="sr-only">Жижиг үсгээр бичсэн гэрээний нэг заалтыг томруулж харуулсан жишээ (зохиомол гэрээ)</figcaption>
-      <div className="rotate-[-1.5deg] rounded-md border border-line bg-surface px-6 pb-8 pt-7 shadow-[0_1px_0_rgb(var(--line-rgb)),0_18px_40px_-24px_rgb(var(--ink-rgb)/0.35)]">
-        <p className="text-center font-serif text-[11px] font-bold tracking-wide text-ink" aria-hidden="true">
-          ОРОН СУУЦ ТҮРЭЭСЛЭХ ГЭРЭЭ
-        </p>
-        <div className="mt-3 space-y-[5px] font-serif text-[7.5px] leading-[1.45] text-muted" aria-hidden="true">
-          {LINES.map((l, i) =>
-            i === MARKED ? (
-              <p key={i} className="relative">
-                <span className="rounded-sm bg-accent/25 text-ink">{l}</span>
-                <Lens />
-              </p>
-            ) : (
-              <p key={i}>{l}</p>
-            ),
-          )}
-        </div>
-        <div className="mt-6 flex justify-between font-serif text-[7.5px] text-muted" aria-hidden="true">
-          <span>Түрээслүүлэгч: ____________</span>
-          <span>Түрээслэгч: ____________</span>
+      <div className="rotate-[-1.5deg] rounded-md border border-line bg-surface px-6 pb-7 pt-6 shadow-[0_1px_0_rgb(var(--line-rgb)),0_18px_40px_-24px_rgb(var(--ink-rgb)/0.35)]">
+        <div aria-hidden="true" className="font-serif text-ink">
+          <p className="text-center text-[11px] font-bold tracking-wide">ОРОН СУУЦ ТҮРЭЭСЛЭХ ГЭРЭЭ</p>
+          <div className="mt-2 flex justify-between text-[7px] text-muted">
+            <span>2026.12.01</span>
+            <span>№ 01</span>
+            <span>Улаанбаатар хот</span>
+          </div>
+          <p className="mt-2.5 text-justify indent-4 text-[7.5px] leading-[1.45] text-muted">
+            Нэг талаас Б.Болд (цаашид «Түрээслүүлэгч» гэх), нөгөө талаас Д.Сараа (цаашид «Түрээслэгч» гэх) нар Иргэний хуулийг үндэслэн
+            харилцан тохиролцож энэхүү гэрээг байгуулав.
+          </p>
+          <div className="mt-1.5 space-y-[3px] text-[7.5px] leading-[1.45] text-muted">
+            {CHAPTERS.map((c, ci) => (
+              <div key={c.h}>
+                <p className="pt-1 text-center text-[7px] font-bold tracking-wide text-ink">{c.h}</p>
+                {c.lines.map((l, li) =>
+                  ci === MARKED.chapter && li === MARKED.line ? (
+                    <p key={li} className="relative">
+                      <span className="rounded-sm bg-accent/25 text-ink">{l}</span>
+                      <Lens />
+                    </p>
+                  ) : (
+                    <p key={li}>{l}</p>
+                  ),
+                )}
+              </div>
+            ))}
+          </div>
+          <p className="mt-4 text-[7px] font-bold tracking-wide">ГЭРЭЭ БАЙГУУЛСАН:</p>
+          <div className="mt-1.5 grid grid-cols-2 gap-4 text-[7px] text-muted">
+            <div>
+              <p className="font-bold text-ink">ТҮРЭЭСЛҮҮЛЭГЧ:</p>
+              <p className="mt-2">................ /Б.Болд/</p>
+            </div>
+            <div>
+              <p className="font-bold text-ink">ТҮРЭЭСЛЭГЧ:</p>
+              <p className="mt-2">................ /Д.Сараа/</p>
+            </div>
+          </div>
         </div>
       </div>
     </figure>
