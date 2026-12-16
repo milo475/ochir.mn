@@ -48,6 +48,8 @@ describe("v2 AI гэрээ", () => {
       expect(t, s).toContain(s);
     }
     expect(t).not.toContain("contactedDate");
+    // эсрэг талын хаяг AI-д хэрэггүй — бичигт код оруулна
+    expect(t).not.toContain("26-р хороо");
     expect(t).toContain("court claim");
     expect(t.match(/<person>/g)).toHaveLength(1);
   });

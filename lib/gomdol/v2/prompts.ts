@@ -104,7 +104,7 @@ export function writeTaskV2(input: ComplaintInputV2, today: string): string {
   const labor = input.type === "employment";
   const answered = visibleQuestions(input.type, input.answers).filter((qn) => input.answers[qn.id] !== undefined);
   const lines = [
-    `Other party: ${input.party.name} (${input.party.kind === "org" ? "байгууллага" : "хувь хүн"}); address: ${input.party.address || UNKNOWN}`,
+    `Other party: ${input.party.name} (${input.party.kind === "org" ? "байгууллага" : "хувь хүн"})`,
     ...answered.map((qn) => `${qn.label}: ${input.answers[qn.id]}`),
     `Evidence I have: ${input.evidence.length ? input.evidence.join("; ") : "(not given)"}`,
     input.evidenceOther ? `Other evidence: ${input.evidenceOther}` : "",
