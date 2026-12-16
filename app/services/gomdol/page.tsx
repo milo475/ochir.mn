@@ -4,16 +4,16 @@ import { Breadcrumb } from "@/components/Breadcrumb";
 import { Reveal } from "@/components/Reveal";
 import { ServiceFaq } from "@/components/ServiceFaq";
 import { TalkEnd } from "@/components/TalkEnd";
-import { SAMPLE_RESULT } from "@/components/gomdol/landing/sample";
+import { SAMPLE_V2_COURT, SAMPLE_V2_INPUT, SAMPLE_V2_ME, SAMPLE_V2_RESULT } from "@/components/gomdol/landing/sample-v2";
+import { ClaimDocument } from "@/components/gomdol/v2/ClaimDocument";
 import { tg } from "@/data/prices";
 import { gomdolConfig } from "@/lib/gomdol/config";
-import { letterModel } from "@/lib/gomdol/letter";
-import { LetterDocument } from "@/components/gomdol/LetterDocument";
 import { COMPLAINT_TYPE_HINT, COMPLAINT_TYPE_LABEL, COMPLAINT_TYPES } from "@/lib/gomdol/types";
+import { claimModel } from "@/lib/gomdol/v2/docs";
 
 const title = "Гомдол бичих";
 const description =
-  "Дэлгүүр, ажил олгогч, засвар, түрээс, зээл, даатгал, утас, интернэтийн компанид гаргах албан гомдлоо AI-аар бичүүл: хуулийн зүйл заалт нь legalinfo.mn-ийн албан ёсны тексттэй.";
+  "Дэлгүүр, ажил олгогч, засвар, түрээс, зээл, даатгал, утас, интернэтийн компанитай маргаанд асуултад хариулахад AI тайлан, шаардлага, шүүхийн нэхэмжлэл бэлдэнэ: хуулийн зүйл заалт нь legalinfo.mn-ийн албан ёсны тексттэй.";
 
 export const metadata: Metadata = {
   title,
@@ -23,9 +23,9 @@ export const metadata: Metadata = {
 };
 
 const STEPS = [
-  { t: "Юу болсноо бич", d: "Хэнд, юу болсон, юу хүсч байгаагаа энгийн үгээр. Огноо, дүнгээ үнэн зөв бичээрэй." },
-  { t: "Төлбөрөө төл", d: "QPay эсвэл банкны аппаар. Төлмөгц AI гомдлыг тань бичиж эхэлнэ." },
-  { t: "Гомдлоо ав", d: "Нэр, утсаа нөхөөд хуулж, хэвлэж эсвэл PDF болгоод өөрөө илгээнэ." },
+  { t: "Асуултад хариул", d: "Нэг дэлгэцэнд нэг асуулт — хэзээ, юу, хэдэн төгрөг, ямар баримттай. Мэдэхгүй бол «Мэдэхгүй» гэж дарна." },
+  { t: "Төлбөрөө төл", d: "QPay эсвэл банкны аппаар. Төлмөгц AI ихэвчлэн 2–4 минутад бичнэ." },
+  { t: "Гурван бичгээ ав", d: "Тайлан, эсрэг талд өгөх шаардлага, шүүхэд өгөх нэхэмжлэл — хэвлэж, PDF болгоод өөрөө өгнө." },
 ];
 
 const TRUST = [
@@ -38,31 +38,27 @@ const TRUST = [
     d: "AI зөвхөн таны бичсэн баримтыг ашиглана. Таны бичээгүй тоо, огноо гарвал «[…]» болгож, өөрөө нөхөхийг сануулна.",
   },
   {
-    t: "Хариу ирэхгүй бол хаана хандах вэ",
-    d: "Шүүх, маргаан таслах комисс, зохицуулах хороо гэх мэт хуульд нэрлэгдсэн байгууллагыг тухайн хуулийн албан текстийн хамт харуулна.",
+    t: "Хаана, хэрхэн өгөх вэ",
+    d: "Харьяалах шүүхийн нэрс, улсын тэмдэгтийн хураамжийн тооцоо, хуульд нэрлэгдсэн комисс, хороог албан текстийн хамт тайланд харуулна. Ажил олгогчтой маргаанд эхлээд комисст өгөх өргөдөл бэлдэнэ.",
   },
   {
-    t: "Нэр, хаяг тань бидэнд ирэхгүй",
-    d: "Нэр, хаяг, утсаа зөвхөн өөрийн утас, компьютер дээр нөхнө. Бүртгэл шаардахгүй — гомдол нууц линкээр нээгдэнэ.",
+    t: "Нэр, регистр, хаяг тань бидэнд ирэхгүй",
+    d: "Эдгээрийг зөвхөн өөрийн утас, компьютер дээр нөхнө — бичигт тэнд орно. Бүртгэл шаардахгүй — бичгүүд нууц линкээр нээгдэнэ.",
   },
 ];
 
 const NOT_DO = [
   "Хуулийн зөвлөгөө өгөхгүй, өмгөөлөгчийг орлохгүй.",
-  "Гомдлыг таны нэрийн өмнөөс илгээхгүй, хариу, үр дүнг баталгаажуулахгүй.",
-  "Төрийн байгууллагад гаргах өргөдөл, шүүхийн нэхэмжлэл бичихгүй — хариу ирэхгүй бол хаана хандахыг л заана.",
-  "Зураг, баримт уншихгүй — мэдээллийг та өөрөө бичнэ.",
-  "Иргэний хууль, Хөдөлмөрийн тухай, Хэрэглэгчийн эрхийг хамгаалах тухай, Даатгалын тухай, Харилцаа холбооны тухай хуулиас өөр хууль ишлэхгүй.",
+  "Бичгийг таны нэрийн өмнөөс илгээхгүй, шүүх, комисст өгөхгүй, шүүхэд төлөөлөхгүй; үр дүнг баталгаажуулахгүй.",
+  "Шүүхийн нэрийг өөрөө бөглөхгүй — харьяалах шүүхүүдийг жагсааж, та тодруулж сонгоно.",
+  "Зураг, баримт уншихгүй — мэдээллийг та асуултад хариулж өгнө.",
+  "Эрүүгийн, захиргааны, гэр бүлийн хэрэгт зориулаагүй.",
 ];
 
 export default function GomdolServicePage() {
   const { priceMnt } = gomdolConfig();
-  // Жишээ — зохиомол хүн (утсыг нууцалсан хэлбэрээр)
-  const sample = letterModel(
-    SAMPLE_RESULT,
-    { name: "Б.Сарангэрэл", address: "Баянзүрх дүүрэг, 26-р хороо, 15-р байр, 42 тоот", phone: "9911-XXXX", email: "" },
-    new Date("2026-12-15T03:00:00Z"),
-  );
+  // Жишээ нэхэмжлэл — зохиомол хүн, дэлгүүр (утсыг нууцалсан хэлбэрээр)
+  const sample = claimModel(SAMPLE_V2_RESULT, SAMPLE_V2_INPUT, SAMPLE_V2_ME, new Date("2026-12-16T03:00:00Z"), SAMPLE_V2_COURT);
   return (
     <>
       <section className="relative overflow-hidden">
@@ -72,21 +68,23 @@ export default function GomdolServicePage() {
             <div>
               <h1 className="text-balance text-[38px] font-bold leading-[1.04] tracking-tight sm:text-6xl">Гомдлоо хуулийн хэлээр</h1>
               <p className="mt-5 max-w-xl text-[17px] leading-relaxed text-text sm:text-lg">
-                Дэлгүүр барааг буцааж авахгүй, ажил олгогч цалин өгөхгүй, засвар чанаргүй байна уу? Юу болсноо энгийнээр бичихэд AI хуулийн зүйл
-                заалттай албан гомдол бэлдэнэ — та уншаад, өөрөө илгээнэ.
+                Дэлгүүр барааг буцааж авахгүй, ажил олгогч цалин өгөхгүй, засвар чанаргүй байна уу? Асуултад алхам алхмаар хариулахад AI таны байдлыг
+                тайлбарласан тайлан, эсрэг талд өгөх шаардлага, шүүхэд өгөх нэхэмжлэл бэлдэнэ — та уншаад, нөхөөд өөрөө өгнө.
               </p>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row">
                 <Link href="/gomdol" className="btn-primary">
                   Гомдол бичүүлэх · {tg(priceMnt)}
                 </Link>
                 <a href="#sample" className="btn-ghost">
-                  Жишээ гомдол
+                  Жишээ нэхэмжлэл
                 </a>
               </div>
               <p className="mt-4 text-[13px] text-muted">Хуулийн зөвлөгөө биш — загвар. Бүртгэл шаардахгүй.</p>
             </div>
             <div className="relative max-h-[460px] overflow-hidden" aria-hidden="true">
-              <LetterDocument m={sample} className="mx-auto max-w-[520px] rotate-[-1deg]" />
+              <div className="mx-auto max-w-[520px] rotate-[-1deg]">
+                <ClaimDocument m={sample} />
+              </div>
               <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-bg to-transparent" />
             </div>
           </div>
@@ -130,14 +128,16 @@ export default function GomdolServicePage() {
         <div className="mx-auto max-w-3xl">
           <Reveal>
             <h2 id="sample-h" className="text-[28px] font-bold leading-tight tracking-tight sm:text-4xl">
-              Гомдол ийм байна
+              Нэхэмжлэл ийм байна
             </h2>
             <p className="mt-3 inline-flex rounded-full border border-ink px-3 py-1 text-[13px] font-semibold text-ink">Жишээ — зохиомол хүн, дэлгүүр</p>
           </Reveal>
-          <LetterDocument m={sample} className="mt-8" />
+          <div className="mt-8">
+            <ClaimDocument m={sample} />
+          </div>
           <p className="mt-3 text-[14px] leading-relaxed text-muted">
-            Таны гомдлын доор иш татсан хуулийн хэсэг бүрийн бүтэн албан текст, legalinfo.mn-ийн холбоос, хариу ирэхгүй бол хандах байгууллага, илгээхээс
-            өмнө нөхөх мэдээлэл гарна.
+            Хамт нь эсрэг талд өгөх шаардлага, таны байдлыг тайлбарласан тайлан гарна: үйл баримт, хуулийн үндэслэл (legalinfo.mn-ийн албан текст),
+            нотлох баримт — юу нь юуг нотлох, юу дутуу, дараагийн алхам, харьяалах шүүх, улсын тэмдэгтийн хураамжийн тооцоо.
           </p>
         </div>
       </section>
@@ -162,13 +162,13 @@ export default function GomdolServicePage() {
         <div className="grid gap-6 lg:grid-cols-2">
           <div className="card flex flex-col p-6 sm:p-8">
             <h2 id="price-h" className="text-[15px] font-semibold text-muted">
-              Нэг гомдол
+              Нэг хэрэг — тайлан, шаардлага, нэхэмжлэл
             </h2>
             <p className="mt-2 text-5xl font-bold tracking-tight text-ink">{tg(priceMnt)}</p>
             <ul className="mt-6 space-y-2.5 text-[15px] leading-snug">
-              <li>Нэг удаа үнэгүй засаад дахин бичүүлнэ</li>
+              <li>Нэмэлт асуултад хариулж эсвэл засаад нэг удаа үнэгүй дахин бичүүлнэ</li>
               <li>Бичиж чадаагүй бол холбогдоход төлбөрийг буцаана</li>
-              <li>Гомдол 30 хоног нээлттэй — хуулж, хэвлэж, PDF болгоно</li>
+              <li>Бичгүүд 30 хоног нээлттэй — хуулж, хэвлэж, PDF болгоно</li>
               <li>Бүртгэлгүй — нууц линкээр</li>
             </ul>
             <Link href="/gomdol" className="btn-primary mt-8">
@@ -189,7 +189,7 @@ export default function GomdolServicePage() {
             </ul>
             <h2 className="mt-10 text-xl font-bold">Таны мэдээлэл</h2>
             <p className="mt-3 text-[15px] leading-relaxed text-text">
-              Таны бичсэн мэдээлэл, гомдол 30 хоногийн дараа өөрөө устна — хүссэн үедээ «Одоо устгах». Нэр, утсаа зөвхөн өөрийн төхөөрөмж дээр нөхнө. AI
+              Таны хариулт, бичгүүд 30 хоногийн дараа өөрөө устна — хүссэн үедээ «Одоо устгах». Нэр, регистр, хаяг, утсаа зөвхөн өөрийн төхөөрөмж дээр нөхнө. AI
               боловсруулалтыг Anthropic (Claude) хийдэг; тэд API-аар ирсэн мэдээллийг загвар сургахад ашигладаггүй.{" "}
               <Link href="/privacy#gomdol" className="link">
                 Нууцлал

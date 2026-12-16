@@ -74,10 +74,11 @@ describe("complaintInputZ — маягтын шалгалт", () => {
 });
 
 describe("gomdolConfig", () => {
-  it("анхдагч: 10 000₮, хаалттай; env-ээр өөрчилнө", () => {
-    expect(gomdolConfig({})).toMatchObject({ priceMnt: 10000, enabled: false });
+  it("анхдагч: 15 000₮ (12/16), v2 нээлттэй, хаалттай; env-ээр өөрчилнө; GOMDOL_V2=0 бол v1", () => {
+    expect(gomdolConfig({})).toMatchObject({ priceMnt: 15000, enabled: false, v2: true });
+    expect(gomdolConfig({ GOMDOL_V2: "0" }).v2).toBe(false);
     expect(gomdolConfig({ GOMDOL_PRICE_MNT: "12000", GOMDOL_ENABLED: "1" })).toMatchObject({ priceMnt: 12000, enabled: true });
-    expect(gomdolConfig({ GOMDOL_PRICE_MNT: "abc" }).priceMnt).toBe(10000);
+    expect(gomdolConfig({ GOMDOL_PRICE_MNT: "abc" }).priceMnt).toBe(15000);
     expect(gomdolConfig({ GOMDOL_MODEL: "m1", GEREE_MODEL: "m2" }).model).toBe("m1");
     expect(gomdolConfig({ GEREE_MODEL: "m2" }).model).toBe("m2");
   });
