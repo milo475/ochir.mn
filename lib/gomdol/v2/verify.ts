@@ -1,4 +1,5 @@
 import { lawTitle } from "@/lib/geree/laws/sources";
+import { ordinalSuffix } from "@/lib/geree/mn";
 import { normalizeForMatch, verifyLawRefs } from "@/lib/geree/verify";
 import type { LawArticleData, VerifiedLawRef } from "@/lib/geree/types";
 import type { EscalationPoint, LegalPoint } from "@/lib/gomdol/types";
@@ -32,6 +33,14 @@ import type { ComplaintResultV2, ProcedureKey, ProcedurePoint } from "@/lib/gomd
 
 const MAX = { facts: 8, legal: 5, demands: 8, escalation: 3, missing: 6, followUps: 5, keyPoints: 3, timeline: 12, have: 12, missingEv: 4 } as const;
 const PERSONAL_ASK = /регистр|\bрд\b|таны\s+(?:нэр|овог|хаяг|утас)|оршин\s+суугаа\s+хаяг/iu;
+
+/** «2026-11-03» → «2026 оны 11 дүгээр сарын 3» (бичвэрт ISO огноо үлдээхгүй) */
+export function isoToMn(text: string): string {
+  return text.replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, (_, y: string, m: string, d: string) => {
+    const month = String(Number(m));
+    return `${y} оны ${month} ${ordinalSuffix(month)} сарын ${Number(d)}`;
+  });
+}
 
 const capFirst = (s: string) => (/^[а-яёөү]/u.test(s) ? s[0]!.toUpperCase() + s.slice(1) : s);
 
@@ -72,7 +81,7 @@ export function verifyDraftV2(draft: RawDraftV2, input: ComplaintInputV2, articl
   const labor = input.type === "employment";
 
   const clean = (p: string, max: number): string => {
-    const kept = sentences(p.trim()).filter((s) => {
+    const kept = sentences(isoToMn(p.trim())).filter((s) => {
       const bad = LAW_TALK.test(s) || hasArticleNumber(s);
       if (bad) dropped.sentences += 1;
       return !bad;
@@ -154,14 +163,15 @@ export function verifyDraftV2(draft: RawDraftV2, input: ComplaintInputV2, articl
     .slice(0, MAX.missingEv);
 
   // Нэмэлт асуулт
+  // Асуулт тул «[…]» болгохын оронд хариултад байхгүй тоотой асуултыг бүхэлд нь хасна
   const followUps = draft.followUps
-    .map((s) => s.trim())
+    .map((s) => isoToMn(s.trim()))
     .filter((s) => {
-      const bad = !s || PERSONAL_ASK.test(s) || hasArticleNumber(s) || LAW_TALK.test(s);
+      const bad = !s || PERSONAL_ASK.test(s) || hasArticleNumber(s) || LAW_TALK.test(s) || sanitizeNumbers(s, allowed).count > 0;
       if (bad && s) dropped.followUps += 1;
       return !bad;
     })
-    .map((s) => clip(withNumbers(s, new Set()), 200))
+    .map((s) => clip(s, 200))
     .slice(0, MAX.followUps);
 
   const subjectOk = (s: string) => !LAW_TALK.test(s) && !hasArticleNumber(s);

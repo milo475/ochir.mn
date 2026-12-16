@@ -44,7 +44,7 @@ describe("v2 AI гэрээ", () => {
 
   it("даалгавар: харагдах асуулт бүрийн нэр, хариулт; «Мэдэхгүй»; шаардлагын дүн; хашилт эвдэхгүй", () => {
     const t = writeTaskV2(input, "2026-12-16");
-    for (const s of ["Юу худалдаж авсан бэ?", "Угаалгын машин", "2026-11-03", `Хэдэн төгрөг төлсөн бэ?: ${UNKNOWN}`, "Мөнгөө буцааж авах — 450000", "Баталгаат хуудас", "Дахиад нэг зүйл", "Гэрэлт ‹b›ХХК‹/b›"]) {
+    for (const s of ["Юу худалдаж авсан бэ?", "Угаалгын машин", "2026-11-03", `Хэдэн төгрөг төлсөн бэ?: ${UNKNOWN}`, "Мөнгөө буцааж авах — 450 000 төгрөг", "Баталгаат хуудас", "Дахиад нэг зүйл", "Гэрэлт ‹b›ХХК‹/b›"]) {
       expect(t, s).toContain(s);
     }
     expect(t).not.toContain("contactedDate");
@@ -62,8 +62,13 @@ describe("v2 AI гэрээ", () => {
       demands: [{ id: "pay", amount: 1200000 }],
       answers: { position: "Нягтлан", startDate: "2025-01-10", salary: "1200000", contract: "Бичгээр байгуулсан", status: "Ажиллаж байгаа", problem: "Цалин олгоогүй", commission: "Байхгүй", contacted: "Үгүй" },
     });
-    expect(writeTaskV2(e, "2026-12-16")).toContain("labor dispute");
+    const t = writeTaskV2(e, "2026-12-16");
+    expect(t).toContain("labor dispute");
+    // мөнгөн хариултыг мянгатаар бүлэглэж өгнө — AI мөн тэгж бичнэ
+    expect(t).toContain("Сарын цалин хэд байсан бэ?: 1 200 000");
     expect(WRITE_V2_SYSTEM).toContain("154.2");
+    expect(WRITE_V2_SYSTEM).toContain('"ажил олгогч"');
+    expect(WRITE_V2_SYSTEM).toContain("In every text you write, write dates");
   });
 
   it("fake: зөв хэлбэртэй ноорог (zod), бодит ишлэл, «ТЕСТ_БОЛОХГҮЙ» → ok=false", async () => {
