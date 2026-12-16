@@ -11,6 +11,7 @@ export function TestForm() {
   const [demands, setDemands] = useState<Demand[]>([]);
   const [demandOther, setDemandOther] = useState("");
   const [evidence, setEvidence] = useState("");
+  const [v2Json, setV2Json] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ url?: string; error?: string } | null>(null);
 
@@ -18,10 +19,20 @@ export function TestForm() {
     setBusy(true);
     setResult(null);
     try {
+      // v2 JSON бөглөсөн бол түүнийг (алхам алхмаар асуултын хариу) илгээнэ
+      let payload: string;
+      if (v2Json.trim()) {
+        try {
+          payload = JSON.stringify({ ...(JSON.parse(v2Json) as object), v: 2 });
+        } catch {
+          setResult({ error: "v2 JSON буруу" });
+          return;
+        }
+      } else payload = JSON.stringify({ type, recipient, facts, demands, demandOther, evidence });
       const r = await fetch("/admin/gomdol/test", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type, recipient, facts, demands, demandOther, evidence }),
+        body: payload,
       });
       const body = (await r.json().catch(() => ({}))) as { url?: string; error?: string };
       setResult(r.ok ? { url: body.url } : { error: body.error ?? `Алдаа ${r.status}` });
@@ -50,6 +61,12 @@ export function TestForm() {
           ))}
         </select>
       </label>
+      <textarea
+        className="field min-h-[90px] py-2 font-mono text-[12px]"
+        placeholder='v2 JSON (бөглөвөл доорх талбаруудыг үл тооно): {"type":"shop","party":{…},"answers":{…},"evidence":[],"demands":[{"id":"refund","amount":450000}]}'
+        value={v2Json}
+        onChange={(e) => setV2Json(e.target.value)}
+      />
       <input className="field" placeholder="Хэнд" value={recipient} onChange={(e) => setRecipient(e.target.value)} />
       <textarea className="field min-h-[140px] py-2" placeholder="Юу болсон (60+ тэмдэгт)" value={facts} onChange={(e) => setFacts(e.target.value)} />
       <div className="flex flex-wrap gap-3">

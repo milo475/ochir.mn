@@ -1,5 +1,5 @@
 import type { Usage } from "@/lib/geree/types";
-import type { ComplaintInput, ComplaintResult, ComplaintStatus, ComplaintType } from "@/lib/gomdol/types";
+import type { ComplaintInputAny, ComplaintResultAny, ComplaintStatus, ComplaintType } from "@/lib/gomdol/types";
 
 /** Гомдлын бичлэг (DB). Нэр, утас хадгалахгүй — тэдгээр нь зөвхөн хөтөч дээр. */
 export interface ComplaintRecord {
@@ -10,14 +10,14 @@ export interface ComplaintRecord {
   status: ComplaintStatus;
   priceMnt: number;
   /** Хэрэглэгчийн бичсэн мэдээлэл — хугацаа дуусахад, устгахад null */
-  input: ComplaintInput | null;
+  input: ComplaintInputAny | null;
   wirePaymentId: string | null;
   wireCheckedAt: Date | null;
   paidAt: Date | null;
   revisionUsed: boolean;
   attempts: number;
   lockedUntil: Date | null;
-  result: ComplaintResult | null;
+  result: ComplaintResultAny | null;
   /** Хэрэглэгчид харуулах тайлбар (жишээ нь «юу болсныг тодорхой бичнэ үү») */
   message: string | null;
   /** Дотоод алдаа (агуулгагүй) */
@@ -36,7 +36,7 @@ export interface CreateComplaintInput {
   tokenHash: string;
   type: ComplaintType;
   priceMnt: number;
-  input: ComplaintInput;
+  input: ComplaintInputAny;
   test?: boolean;
   status?: ComplaintStatus;
 }

@@ -101,7 +101,7 @@ describe("гомдол бичих — үйлчилгээ", () => {
     expect(v.result!.legal).toHaveLength(1);
     expect(v.result!.escalation).toHaveLength(1);
     expect(v.revisionAvailable).toBe(true);
-    expect(v.input!.recipient).toBe("Гэрэл дэлгүүр");
+    expect((v.input as ComplaintInput).recipient).toBe("Гэрэл дэлгүүр");
     expect(s.notify).toHaveBeenCalledWith(expect.stringMatching(/10[\s\u00a0]000₮/));
     expect(s.notify.mock.calls.flat().join(" ")).not.toContain("450");
   });

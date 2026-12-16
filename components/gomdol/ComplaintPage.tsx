@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { dateMn as dateText } from "@/lib/geree/date";
 import { clearDraft, draftKey, readDraft } from "@/lib/gomdol/draft";
 import type { ComplaintView } from "@/lib/gomdol/service";
-import type { ComplaintStatus } from "@/lib/gomdol/types";
+import { isV2Input, isV2Result, type ComplaintStatus } from "@/lib/gomdol/types";
 import { messengerUrl, phone, phoneHref } from "@/lib/site";
 import { ComplaintForm } from "./ComplaintForm";
 import { LetterView } from "./LetterView";
@@ -110,6 +110,7 @@ export function ComplaintPage({ token, initial }: { token: string; initial: Comp
   }
 
   const running = v.status === "PAID" || v.status === "WRITING";
+  const v1Input = isV2Input(v.input) ? null : v.input;
   const title =
     v.status === "DONE" ? "Таны гомдол бэлэн" : v.status === "NEEDS_REVISION" ? "Мэдээллээ засна уу" : v.status === "AWAITING_PAYMENT" ? "Төлбөр төлөх" : "Гомдол бичих";
 
@@ -148,13 +149,13 @@ export function ComplaintPage({ token, initial }: { token: string; initial: Comp
           </div>
           {v.revisionAvailable && (
             <div className="card p-5 sm:p-8">
-              <ComplaintForm priceMnt={v.priceMnt} mode="revise" token={token} initial={v.input} onDone={() => void refresh()} />
+              <ComplaintForm priceMnt={v.priceMnt} mode="revise" token={token} initial={v1Input} onDone={() => void refresh()} />
             </div>
           )}
         </section>
       )}
 
-      {v.status === "DONE" && v.result && (
+      {v.status === "DONE" && v.result && !isV2Result(v.result) && (
         <>
           <LetterView result={v.result} date={v.doneAt ?? v.createdAt} />
           <section className="card no-print space-y-3 p-5">
@@ -164,7 +165,7 @@ export function ComplaintPage({ token, initial }: { token: string; initial: Comp
                   priceMnt={v.priceMnt}
                   mode="revise"
                   token={token}
-                  initial={v.input}
+                  initial={v1Input}
                   onDone={() => {
                     setEditing(false);
                     void refresh();

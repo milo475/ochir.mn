@@ -1,6 +1,7 @@
 import { getGomdolDeps } from "@/lib/gomdol/deps";
 import { createComplaint, gomdolOpen } from "@/lib/gomdol/service";
-import { complaintInputZ, inputError } from "@/lib/gomdol/types";
+import { complaintInputZ, inputError, type ComplaintInputAny, type ComplaintType } from "@/lib/gomdol/types";
+import { complaintInputV2Z, inputErrorV2 } from "@/lib/gomdol/v2/input";
 import { CLOSED, errorResponse, json, readJson } from "./http";
 
 export const runtime = "nodejs";
@@ -24,11 +25,22 @@ export async function POST(req: Request) {
   const body = await readJson(req);
   if (!body || typeof body !== "object") return json({ error: "Буруу хүсэлт" }, 400);
   if ((body as { consent?: unknown }).consent !== true) return json({ error: "Нөхцөлийг зөвшөөрч тэмдэглэнэ үү" }, 400);
-  const p = complaintInputZ.safeParse(body);
-  if (!p.success) return json({ error: inputError(p.error) }, 400);
+  // Олон нийтэд нэг л хувилбар (GOMDOL_V2) — хуучин хуудаснаас ирвэл дахин ачаалуулна
+  const wantsV2 = (body as { v?: unknown }).v === 2;
+  if (wantsV2 !== !!d.v2) return json({ error: "Хуудас шинэчлэгдсэн байна. Хуудсаа дахин ачаалаад илгээнэ үү." }, 409);
+  let input: ComplaintInputAny;
+  if (wantsV2) {
+    const p = complaintInputV2Z.safeParse(body);
+    if (!p.success) return json({ error: inputErrorV2(p.error, (body as { type?: ComplaintType }).type) }, 400);
+    input = p.data;
+  } else {
+    const p = complaintInputZ.safeParse(body);
+    if (!p.success) return json({ error: inputError(p.error) }, 400);
+    input = p.data;
+  }
 
   try {
-    const { id, token, priceMnt } = await createComplaint(d, { input: p.data });
+    const { id, token, priceMnt } = await createComplaint(d, { input });
     if (created.size > 5000) created.clear();
     created.set(ip, [...recent(ip, now), now]);
     const res = json({ id, token, priceMnt }, 201);

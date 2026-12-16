@@ -2,7 +2,7 @@ import { Prisma } from "@prisma/client";
 import type { Complaint, PrismaClient } from "@prisma/client";
 import type { Usage } from "@/lib/geree/types";
 import type { ComplaintPatch, ComplaintRecord, GomdolStore } from "@/lib/gomdol/store";
-import type { ComplaintInput, ComplaintResult, ComplaintStatus, ComplaintType } from "@/lib/gomdol/types";
+import type { ComplaintInputAny, ComplaintResultAny, ComplaintStatus, ComplaintType } from "@/lib/gomdol/types";
 
 /** Сайтын Postgres (Prisma) — production adapter */
 
@@ -16,14 +16,14 @@ function toRecord(c: Complaint): ComplaintRecord {
     type: c.type as ComplaintType,
     status: c.status as ComplaintStatus,
     priceMnt: c.priceMnt,
-    input: (c.input as unknown as ComplaintInput | null) ?? null,
+    input: (c.input as unknown as ComplaintInputAny | null) ?? null,
     wirePaymentId: c.wirePaymentId,
     wireCheckedAt: c.wireCheckedAt,
     paidAt: c.paidAt,
     revisionUsed: c.revisionUsed,
     attempts: c.attempts,
     lockedUntil: c.lockedUntil,
-    result: (c.result as unknown as ComplaintResult | null) ?? null,
+    result: (c.result as unknown as ComplaintResultAny | null) ?? null,
     message: c.message,
     error: c.error,
     test: c.test,

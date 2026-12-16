@@ -13,6 +13,8 @@ export interface GomdolConfig {
   priceMnt: number;
   enabled: boolean;
   model: string;
+  /** GOMDOL_V2=1 — олон нийтэд алхам алхмаар асуулттай v2 (тайлан + шаардлага + нэхэмжлэл) */
+  v2: boolean;
 }
 
 type Env = Record<string, string | undefined>;
@@ -26,5 +28,6 @@ export function gomdolConfig(env: Env = process.env): GomdolConfig {
     priceMnt: Number.isSafeInteger(n) && n > 0 ? n : DEFAULT_PRICE_MNT,
     enabled: str(env, "GOMDOL_ENABLED") === "1",
     model: str(env, "GOMDOL_MODEL") ?? str(env, "GEREE_MODEL") ?? DEFAULT_MODEL,
+    v2: str(env, "GOMDOL_V2") === "1",
   };
 }

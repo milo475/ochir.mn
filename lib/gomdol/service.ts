@@ -5,10 +5,18 @@ import { CHECK_ID_RE, TOKEN_RE, hashToken, newCheckId, newToken } from "@/lib/ge
 import type { LawArticleData, Usage } from "@/lib/geree/types";
 import type { WirePaymentIntent, WirePort } from "@/lib/geree/wire";
 import type { GomdolAi } from "@/lib/gomdol/ai";
-import { GOMDOL_ARTICLES, gomdolRequiredIds } from "@/lib/gomdol/selection";
+import { GOMDOL_ARTICLES, PROCEDURE_ARTICLES, gomdolRequiredIds } from "@/lib/gomdol/selection";
 import type { ComplaintRecord, GomdolStore } from "@/lib/gomdol/store";
-import { COMPLAINT_TYPE_LABEL, type ComplaintInput, type ComplaintResult, type ComplaintStatus, type ComplaintType } from "@/lib/gomdol/types";
+import {
+  COMPLAINT_TYPE_LABEL,
+  isV2Input,
+  type ComplaintInputAny,
+  type ComplaintResultAny,
+  type ComplaintStatus,
+  type ComplaintType,
+} from "@/lib/gomdol/types";
 import { verifyDraft } from "@/lib/gomdol/verify";
+import { verifyDraftV2 } from "@/lib/gomdol/v2/verify";
 
 /**
  * Гомдол бичих үйлчилгээ: үүсгэх, Wire төлбөр (webhook-гүй — API-аас шалгана), AI ажил (lease-тэй),
@@ -30,6 +38,8 @@ export interface GomdolDeps {
   configured: boolean;
   /** GOMDOL_ENABLED=1 — олон нийтэд нээлттэй */
   enabled: boolean;
+  /** GOMDOL_V2=1 — олон нийтийн маягт v2 */
+  v2?: boolean;
 }
 
 export interface ComplaintView {
@@ -39,8 +49,8 @@ export interface ComplaintView {
   status: ComplaintStatus;
   priceMnt: number;
   revisionAvailable: boolean;
-  input: ComplaintInput | null;
-  result: ComplaintResult | null;
+  input: ComplaintInputAny | null;
+  result: ComplaintResultAny | null;
   createdAt: string;
   doneAt: string | null;
   deleteAt: string | null;
@@ -147,7 +157,7 @@ const isRunnable = (c: ComplaintRecord, now: Date) => RUNNABLE.includes(c.status
 
 // ───────────────────────── Үүсгэх, харах ─────────────────────────
 
-export async function createComplaint(d: GomdolDeps, i: { input: ComplaintInput; test?: boolean }): Promise<{ id: string; token: string; priceMnt: number }> {
+export async function createComplaint(d: GomdolDeps, i: { input: ComplaintInputAny; test?: boolean }): Promise<{ id: string; token: string; priceMnt: number }> {
   const id = newCheckId();
   const token = newToken();
   await d.store.create({
@@ -262,11 +272,15 @@ export async function startPayment(d: GomdolDeps, token: string): Promise<{ url:
 
 // ───────────────────────── Засвар, устгах ─────────────────────────
 
-/** Нэг удаагийн үнэгүй засвар: DONE эсвэл NEEDS_REVISION үед. Төрөл, үнэ өөрчлөгдөхгүй. */
-export async function revise(d: GomdolDeps, token: string, input: ComplaintInput): Promise<void> {
+/**
+ * Нэг удаагийн үнэгүй засвар: DONE эсвэл NEEDS_REVISION үед. Төрөл, үнэ өөрчлөгдөхгүй. v2-т нэмэлт асуултын
+ * хариу (followUps) ч энэ замаар ирнэ. Хувилбар (v1/v2) нь анхныхтай ижил байх ёстой.
+ */
+export async function revise(d: GomdolDeps, token: string, input: ComplaintInputAny): Promise<void> {
   const c = await findByToken(d, token);
   if (!c) throw new GomdolError("not_found");
   if (!(c.status === "DONE" || c.status === "NEEDS_REVISION") || c.revisionUsed) throw new GomdolError("bad_state");
+  if (isV2Input(c.input) !== isV2Input(input)) throw new GomdolError("bad_state");
   const r = await d.store.updateIf(c.id, ["DONE", "NEEDS_REVISION"], {
     status: "PAID",
     revisionUsed: true,
@@ -322,7 +336,20 @@ export async function runJob(d: GomdolDeps, id: string): Promise<void> {
     if (stored.length < wanted.length) throw new Error("LawLibraryIncomplete");
     // Хүчингүй болсон, хараахан мөрдөгдөөгүй хэсгийг AI-д, гомдолд хуулийн заалт гэж өгөхгүй
     const articles = inForce(stored, d.now());
-    const a = await d.ai.write({ input: c.input, articles, today: todayUb(d.now()), signal: ctl.signal });
+    const input = c.input;
+    let a: { draft: { ok: boolean; reason: string }; usage: Usage };
+    let finish: () => ComplaintResultAny;
+    if (isV2Input(input)) {
+      // Процессын зүйлс заавал биш — санд байхгүй бол тайлан тэдгээргүй
+      const procedure = inForce(await d.laws.articles(PROCEDURE_ARTICLES), d.now());
+      const w = await d.ai.writeV2({ input, articles, today: todayUb(d.now()), signal: ctl.signal });
+      a = w;
+      finish = () => verifyDraftV2(w.draft, input, articles, procedure);
+    } else {
+      const w = await d.ai.write({ input, articles, today: todayUb(d.now()), signal: ctl.signal });
+      a = w;
+      finish = () => verifyDraft(w.draft, input, articles);
+    }
     usage = addUsage(usage, a.usage);
     if (!a.draft.ok) {
       const why = a.draft.reason.trim() || DEFAULT_REASON;
@@ -334,7 +361,7 @@ export async function runJob(d: GomdolDeps, id: string): Promise<void> {
       }
       return;
     }
-    const result = verifyDraft(a.draft, c.input, articles);
+    const result = finish();
     if (!result.facts.length) throw new AiOutputError("empty_facts", ZERO);
     await d.store.updateIf(id, ["WRITING"], { status: "DONE", result, doneAt: d.now(), lockedUntil: null, usage, error: null, message: null });
   } catch (e) {

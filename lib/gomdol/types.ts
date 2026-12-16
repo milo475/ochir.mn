@@ -4,6 +4,8 @@
  */
 import { z } from "zod";
 import type { LawRef, VerifiedLawRef } from "@/lib/geree/types";
+import type { ComplaintInputV2 } from "@/lib/gomdol/v2/input";
+import type { ComplaintResultV2 } from "@/lib/gomdol/v2/types";
 
 export const COMPLAINT_TYPES = ["shop", "service", "work", "employment", "rental", "loan", "insurance", "telecom", "other"] as const;
 export type ComplaintType = (typeof COMPLAINT_TYPES)[number];
@@ -172,3 +174,10 @@ export interface ComplaintResult {
   missingInfo: string[];
   dropped: { lawRefs: number; legal: number; escalation: number; numbers: number; sentences: number };
 }
+
+/** v1 (нэг хуудас маягт) эсвэл v2 (алхам алхмаар асуулт) */
+export type ComplaintInputAny = ComplaintInput | ComplaintInputV2;
+export type ComplaintResultAny = ComplaintResult | ComplaintResultV2;
+
+export const isV2Input = (i: ComplaintInputAny | null | undefined): i is ComplaintInputV2 => !!i && (i as { v?: unknown }).v === 2;
+export const isV2Result = (r: ComplaintResultAny | null | undefined): r is ComplaintResultV2 => !!r && r.version === 2;
