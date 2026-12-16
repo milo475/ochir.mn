@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { dateMn as dateText } from "@/lib/geree/date";
+import { clearDraft, draftKey, readDraft } from "@/lib/gomdol/draft";
 import type { ComplaintView } from "@/lib/gomdol/service";
 import type { ComplaintStatus } from "@/lib/gomdol/types";
 import { messengerUrl, phone, phoneHref } from "@/lib/site";
@@ -55,6 +56,11 @@ export function ComplaintPage({ token, initial }: { token: string; initial: Comp
     if (initial.status !== "DELETED") saveComplaint({ id: initial.id, token, type: initial.typeLabel, createdAt: initial.createdAt });
   }, [initial, token]);
 
+  // Засварын маягтад бичээд хуудсаа шинэчилсэн бол маягтыг нээлттэй үлдээнэ (ноорог нь сэргээгдэнэ)
+  useEffect(() => {
+    if (readDraft(localStorage, draftKey(token))) setEditing(true);
+  }, [token]);
+
   const refresh = useCallback(async () => {
     try {
       const r = await fetch(`/api/gomdol/${token}`, { cache: "no-store" });
@@ -93,6 +99,7 @@ export function ComplaintPage({ token, initial }: { token: string; initial: Comp
       const r = await fetch(`/api/gomdol/${token}`, { method: "DELETE" });
       if (!r.ok && r.status !== 404) throw new Error("Устгаж чадсангүй. Дахин оролдоно уу.");
       forgetComplaint(v.id);
+      clearDraft(localStorage, draftKey(token));
       setConfirmDelete(false);
       await refresh();
     } catch (e) {

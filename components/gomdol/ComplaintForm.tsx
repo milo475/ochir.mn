@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { clearDraft, draftKey, readDraft, sameDraft, writeDraft } from "@/lib/gomdol/draft";
 import {
   COMPLAINT_TYPE_HINT,
   COMPLAINT_TYPE_LABEL,
@@ -64,6 +65,42 @@ export function ComplaintForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Ноорог: хуудсаа шинэчлэх (refresh), хаах үед бичсэн зүйл алга болохгүй — зөвхөн энэ хөтөчид
+  const key = draftKey(mode === "revise" ? token : undefined);
+  const [hydrated, setHydrated] = useState(false);
+  const [restored, setRestored] = useState(false);
+  const initialType = initial?.type;
+  useEffect(() => {
+    const d = readDraft(localStorage, key);
+    if (d && (mode === "create" || d.type === initialType)) {
+      setType(d.type);
+      setRecipient(d.recipient);
+      setFacts(d.facts);
+      setDemands(d.demands);
+      setDemandOther(d.demandOther);
+      setEvidence(d.evidence);
+      setRestored(true);
+    }
+    setHydrated(true);
+  }, [key, mode, initialType]);
+  useEffect(() => {
+    if (!hydrated) return;
+    const f = { type, recipient, facts, demands, demandOther, evidence };
+    if (mode === "revise" && initial && sameDraft(f, initial)) clearDraft(localStorage, key);
+    else writeDraft(localStorage, key, f);
+  }, [hydrated, key, mode, initial, type, recipient, facts, demands, demandOther, evidence]);
+
+  const discard = () => {
+    setType(initial?.type ?? "shop");
+    setRecipient(initial?.recipient ?? "");
+    setFacts(initial?.facts ?? "");
+    setDemands(initial?.demands ?? []);
+    setDemandOther(initial?.demandOther ?? "");
+    setEvidence(initial?.evidence ?? "");
+    clearDraft(localStorage, key);
+    setRestored(false);
+  };
+
   const allowed = DEMANDS_FOR[type];
   const pickType = (t: ComplaintType) => {
     setType(t);
@@ -88,6 +125,7 @@ export function ComplaintForm({
       });
       const res = (await r.json().catch(() => ({}))) as { id?: string; token?: string; error?: string };
       if (!r.ok) throw new Error(res.error ?? "Илгээж чадсангүй. Дахин оролдоно уу.");
+      clearDraft(localStorage, key);
       if (mode === "create" && res.id && res.token) {
         saveComplaint({ id: res.id, token: res.token, type: COMPLAINT_TYPE_LABEL[type], createdAt: new Date().toISOString() });
         location.assign(`/gomdol/${res.token}`);
@@ -102,6 +140,14 @@ export function ComplaintForm({
 
   return (
     <form onSubmit={submit} className="space-y-8" noValidate>
+      {restored && (
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border border-line bg-bg px-4 py-3 text-[14px] text-muted" role="status">
+          <span>Өмнө бичсэн зүйлийг тань сэргээлээ. Илгээх хүртэл зөвхөн энэ хөтөчид хадгалагдана.</span>
+          <button type="button" className="link text-[14px]" onClick={discard}>
+            Арилгах
+          </button>
+        </div>
+      )}
       <fieldset>
         <legend className="text-[17px] font-bold text-ink">Ямар асуудал вэ?</legend>
         <div className="mt-3 grid gap-2 sm:grid-cols-3">
