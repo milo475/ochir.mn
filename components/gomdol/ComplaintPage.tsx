@@ -115,7 +115,15 @@ export function ComplaintPage({ token, initial }: { token: string; initial: Comp
   const v1Input = isV2Input(v.input) ? null : v.input;
   const v2Input = isV2Input(v.input) ? v.input : null;
   const title =
-    v.status === "DONE" ? "Таны гомдол бэлэн" : v.status === "NEEDS_REVISION" ? "Мэдээллээ засна уу" : v.status === "AWAITING_PAYMENT" ? "Төлбөр төлөх" : "Гомдол бичих";
+    v.status === "DONE"
+      ? v2Input
+        ? "Таны бичгүүд бэлэн"
+        : "Таны гомдол бэлэн"
+      : v.status === "NEEDS_REVISION"
+        ? "Мэдээллээ засна уу"
+        : v.status === "AWAITING_PAYMENT"
+          ? "Төлбөр төлөх"
+          : "Гомдол бичих";
 
   return (
     <div className="space-y-6">

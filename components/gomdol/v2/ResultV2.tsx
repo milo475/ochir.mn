@@ -124,36 +124,6 @@ export function ResultV2({
         </div>
       </section>
 
-      {revisionAvailable && r.followUps.length > 0 && !editing && (
-        <section className="card no-print border-accent/50 p-5" aria-labelledby="fu-h">
-          <h2 id="fu-h" className="text-base font-bold">
-            Нэмэлт мэдээлэл өгвөл бичгийг сайжруулна
-          </h2>
-          <p className="mt-1 text-[13px] text-muted">Нэг удаа үнэгүй. Мэдэх асуултдаа л хариулаарай.</p>
-          <div className="mt-3 space-y-3">
-            {r.followUps.map((q, i) => (
-              <label key={q} className="block">
-                <span className="text-[14px] font-semibold">{q}</span>
-                <input
-                  className="field mt-1"
-                  value={answers[i] ?? ""}
-                  maxLength={1000}
-                  onChange={(e) => setAnswers((a) => a.map((x, j) => (j === i ? e.target.value : x)))}
-                />
-              </label>
-            ))}
-          </div>
-          {error && (
-            <p className="mt-3 rounded-lg border border-tertiary/40 bg-tertiary/10 p-3 text-[15px]" role="alert">
-              {error}
-            </p>
-          )}
-          <button type="button" className="btn-primary mt-4" disabled={busy} onClick={() => void sendFollowUps()}>
-            {busy ? "Илгээж байна…" : "Нэмээд дахин бичүүлэх — үнэгүй"}
-          </button>
-        </section>
-      )}
-
       <div>
         <div className="no-print flex flex-wrap gap-1 rounded-xl border border-line bg-surface p-1" role="tablist" aria-label="Бичгүүд">
           {(
@@ -211,6 +181,36 @@ export function ResultV2({
         {tab === "letter" && <LetterDocument m={letter} id="gomdol-letter" />}
         {tab === "claim" && <ClaimDocument m={claim} id="gomdol-claim" />}
       </div>
+
+      {revisionAvailable && r.followUps.length > 0 && !editing && (
+        <section className="card no-print border-accent/50 p-5" aria-labelledby="fu-h">
+          <h2 id="fu-h" className="text-base font-bold">
+            Нэмэлт мэдээлэл өгвөл бичгийг сайжруулна
+          </h2>
+          <p className="mt-1 text-[13px] text-muted">Нэг удаа үнэгүй. Мэдэх асуултдаа л хариулаарай.</p>
+          <div className="mt-3 space-y-3">
+            {r.followUps.map((q, i) => (
+              <label key={q} className="block">
+                <span className="text-[14px] font-semibold">{q}</span>
+                <input
+                  className="field mt-1"
+                  value={answers[i] ?? ""}
+                  maxLength={1000}
+                  onChange={(e) => setAnswers((a) => a.map((x, j) => (j === i ? e.target.value : x)))}
+                />
+              </label>
+            ))}
+          </div>
+          {error && (
+            <p className="mt-3 rounded-lg border border-tertiary/40 bg-tertiary/10 p-3 text-[15px]" role="alert">
+              {error}
+            </p>
+          )}
+          <button type="button" className="btn-primary mt-4" disabled={busy} onClick={() => void sendFollowUps()}>
+            {busy ? "Илгээж байна…" : "Нэмээд дахин бичүүлэх — үнэгүй"}
+          </button>
+        </section>
+      )}
 
       {revisionAvailable && (
         <section className="card no-print space-y-3 p-5">
