@@ -1,4 +1,4 @@
-import type { ComplaintType } from "@/lib/gomdol/types";
+import type { ComplaintType, Door } from "@/lib/gomdol/types";
 
 /**
  * Гомдол v2 — алхам алхмаар асуух асуултууд (өгөгдөл). Асуулт бүр тайлан, шаардлага, нэхэмжлэлд хэрэгтэй үйл
@@ -21,6 +21,8 @@ export interface Question {
   unknownAllowed: boolean;
   /** Өөр асуултын хариу эдгээрийн нэг байвал л асууна */
   showIf?: { id: string; is: readonly string[] };
+  /** Энэ хаалганд асуухгүй (жишээ нь гэрээгээ оруулсан бол «бичгээр гэрээ байгуулсан уу») */
+  hideIn?: Door;
 }
 
 export const UNKNOWN = "Мэдэхгүй";
@@ -99,6 +101,7 @@ export const QUESTIONS: Record<ComplaintType, Question[]> = {
     q("contract", "Хөдөлмөрийн гэрээ бичгээр байгуулсан уу?", "choice", {
       required: true,
       unknownAllowed: false,
+      hideIn: "signed",
       options: ["Бичгээр байгуулсан", "Бичгээр байгуулаагүй", UNKNOWN],
     }),
     q("status", "Одоо ажиллаж байгаа юу?", "choice", {
@@ -163,7 +166,32 @@ export const QUESTIONS: Record<ComplaintType, Question[]> = {
     q("amount", "Холбогдох мөнгөн дүн", "money"),
     ...CONTACTED,
   ],
+  purchase: [
+    q("object", "Юу худалдан авсан бэ?", "choice", {
+      required: true,
+      unknownAllowed: false,
+      options: ["Захиалгат орон сууц", "Бэлэн орон сууц, байшин", "Газар", "Машин", "Бусад"],
+    }),
+    q("price", "Гэрээний нийт үнэ хэд вэ?", "money", { required: true }),
+    q("paid", "Одоогоор хэдэн төгрөг төлсөн бэ?", "money", { required: true }),
+    q("dueDate", "Гэрээгээр хэзээ хүлээлгэж өгөх ёстой байсан бэ?", "date", { help: "Гэрээнд заасан огноо" }),
+    q("handed", "Хүлээж авсан уу?", "choice", { required: true, unknownAllowed: false, options: ["Хүлээж аваагүй", "Хүлээж авсан", "Хэсэгчлэн"] }),
+    PROBLEM("Гэрээнд 2026 оны 6 дугаар сард хүлээлгэж өгнө гэсэн ч одоог хүртэл өгөөгүй, мөнгөө буцааж өгөхгүй байна"),
+    ...CONTACTED,
+  ],
 };
+
+/**
+ * Гэрээ хийсэн хаалгад (signed) төрлийн асуултын өмнө. Заалтын дугаарыг мэдэхгүй бол хоосон — AI гэрээнээс өөрөө
+ * хайна (ишлэл бүр гэрээний тексттэй тулгагдана).
+ */
+export const CONTRACT_QUESTIONS: Question[] = [
+  q("contractDate", "Гэрээг хэзээ байгуулсан бэ?", "date", { required: true, help: "Гэрээн дээрх огноо" }),
+  q("contractClause", "Асуудал гэрээний аль заалттай холбоотой вэ?", "text", {
+    example: "4.2, 7.1 эсвэл «хүлээлгэж өгөх хугацаа»",
+    help: "Мэдэхгүй бол хоосон орхиорой — AI гэрээнээс өөрөө хайна",
+  }),
+];
 
 /** Төрөл бүрийн нотлох баримтын жагсаалт (сонгоход нэхэмжлэлийн хавсралт болно) */
 export const EVIDENCE: Record<ComplaintType, string[]> = {
@@ -176,8 +204,15 @@ export const EVIDENCE: Record<ComplaintType, string[]> = {
   insurance: ["Даатгалын гэрээ, полис", "Нөхөн төлбөрийн хүсэлт", "Даатгагчийн хариу", "Хохирлын зураг, акт", "Хохирлын үнэлгээ"],
   telecom: ["Төлбөрийн баримт, нэхэмжлэх", "Үйлчилгээний гэрээ", "Тасалдлын дэлгэцийн зураг", "Чат, дуудлагын бүртгэл"],
   other: ["Төлбөрийн баримт", "Дансны хуулга, гүйлгээний баримт", "Зураг, видео", "Чат, мессеж", "Гэрч"],
+  purchase: ["Төлбөрийн баримт, дансны хуулга", "Хүлээлгэн өгөх акт", "Зураг, видео", "Чат, захидал, и-мэйл", "Гэрч"],
 };
 
-export function visibleQuestions(type: ComplaintType, answers: Record<string, string>): Question[] {
-  return QUESTIONS[type].filter((x) => !x.showIf || x.showIf.is.includes(answers[x.showIf.id] ?? ""));
+/** Гэрээтэй хаалгад гэрээ өөрөө хавсралт болно — жагсаалтаас «… гэрээ» мөрүүдийг хасна */
+export function evidenceFor(type: ComplaintType, door: Door = "none"): string[] {
+  return door === "signed" ? EVIDENCE[type].filter((e) => !/гэрээ/iu.test(e)) : EVIDENCE[type];
+}
+
+export function visibleQuestions(type: ComplaintType, answers: Record<string, string>, door: Door = "none"): Question[] {
+  const all = door === "signed" ? [...CONTRACT_QUESTIONS, ...QUESTIONS[type]] : QUESTIONS[type];
+  return all.filter((x) => x.hideIn !== door && (!x.showIf || x.showIf.is.includes(answers[x.showIf.id] ?? "")));
 }

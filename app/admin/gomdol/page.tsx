@@ -20,6 +20,7 @@ const STATUS: Record<ComplaintStatus, string> = {
   PAID: "Төлсөн",
   WRITING: "Бичиж",
   NEEDS_REVISION: "Засуулах",
+  NEEDS_REUPLOAD: "Гэрээ дахин оруулах",
   DONE: "Дууссан",
   FAILED: "Амжилтгүй",
   EXPIRED: "Хугацаа дууссан",

@@ -7,8 +7,20 @@ import type { LawRef, VerifiedLawRef } from "@/lib/geree/types";
 import type { ComplaintInputV2 } from "@/lib/gomdol/v2/input";
 import type { ComplaintResultV2 } from "@/lib/gomdol/v2/types";
 
-export const COMPLAINT_TYPES = ["shop", "service", "work", "employment", "rental", "loan", "insurance", "telecom", "other"] as const;
+export const COMPLAINT_TYPES = ["shop", "service", "work", "employment", "rental", "loan", "insurance", "telecom", "other", "purchase"] as const;
 export type ComplaintType = (typeof COMPLAINT_TYPES)[number];
+
+/**
+ * Хаалга (2026-12-16): «none» — бичгээр гэрээгүй (/gomdol, 3-р хаалга), «signed» — гэрээ хийсэн, гэрээгээ оруулна
+ * (/margaan, 2-р хаалга). «purchase» (орон сууц, машин, газар) зөвхөн гэрээтэй хаалганд.
+ */
+export const DOORS = ["none", "signed"] as const;
+export type Door = (typeof DOORS)[number];
+
+export const DOOR_TYPES: Record<Door, ComplaintType[]> = {
+  none: COMPLAINT_TYPES.filter((t) => t !== "purchase"),
+  signed: [...COMPLAINT_TYPES],
+};
 
 export const COMPLAINT_TYPE_LABEL: Record<ComplaintType, string> = {
   shop: "Дэлгүүр, бараа",
@@ -20,6 +32,7 @@ export const COMPLAINT_TYPE_LABEL: Record<ComplaintType, string> = {
   insurance: "Даатгал",
   telecom: "Утас, интернэт",
   other: "Бусад",
+  purchase: "Орон сууц, машин, газар",
 };
 
 /** Маягтын товч тайлбар — ямар асуудал */
@@ -33,6 +46,7 @@ export const COMPLAINT_TYPE_HINT: Record<ComplaintType, string> = {
   insurance: "Нөхөн төлбөр, даатгалын гэрээ",
   telecom: "Утас, интернэт, кабелийн үйлчилгээ",
   other: "Дээрхэд ороогүй",
+  purchase: "Захиалгат орон сууц, байр, байшин, газар, машин худалдан авсан",
 };
 
 /** «Хэнд» талбарын жишээ — бодит брэнд нэр бичихгүй */
@@ -46,6 +60,7 @@ export const RECIPIENT_PLACEHOLDER: Record<ComplaintType, string> = {
   insurance: "Даатгалын компанийн нэр",
   telecom: "Үйлчилгээ үзүүлэгч компанийн нэр",
   other: "Байгууллага эсвэл хүний нэр",
+  purchase: "Барилгын компани, худалдагчийн нэр",
 };
 
 export const DEMANDS = ["refund", "replace", "repair", "discount", "pay", "compensation", "cancel", "perform", "reinstate", "other"] as const;
@@ -75,7 +90,15 @@ export const DEMANDS_FOR: Record<ComplaintType, Demand[]> = {
   insurance: ["pay", "compensation", "cancel", "other"],
   telecom: ["refund", "perform", "repair", "compensation", "cancel", "other"],
   other: ["refund", "pay", "compensation", "cancel", "perform", "other"],
+  purchase: ["refund", "perform", "compensation", "discount", "repair", "cancel", "other"],
 };
+
+/** Төрлөөс хамаарсан шаардлагын нэр (жишээ нь орон сууцанд «perform» нь үйлчилгээ биш, хүлээлгэн өгөх) */
+const DEMAND_LABEL_FOR: Partial<Record<ComplaintType, Partial<Record<Demand, string>>>> = {
+  purchase: { perform: "Гэрээгээ биелүүлж хүлээлгэж өгөх", repair: "Доголдлыг үнэгүй засуулах" },
+};
+
+export const demandLabel = (type: ComplaintType, d: Demand): string => DEMAND_LABEL_FOR[type]?.[d] ?? DEMAND_LABEL[d];
 
 export const LIMITS = { recipient: [2, 200], facts: [60, 4000], demandOther: [0, 300], evidence: [0, 500] } as const;
 
@@ -120,7 +143,7 @@ export function inputError(e: z.ZodError): string {
   return FIELD_ERROR[field] ?? "Маягтаа шалгаад дахин илгээнэ үү";
 }
 
-export const COMPLAINT_STATUSES = ["AWAITING_PAYMENT", "PAID", "WRITING", "NEEDS_REVISION", "DONE", "FAILED", "EXPIRED", "DELETED"] as const;
+export const COMPLAINT_STATUSES = ["AWAITING_PAYMENT", "PAID", "WRITING", "NEEDS_REVISION", "NEEDS_REUPLOAD", "DONE", "FAILED", "EXPIRED", "DELETED"] as const;
 export type ComplaintStatus = (typeof COMPLAINT_STATUSES)[number];
 
 export const DOC_TITLES = ["ГОМДОЛ", "ШААРДЛАГА"] as const;

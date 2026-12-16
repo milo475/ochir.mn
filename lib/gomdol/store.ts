@@ -1,5 +1,6 @@
-import type { Usage } from "@/lib/geree/types";
-import type { ComplaintInputAny, ComplaintResultAny, ComplaintStatus, ComplaintType } from "@/lib/gomdol/types";
+import type { StoredFile } from "@/lib/geree/store";
+import type { TranscriptPage, Usage } from "@/lib/geree/types";
+import type { ComplaintInputAny, ComplaintResultAny, ComplaintStatus, ComplaintType, Door } from "@/lib/gomdol/types";
 
 /** Гомдлын бичлэг (DB). Нэр, утас хадгалахгүй — тэдгээр нь зөвхөн хөтөч дээр. */
 export interface ComplaintRecord {
@@ -9,6 +10,14 @@ export interface ComplaintRecord {
   type: ComplaintType;
   status: ComplaintStatus;
   priceMnt: number;
+  /** «signed» — гэрээ хийсэн хаалга (гэрээний файл, transcript-тэй) */
+  door: Door;
+  /** Гэрээний хуудасны тоо (signed) */
+  pageCount: number;
+  /** Гэрээг дахин оруулах нэг удаагийн боломж ашигласан эсэх */
+  reuploadUsed: boolean;
+  /** Гэрээний уншилт (signed) — 30 хоногийн дараа, устгахад null */
+  transcript: TranscriptPage[] | null;
   /** Хэрэглэгчийн бичсэн мэдээлэл — хугацаа дуусахад, устгахад null */
   input: ComplaintInputAny | null;
   wirePaymentId: string | null;
@@ -36,7 +45,13 @@ export interface CreateComplaintInput {
   tokenHash: string;
   type: ComplaintType;
   priceMnt: number;
-  input: ComplaintInputAny;
+  input: ComplaintInputAny | null;
+  door?: Door;
+  pageCount?: number;
+  /** Гэрээний зураг/PDF — уншилт дуусмагц устгана */
+  files?: StoredFile[];
+  /** Админ туршилт: гэрээний текстийг шууд (уншилтгүй) */
+  transcript?: TranscriptPage[] | null;
   test?: boolean;
   status?: ComplaintStatus;
 }
@@ -53,6 +68,9 @@ export interface GomdolStore {
   listUnpaidOlderThan(t: Date): Promise<ComplaintRecord[]>;
   /** DONE, FAILED эсвэл NEEDS_REVISION, doneAt/updatedAt < t — 30 хоногийн дараа устгана */
   listDoneOlderThan(t: Date): Promise<ComplaintRecord[]>;
-  /** Админд — input/result-гүй */
+  /** Админд — input/result/transcript-гүй */
   listRecent(limit: number): Promise<ComplaintRecord[]>;
+  files(id: string): Promise<StoredFile[]>;
+  replaceFiles(id: string, files: StoredFile[]): Promise<void>;
+  deleteFiles(id: string): Promise<void>;
 }

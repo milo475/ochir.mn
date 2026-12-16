@@ -1,13 +1,14 @@
 import { Prisma } from "@prisma/client";
 import type { Complaint, PrismaClient } from "@prisma/client";
-import type { Usage } from "@/lib/geree/types";
+import type { StoredFile, StoredMime } from "@/lib/geree/store";
+import type { TranscriptPage, Usage } from "@/lib/geree/types";
 import type { ComplaintPatch, ComplaintRecord, GomdolStore } from "@/lib/gomdol/store";
-import type { ComplaintInputAny, ComplaintResultAny, ComplaintStatus, ComplaintType } from "@/lib/gomdol/types";
+import type { ComplaintInputAny, ComplaintResultAny, ComplaintStatus, ComplaintType, Door } from "@/lib/gomdol/types";
 
 /** Сайтын Postgres (Prisma) — production adapter */
 
 const jsonOrNull = (v: unknown) => (v === null ? Prisma.DbNull : (v as Prisma.InputJsonValue));
-const JSON_FIELDS = new Set(["input", "result", "usage"]);
+const JSON_FIELDS = new Set(["input", "result", "usage", "transcript"]);
 
 function toRecord(c: Complaint): ComplaintRecord {
   return {
@@ -16,6 +17,10 @@ function toRecord(c: Complaint): ComplaintRecord {
     type: c.type as ComplaintType,
     status: c.status as ComplaintStatus,
     priceMnt: c.priceMnt,
+    door: (c.door === "signed" ? "signed" : "none") as Door,
+    pageCount: c.pageCount,
+    reuploadUsed: c.reuploadUsed,
+    transcript: (c.transcript as unknown as TranscriptPage[] | null) ?? null,
     input: (c.input as unknown as ComplaintInputAny | null) ?? null,
     wirePaymentId: c.wirePaymentId,
     wireCheckedAt: c.wireCheckedAt,
@@ -43,7 +48,8 @@ function toData(patch: ComplaintPatch): Prisma.ComplaintUpdateInput {
   return d as Prisma.ComplaintUpdateInput;
 }
 
-const ENDED: ComplaintStatus[] = ["DONE", "FAILED", "NEEDS_REVISION"];
+const ENDED: ComplaintStatus[] = ["DONE", "FAILED", "NEEDS_REVISION", "NEEDS_REUPLOAD"];
+const fileRow = (f: StoredFile) => ({ index: f.index, mime: f.mime, bytes: Buffer.from(f.bytes), size: f.bytes.byteLength });
 
 function storeFor(prisma: PrismaClient): GomdolStore {
   return {
@@ -55,8 +61,12 @@ function storeFor(prisma: PrismaClient): GomdolStore {
           type: i.type,
           status: i.status ?? "AWAITING_PAYMENT",
           priceMnt: i.priceMnt,
-          input: i.input as unknown as Prisma.InputJsonValue,
+          door: i.door ?? "none",
+          pageCount: i.pageCount ?? 0,
+          input: i.input === null ? Prisma.DbNull : (i.input as unknown as Prisma.InputJsonValue),
+          transcript: i.transcript ? (i.transcript as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
           test: i.test ?? false,
+          ...(i.files?.length ? { files: { create: i.files.map(fileRow) } } : {}),
         },
       });
       return toRecord(c);
@@ -99,8 +109,21 @@ function storeFor(prisma: PrismaClient): GomdolStore {
       return rows.map(toRecord);
     },
     async listRecent(limit) {
-      const rows = await prisma.complaint.findMany({ orderBy: { createdAt: "desc" }, take: limit, omit: { input: true, result: true } });
-      return rows.map((r) => toRecord({ ...r, input: null, result: null } as Complaint));
+      const rows = await prisma.complaint.findMany({ orderBy: { createdAt: "desc" }, take: limit, omit: { input: true, result: true, transcript: true } });
+      return rows.map((r) => toRecord({ ...r, input: null, result: null, transcript: null } as Complaint));
+    },
+    async files(id) {
+      const rows = await prisma.complaintFile.findMany({ where: { complaintId: id }, orderBy: { index: "asc" } });
+      return rows.map((r): StoredFile => ({ index: r.index, mime: r.mime as StoredMime, bytes: new Uint8Array(r.bytes) }));
+    },
+    async replaceFiles(id, files) {
+      await prisma.$transaction([
+        prisma.complaintFile.deleteMany({ where: { complaintId: id } }),
+        prisma.complaintFile.createMany({ data: files.map((f) => ({ complaintId: id, ...fileRow(f) })) }),
+      ]);
+    },
+    async deleteFiles(id) {
+      await prisma.complaintFile.deleteMany({ where: { complaintId: id } });
     },
   };
 }
@@ -121,5 +144,8 @@ export function prismaGomdolStore(source: () => Promise<PrismaClient>): GomdolSt
     listUnpaidOlderThan: m("listUnpaidOlderThan"),
     listDoneOlderThan: m("listDoneOlderThan"),
     listRecent: m("listRecent"),
+    files: m("files"),
+    replaceFiles: m("replaceFiles"),
+    deleteFiles: m("deleteFiles"),
   };
 }

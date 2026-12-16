@@ -1,10 +1,12 @@
+import type { StoredFile } from "@/lib/geree/store";
 import type { ComplaintPatch, ComplaintRecord, CreateComplaintInput, GomdolStore } from "@/lib/gomdol/store";
 
-const ENDED = new Set(["DONE", "FAILED", "NEEDS_REVISION"]);
+const ENDED = new Set(["DONE", "FAILED", "NEEDS_REVISION", "NEEDS_REUPLOAD"]);
 
 /** Тест, локал туршилтад — процессын санах ойд. Production-д хэрэглэхгүй. */
 export function memoryGomdolStore(clock: () => Date = () => new Date()): GomdolStore {
   const rows = new Map<string, ComplaintRecord>();
+  const files = new Map<string, StoredFile[]>();
   const copy = <T>(x: T): T => structuredClone(x);
   const must = (id: string) => {
     const c = rows.get(id);
@@ -21,6 +23,10 @@ export function memoryGomdolStore(clock: () => Date = () => new Date()): GomdolS
         type: i.type,
         status: i.status ?? "AWAITING_PAYMENT",
         priceMnt: i.priceMnt,
+        door: i.door ?? "none",
+        pageCount: i.pageCount ?? 0,
+        reuploadUsed: false,
+        transcript: copy(i.transcript ?? null),
         input: copy(i.input),
         wirePaymentId: null,
         wireCheckedAt: null,
@@ -38,6 +44,7 @@ export function memoryGomdolStore(clock: () => Date = () => new Date()): GomdolS
         doneAt: null,
       };
       rows.set(i.id, rec);
+      files.set(i.id, copy(i.files ?? []));
       return copy(rec);
     },
     async getById(id) {
@@ -79,7 +86,16 @@ export function memoryGomdolStore(clock: () => Date = () => new Date()): GomdolS
       return [...rows.values()]
         .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
         .slice(0, limit)
-        .map((c) => ({ ...copy(c), input: null, result: null }));
+        .map((c) => ({ ...copy(c), input: null, result: null, transcript: null }));
+    },
+    async files(id) {
+      return copy(files.get(id) ?? []);
+    },
+    async replaceFiles(id, f) {
+      files.set(id, copy(f));
+    },
+    async deleteFiles(id) {
+      files.set(id, []);
     },
   };
 }

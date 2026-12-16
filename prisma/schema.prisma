@@ -106,6 +106,12 @@ model Complaint {
   type          String
   status        String
   priceMnt      Int
+  /// "none" — бичгээр гэрээгүй (/gomdol), "signed" — гэрээ хийсэн, гэрээгээ оруулсан (/margaan)
+  door          String          @default("none")
+  pageCount     Int             @default(0)
+  reuploadUsed  Boolean         @default(false)
+  /// Гэрээний уншилт (signed) — 30 хоногийн дараа устна
+  transcript    Json?
   input         Json?
   wirePaymentId String?   @unique
   wireCheckedAt DateTime?
@@ -121,6 +127,20 @@ model Complaint {
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
   doneAt        DateTime?
+  files         ComplaintFile[]
 
   @@index([status, createdAt])
+}
+
+/// «Гэрээ хийсэн» хаалганы гэрээний зураг/PDF — уншилт дуусмагц устгана
+model ComplaintFile {
+  id          String    @id @default(cuid())
+  complaintId String
+  complaint   Complaint @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+  index       Int
+  mime        String
+  bytes       Bytes
+  size        Int
+
+  @@unique([complaintId, index])
 }

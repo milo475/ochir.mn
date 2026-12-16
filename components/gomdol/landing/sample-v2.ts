@@ -22,6 +22,7 @@ const Q2 = "Чанарын шаардлага хангаагүй бараа бо
 
 export const SAMPLE_V2_INPUT: ComplaintInputV2 = {
   v: 2,
+  door: "none",
   type: "shop",
   party: { name: "Гэрэлт Электроникс ХХК", kind: "org", district: "Баянзүрх", address: "Баянзүрх дүүрэг, 26-р хороо, Энхтайвны өргөн чөлөө 50", regNo: "", phone: "" },
   answers: {},

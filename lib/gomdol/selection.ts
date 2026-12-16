@@ -1,5 +1,5 @@
-import { GENERAL } from "@/lib/geree/laws/selection";
-import type { ComplaintType } from "@/lib/gomdol/types";
+import { GENERAL, RELEVANT_ARTICLES } from "@/lib/geree/laws/selection";
+import { DOOR_TYPES, type ComplaintType, type Door } from "@/lib/gomdol/types";
 
 /**
  * Гомдлын төрөл бүрт AI-д өгөх хуулийн зүйлс (legalinfo.mn-ийн гарчгаар 2026-12-15-нд сонгосон).
@@ -71,6 +71,14 @@ export const GOMDOL_ARTICLES: Record<ComplaintType, string[]> = {
   insurance: [...GENERAL, ...LIMITATION, ...INSURANCE_IH, ...DT],
   telecom: [...GENERAL, ...LIMITATION, ...HHT, ...HEHT],
   other: [...GENERAL, ...LIMITATION, ...HEHT],
+  /**
+   * Зөвхөн гэрээ хийсэн хаалгад (2026-12-16): захиалгат орон сууц (худалдах + ажил гүйцэтгэх, ЗГ-ын 406),
+   * бэлэн байр/газар (нотариат, бүртгэл, худалдах, зээлээр худалдах), машин — гэрээ шалгагчийн сонголтоос.
+   * ЗГ-ын 406 тогтоол (зүйлгүй, «flat») бичгийн ишлэлийн хэлбэрт тохирохгүй тул энд оруулахгүй.
+   */
+  purchase: [
+    ...new Set([...GENERAL, ...LIMITATION, ...RELEVANT_ARTICLES.apartment, ...RELEVANT_ARTICLES.property, ...RELEVANT_ARTICLES.vehicle, ...HEHT]),
+  ].filter((id) => !id.startsWith("ZG406-")),
 };
 
 /**
@@ -80,6 +88,7 @@ export const GOMDOL_ARTICLES: Record<ComplaintType, string[]> = {
  */
 export const PROCEDURE_ARTICLES = ["IHSH-14", "IHSH-62", "IHSH-65", "IHSH-75¹"];
 
-export function gomdolRequiredIds(): string[] {
-  return [...new Set(Object.values(GOMDOL_ARTICLES).flat())];
+/** Хаалганы бүх төрөлд хэрэгтэй зүйлс — хаалга 3 (none) нээлттэй эсэх зөвхөн өөрийн төрлүүдээр */
+export function gomdolRequiredIds(door: Door = "none"): string[] {
+  return [...new Set(DOOR_TYPES[door].flatMap((t) => GOMDOL_ARTICLES[t]))];
 }

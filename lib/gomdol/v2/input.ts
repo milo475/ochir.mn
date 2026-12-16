@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { numbersIn } from "@/lib/gomdol/verify";
-import { COMPLAINT_TYPES, DEMANDS, DEMANDS_FOR, type ComplaintType, type Demand } from "@/lib/gomdol/types";
+import { COMPLAINT_TYPES, DEMANDS, DEMANDS_FOR, DOOR_TYPES, DOORS, type ComplaintType, type Demand } from "@/lib/gomdol/types";
 import { UB_DISTRICTS } from "@/lib/gomdol/v2/courts";
-import { EVIDENCE, LIMITS_V2, QUESTIONS, UNKNOWN, YES_NO, visibleQuestions, type Question } from "@/lib/gomdol/v2/questions";
+import { CONTRACT_QUESTIONS, LIMITS_V2, QUESTIONS, UNKNOWN, YES_NO, evidenceFor, visibleQuestions, type Question } from "@/lib/gomdol/v2/questions";
 
 /**
  * Гомдол v2-ийн серверт илгээх оролт. Хувийн мэдээлэл (нэр, регистр, хаяг, утас) энд БАЙХГҮЙ — zod үл мэдэгдэх
@@ -56,6 +56,7 @@ export const complaintInputV2Z = z
   .object({
     v: z.literal(2),
     type: z.enum(COMPLAINT_TYPES),
+    door: z.enum(DOORS).default("none"),
     party: z.object({
       name: text(200).pipe(z.string().min(2)),
       kind: z.enum(["org", "person"]),
@@ -75,7 +76,11 @@ export const complaintInputV2Z = z
     followUps: z.array(z.object({ q: text(300).pipe(z.string().min(1)), a: text(1000) })).max(5).default([]),
   })
   .superRefine((v, ctx) => {
-    const visible = visibleQuestions(v.type, v.answers);
+    if (!DOOR_TYPES[v.door].includes(v.type)) {
+      ctx.addIssue({ code: "custom", path: ["type"], message: "door" });
+      return;
+    }
+    const visible = visibleQuestions(v.type, v.answers, v.door);
     for (const qn of visible) {
       const raw = v.answers[qn.id] ?? "";
       if (!clean(raw)) {
@@ -89,11 +94,11 @@ export const complaintInputV2Z = z
     const ids = v.demands.map((d) => d.id);
     if (new Set(ids).size !== ids.length || ids.some((d) => !DEMANDS_FOR[v.type].includes(d))) ctx.addIssue({ code: "custom", path: ["demands"], message: "type" });
     if (ids.includes("other") && !v.demandOther) ctx.addIssue({ code: "custom", path: ["demandOther"], message: "empty" });
-    if (v.evidence.some((e) => !EVIDENCE[v.type].includes(e))) ctx.addIssue({ code: "custom", path: ["evidence"], message: "list" });
+    if (v.evidence.some((e) => !evidenceFor(v.type, v.door).includes(e))) ctx.addIssue({ code: "custom", path: ["evidence"], message: "list" });
   })
   .transform((v) => {
     const answers: Record<string, string> = {};
-    for (const qn of visibleQuestions(v.type, v.answers)) {
+    for (const qn of visibleQuestions(v.type, v.answers, v.door)) {
       const raw = v.answers[qn.id] ?? "";
       const n = clean(raw) ? normalizeAnswer(qn, raw) : null;
       if (n !== null) answers[qn.id] = n;
@@ -120,7 +125,7 @@ export function inputErrorV2(e: z.ZodError, type?: ComplaintType): string {
   const issue = e.issues[0];
   const [step, id] = (issue?.path ?? []).map(String);
   if (step === "answers" && id) {
-    const qn = type ? QUESTIONS[type].find((x) => x.id === id) : undefined;
+    const qn = type ? [...CONTRACT_QUESTIONS, ...QUESTIONS[type]].find((x) => x.id === id) : undefined;
     const what = qn ? `«${qn.label}»` : "Асуулт";
     return issue?.message === "format" ? `${what} — хариултын хэлбэр буруу байна` : `${what} асуултад хариулна уу`;
   }
