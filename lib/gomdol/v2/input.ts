@@ -30,7 +30,7 @@ export function parseMoney(s: string): number | null {
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Хариуг асуултын төрлөөр шалгаж, хэвшүүлнэ; алдаатай бол null */
-function normalizeAnswer(qn: Question, raw: string): string | null {
+export function normalizeAnswer(qn: Question, raw: string): string | null {
   const v = clean(raw);
   if (v === UNKNOWN) return qn.unknownAllowed ? UNKNOWN : null;
   switch (qn.kind) {

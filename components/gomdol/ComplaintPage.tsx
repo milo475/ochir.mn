@@ -9,6 +9,8 @@ import { isV2Input, isV2Result, type ComplaintStatus } from "@/lib/gomdol/types"
 import { messengerUrl, phone, phoneHref } from "@/lib/site";
 import { ComplaintForm } from "./ComplaintForm";
 import { LetterView } from "./LetterView";
+import { ResultV2 } from "./v2/ResultV2";
+import { Wizard } from "./v2/Wizard";
 import { forgetComplaint, saveComplaint } from "./storage";
 
 const POLLING: ComplaintStatus[] = ["AWAITING_PAYMENT", "PAID", "WRITING"];
@@ -111,6 +113,7 @@ export function ComplaintPage({ token, initial }: { token: string; initial: Comp
 
   const running = v.status === "PAID" || v.status === "WRITING";
   const v1Input = isV2Input(v.input) ? null : v.input;
+  const v2Input = isV2Input(v.input) ? v.input : null;
   const title =
     v.status === "DONE" ? "Таны гомдол бэлэн" : v.status === "NEEDS_REVISION" ? "Мэдээллээ засна уу" : v.status === "AWAITING_PAYMENT" ? "Төлбөр төлөх" : "Гомдол бичих";
 
@@ -126,7 +129,11 @@ export function ComplaintPage({ token, initial }: { token: string; initial: Comp
 
       {v.status === "AWAITING_PAYMENT" && (
         <section className="card space-y-4 p-5 sm:p-6">
-          <p className="text-[15px] leading-relaxed">Төлбөр төлмөгц AI гомдлыг тань бичиж эхэлнэ — ихэвчлэн 1–3 минут.</p>
+          <p className="text-[15px] leading-relaxed">
+            {v2Input
+              ? "Төлбөр төлмөгц AI тайлан, шаардлага, нэхэмжлэлийг тань бичиж эхэлнэ — ихэвчлэн 2–4 минут."
+              : "Төлбөр төлмөгц AI гомдлыг тань бичиж эхэлнэ — ихэвчлэн 1–3 минут."}
+          </p>
           <p className="text-2xl font-bold">{priceText(v.priceMnt)}</p>
           <button type="button" className="btn-primary w-full sm:w-auto" onClick={pay} disabled={busy}>
             {busy ? "Нээж байна…" : "QPay эсвэл банкны аппаар төлөх"}
@@ -137,8 +144,8 @@ export function ComplaintPage({ token, initial }: { token: string; initial: Comp
 
       {running && (
         <section className="card p-5 sm:p-6" role="status">
-          <p className="text-[17px] font-semibold">Гомдлыг тань бичиж байна…</p>
-          <p className="mt-1 text-[15px] text-muted">Ихэвчлэн 1–3 минут. Хуудсаа хааж болно — энэ линкээр дараа нь орж үзнэ.</p>
+          <p className="text-[17px] font-semibold">{v2Input ? "Тайлан, шаардлага, нэхэмжлэлийг бичиж байна…" : "Гомдлыг тань бичиж байна…"}</p>
+          <p className="mt-1 text-[15px] text-muted">Ихэвчлэн {v2Input ? "2–4" : "1–3"} минут. Хуудсаа хааж болно — энэ линкээр дараа нь орж үзнэ.</p>
         </section>
       )}
 
@@ -149,10 +156,26 @@ export function ComplaintPage({ token, initial }: { token: string; initial: Comp
           </div>
           {v.revisionAvailable && (
             <div className="card p-5 sm:p-8">
-              <ComplaintForm priceMnt={v.priceMnt} mode="revise" token={token} initial={v1Input} onDone={() => void refresh()} />
+              {v2Input ? (
+                <Wizard priceMnt={v.priceMnt} mode="revise" token={token} initial={v2Input} onDone={() => void refresh()} />
+              ) : (
+                <ComplaintForm priceMnt={v.priceMnt} mode="revise" token={token} initial={v1Input} onDone={() => void refresh()} />
+              )}
             </div>
           )}
         </section>
+      )}
+
+      {v.status === "DONE" && isV2Result(v.result) && v2Input && (
+        <ResultV2
+          token={token}
+          result={v.result}
+          input={v2Input}
+          date={v.doneAt ?? v.createdAt}
+          priceMnt={v.priceMnt}
+          revisionAvailable={v.revisionAvailable}
+          onRevised={() => void refresh()}
+        />
       )}
 
       {v.status === "DONE" && v.result && !isV2Result(v.result) && (

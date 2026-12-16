@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ComplaintForm } from "@/components/gomdol/ComplaintForm";
+import { Wizard } from "@/components/gomdol/v2/Wizard";
 import { SavedComplaints } from "@/components/gomdol/SavedComplaints";
 import { getGomdolDeps } from "@/lib/gomdol/deps";
 import { gomdolOpen } from "@/lib/gomdol/service";
@@ -12,9 +13,11 @@ export default async function GomdolFormPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-8">
       <div>
-        <h1 className="text-[28px] font-bold leading-tight tracking-tight sm:text-4xl">Гомдол бичүүлэх</h1>
+        <h1 className="text-[28px] font-bold leading-tight tracking-tight sm:text-4xl">{d.v2 ? "Гомдол, нэхэмжлэл бичүүлэх" : "Гомдол бичүүлэх"}</h1>
         <p className="mt-3 text-[15px] leading-relaxed text-muted sm:text-base">
-          Юу болсноо энгийнээр бичээд төлбөрөө төлөхөд AI хуулийн үндэслэлтэй албан гомдол бэлдэнэ. Та уншаад, засаад өөрөө илгээнэ.{" "}
+          {d.v2
+            ? "Асуултад алхам алхмаар хариулаад төлбөрөө төлөхөд AI таны байдлыг тайлбарласан тайлан, эсрэг талд өгөх шаардлага, шүүхэд өгөх нэхэмжлэлийг бэлдэнэ. Та уншаад, нөхөөд өөрөө өгнө."
+            : "Юу болсноо энгийнээр бичээд төлбөрөө төлөхөд AI хуулийн үндэслэлтэй албан гомдол бэлдэнэ. Та уншаад, засаад өөрөө илгээнэ."}{" "}
           <Link href="/services/gomdol" className="link">
             Дэлгэрэнгүй
           </Link>
@@ -22,7 +25,7 @@ export default async function GomdolFormPage() {
       </div>
       {open ? (
         <div className="card p-5 sm:p-8">
-          <ComplaintForm priceMnt={d.priceMnt} />
+          {d.v2 ? <Wizard priceMnt={d.priceMnt} /> : <ComplaintForm priceMnt={d.priceMnt} />}
         </div>
       ) : (
         <div className="card p-5 sm:p-8" role="status">

@@ -1,0 +1,75 @@
+import { DRAFT_TTL_MS } from "@/lib/gomdol/draft";
+import { EMPTY_ME, type Me } from "@/lib/gomdol/v2/docs";
+
+/**
+ * Гомдол v2 — зөвхөн хөтөчид хадгалах зүйлс: алхам алхмын ноорог (30 хоног), нэхэмжлэгчийн мэдээлэл (Me),
+ * сонгосон шүүх. Сервер рүү хэзээ ч илгээгдэхгүй.
+ */
+
+export const ME_KEY = "ochir-gomdol-me";
+export const wizardKey = (token?: string) => (token ? `ochir-gomdol-v2-draft:${token}` : "ochir-gomdol-v2-draft");
+export const courtKey = (token: string) => `ochir-gomdol-court:${token}`;
+
+const str = (v: unknown) => (typeof v === "string" ? v.slice(0, 300) : "");
+
+export function loadMe(): Me {
+  try {
+    const v = JSON.parse(localStorage.getItem(ME_KEY) ?? "{}") as Record<string, unknown>;
+    return Object.fromEntries(Object.keys(EMPTY_ME).map((k) => [k, str(v[k])])) as unknown as Me;
+  } catch {
+    return { ...EMPTY_ME };
+  }
+}
+
+export function saveMe(me: Me): void {
+  try {
+    localStorage.setItem(ME_KEY, JSON.stringify(me));
+  } catch {
+    /* хувийн горим г.м. */
+  }
+}
+
+export function readWizard<T>(key: string, now = Date.now()): { step: number; state: T } | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(key) ?? "null") as { at?: number; step?: number; state?: T } | null;
+    if (!v || typeof v.at !== "number" || now - v.at > DRAFT_TTL_MS || !v.state) {
+      if (v) localStorage.removeItem(key);
+      return null;
+    }
+    return { step: typeof v.step === "number" ? v.step : 0, state: v.state };
+  } catch {
+    return null;
+  }
+}
+
+export function writeWizard<T>(key: string, step: number, state: T): void {
+  try {
+    localStorage.setItem(key, JSON.stringify({ at: Date.now(), step, state }));
+  } catch {
+    /* */
+  }
+}
+
+export function clearWizard(key: string): void {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    /* */
+  }
+}
+
+export function loadCourt(token: string): string {
+  try {
+    return localStorage.getItem(courtKey(token)) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+export function saveCourt(token: string, court: string): void {
+  try {
+    localStorage.setItem(courtKey(token), court);
+  } catch {
+    /* */
+  }
+}

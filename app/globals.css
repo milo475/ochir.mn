@@ -397,3 +397,53 @@ h3 {
     list-style: none;
   }
 }
+
+/* Гомдол v2 — нэхэмжлэл: талууд (62.1.2, 62.1.3), хэсгүүд, зүүлт */
+.doc-party {
+  margin-top: 1em;
+}
+.doc-party p {
+  text-indent: 0;
+}
+.doc-party dl {
+  margin-top: 0.2em;
+}
+.doc-kv {
+  display: grid;
+  grid-template-columns: minmax(8.5em, auto) 1fr;
+  gap: 0 0.6em;
+  padding-left: 2.5em;
+}
+.doc-kv dd {
+  overflow-wrap: anywhere;
+}
+.doc-section {
+  margin-top: 1.1em;
+  break-inside: auto;
+}
+.doc-section > h3 {
+  font-weight: 700;
+  break-after: avoid-page;
+}
+.doc-section ol {
+  padding-left: 2.5em;
+}
+.doc-footnote {
+  margin-top: 2.5em;
+  text-align: center;
+  font-size: 0.75em;
+  color: #555;
+}
+@container (max-width: 420px) {
+  .doc-kv {
+    display: block;
+    padding-left: 1em;
+  }
+  .doc-kv dt,
+  .doc-kv dd {
+    display: inline;
+  }
+  .doc-kv dt {
+    margin-right: 0.35em;
+  }
+}
