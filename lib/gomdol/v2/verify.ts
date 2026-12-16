@@ -149,9 +149,14 @@ export function verifyDraftV2(draft: RawDraftV2, input: ComplaintInputV2, articl
 
   // Нотлох баримт — «have» зөвхөн хүний жагсаасан баримт
   const listed = [...input.evidence, ...splitList(input.evidenceOther)].map((s) => normalizeForMatch(s));
+  // Жагсаалтын нэг мөрийг («Цалингийн хуудас, дансны хуулга») AI хувааж бичиж болно — хэсэг нь мөн хүлээгдэнэ
+  const isListed = (item: string) => {
+    const n = normalizeForMatch(item.trim());
+    return n.length >= 4 && listed.some((l) => l === n || l.includes(n) || n.includes(l));
+  };
   const have = draft.evidence.have
     .filter((h) => {
-      const ok = listed.includes(normalizeForMatch(h.item.trim()));
+      const ok = isListed(h.item);
       if (!ok) dropped.evidence += 1;
       return ok;
     })

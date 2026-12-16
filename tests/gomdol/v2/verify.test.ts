@@ -129,6 +129,26 @@ describe("verifyDraftV2", () => {
     expect(r.attachments).toEqual(["Хөдөлмөрийн гэрээ"]);
   });
 
+  it("нотлох баримт: жагсаалтын нэг мөрийг хуваасан хэсгийг хүлээн авна (Цалингийн хуудас, дансны хуулга)", async () => {
+    const e = complaintInputV2Z.parse({
+      ...raw,
+      type: "employment",
+      evidence: ["Цалингийн хуудас, дансны хуулга"],
+      evidenceOther: "",
+      demands: [{ id: "pay", amount: 3600000 }],
+      answers: { position: "Нярав", startDate: "2025-03-01", salary: "1200000", contract: "Бичгээр байгуулсан", status: "Ажиллаж байгаа", problem: "Цалин олгоогүй", commission: "Байхгүй", contacted: "Үгүй" },
+    });
+    const d = await draftFor(e, [HT154]);
+    d.evidence.have = [
+      { item: "Цалингийн хуудас", proves: "Цалингийн хэмжээг харуулна." },
+      { item: "Дансны хуулга", proves: "Цалин ороогүйг харуулна." },
+      { item: "Зохиосон гэрээ", proves: "x" },
+    ];
+    const r = verifyDraftV2(d, e, [HT154], PROC);
+    expect(r.evidence.have.map((h) => h.item)).toEqual(["Цалингийн хуудас", "Дансны хуулга"]);
+    expect(r.dropped.evidence).toBe(1);
+  });
+
   it("ISO огноо бичвэрт → «2026 оны 11 дүгээр сарын 3»", async () => {
     const d = await draftFor();
     d.summary = "Та 2026-11-03-нд угаалгын машин авсан.";
