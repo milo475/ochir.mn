@@ -1,5 +1,6 @@
 "use client";
 
+import { PRINT_A4_CSS, PrintStyle } from "@/components/PrintStyle";
 import { useEffect, useMemo, useState } from "react";
 import { CopyButton } from "@/components/geree/CopyButton";
 import { lawHeading } from "@/lib/geree/mn";
@@ -86,11 +87,7 @@ export function LetterView({ result, date }: { result: ComplaintResult; date: st
           </button>
         </div>
         {/* Хэвлэхэд A4, захын зай зүүн 30, баруун 15, дээд, доод 20 мм — зөвхөн энэ хуудсанд */}
-        <style>
-          {
-            "@media print { @page { size: A4; margin: 20mm 15mm 20mm 30mm; } main .container-page { padding: 0 !important; max-width: none !important; } main .space-y-6 > * { margin-top: 0 !important; } }"
-          }
-        </style>
+        <PrintStyle css={PRINT_A4_CSS} />
         <LetterDocument m={model} id="gomdol-letter" />
       </div>
 
