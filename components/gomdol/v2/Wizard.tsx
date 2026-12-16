@@ -526,7 +526,11 @@ function Review({ s, me, steps, go }: { s: WizardState; me: Me; steps: Step[]; g
     { title: "Хэнтэй", lines: [s.party.name, s.party.address || "Хаяг: бичээгүй", s.party.district && s.party.district !== "other" ? `${s.party.district} дүүрэг` : "Аймаг, сум эсвэл мэдэхгүй"], n: at((x) => x.key === "party") },
     ...steps
       .filter((x): x is Extract<Step, { key: "q" }> => x.key === "q")
-      .map((x) => ({ title: x.q.label, lines: [s.answers[x.q.id] ? (x.q.kind === "money" ? moneyText(s.answers[x.q.id]!) : s.answers[x.q.id]!) : "—"], n: at((y) => y === x) })),
+      .map((x) => {
+        const a = s.answers[x.q.id];
+        const shown = !a ? "—" : x.q.kind === "money" ? moneyText(a) : x.q.kind === "date" ? a.replace(/-/g, ".") : a;
+        return { title: x.q.label, lines: [shown], n: at((y) => y === x) };
+      }),
     { title: "Нотлох баримт", lines: [[...s.evidence, s.evidenceOther].filter(Boolean).join(", ") || "—"], n: at((x) => x.key === "evidence") },
     {
       title: "Юу хүсч байна",
