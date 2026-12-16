@@ -65,6 +65,23 @@ describe("complaintInputV2Z", () => {
     expect(complaintInputV2Z.safeParse({ ...base, answers: { ...base.answers, problem: UNKNOWN } }).success).toBe(false);
   });
 
+  it("«Мэдэхгүй» сонголт (комисс, гэрээ, баталгаа) болон заавал биш текстэд зөвшөөрнө; заавал текстэд «хариулна уу»", () => {
+    const emp = {
+      ...base,
+      type: "employment",
+      evidence: [],
+      demands: [{ id: "pay", amount: null }],
+      answers: { position: "Нярав", startDate: "2025-03-01", salary: "1200000", contract: UNKNOWN, status: "Ажиллаж байгаа", problem: "Цалин олгоогүй", commission: UNKNOWN, contacted: "Үгүй" },
+    };
+    expect(complaintInputV2Z.safeParse(emp).success).toBe(true);
+    expect(complaintInputV2Z.safeParse({ ...base, answers: { ...base.answers, warranty: UNKNOWN, branch: UNKNOWN } }).success).toBe(true);
+    const loan = { ...base, type: "loan", evidence: [], demands: [{ id: "refund", amount: 1 }], answers: { loanDate: "2026-08-15", amount: "5000000", contractNo: UNKNOWN, problem: "Шимтгэл", contacted: "Үгүй" } };
+    expect(complaintInputV2Z.parse(loan).answers.contractNo).toBe(UNKNOWN);
+    const p = complaintInputV2Z.safeParse({ ...base, answers: { ...base.answers, item: UNKNOWN } });
+    expect(p.success).toBe(false);
+    if (!p.success) expect(inputErrorV2(p.error, "shop")).toBe("«Юу худалдаж авсан бэ?» асуултад хариулна уу");
+  });
+
   it("далд асуултын хариуг хасна; огноо, сонголтын хэлбэр шалгана", () => {
     const r = complaintInputV2Z.parse({ ...base, answers: { ...base.answers, contacted: "Үгүй" } });
     expect(r.answers).not.toHaveProperty("contactedAnswer");

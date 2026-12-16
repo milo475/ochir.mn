@@ -32,7 +32,10 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 /** Хариуг асуултын төрлөөр шалгаж, хэвшүүлнэ; алдаатай бол null */
 export function normalizeAnswer(qn: Question, raw: string): string | null {
   const v = clean(raw);
-  if (v === UNKNOWN) return qn.unknownAllowed ? UNKNOWN : null;
+  // Сонголтын жагсаалтад «Мэдэхгүй» байж болно (комисс, гэрээ, баталгаа) — жагсаалтаар шалгана
+  if (qn.kind === "choice" || qn.kind === "yesno") return (qn.options ?? YES_NO).includes(v) ? v : null;
+  // Заавал биш асуултад «Мэдэхгүй» гэж бичсэнийг ч хүлээн авна
+  if (v === UNKNOWN) return qn.unknownAllowed || !qn.required ? UNKNOWN : null;
   switch (qn.kind) {
     case "date":
       return DATE.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) ? v : null;
@@ -40,9 +43,6 @@ export function normalizeAnswer(qn: Question, raw: string): string | null {
       const n = parseMoney(v);
       return n === null ? null : String(n);
     }
-    case "choice":
-    case "yesno":
-      return (qn.options ?? YES_NO).includes(v) ? v : null;
     case "text":
       return v.length <= LIMITS_V2.text ? v : null;
     case "long":
@@ -82,7 +82,8 @@ export const complaintInputV2Z = z
         if (qn.required) ctx.addIssue({ code: "custom", path: ["answers", qn.id], message: "required" });
         continue;
       }
-      if (normalizeAnswer(qn, raw) === null) ctx.addIssue({ code: "custom", path: ["answers", qn.id], message: "format" });
+      // Заавал асуултад «Мэдэхгүй» зөвшөөрөгдөөгүй бол «хариулна уу»
+      if (normalizeAnswer(qn, raw) === null) ctx.addIssue({ code: "custom", path: ["answers", qn.id], message: clean(raw) === UNKNOWN ? "required" : "format" });
     }
     if (!v.demands.length) ctx.addIssue({ code: "custom", path: ["demands"], message: "empty" });
     const ids = v.demands.map((d) => d.id);
