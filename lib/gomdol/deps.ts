@@ -15,9 +15,8 @@ import { prismaGomdolStore } from "@/lib/gomdol/store-prisma";
  * fake adapter-ууд зөвхөн GEREE_DEV_FAKES=1 үед (lib/geree/config.ts).
  */
 
-const unconfiguredAi: GomdolAi = {
-  write: () => Promise.reject(new AiOutputError("ANTHROPIC_API_KEY missing", { inputTokens: 0, outputTokens: 0 })),
-};
+const missingKey = () => Promise.reject(new AiOutputError("ANTHROPIC_API_KEY missing", { inputTokens: 0, outputTokens: 0 }));
+const unconfiguredAi: GomdolAi = { write: missingKey, writeV2: missingKey };
 
 const g = globalThis as unknown as { __gomdolDeps?: GomdolDeps };
 

@@ -212,6 +212,7 @@ describe("гомдол бичих — үйлчилгээ", () => {
   it("AI алдаа 3 удаа → FAILED, мэдэгдэнэ; админ дахин ажиллуулна", async () => {
     let calls = 0;
     const flaky: GomdolAi = {
+      ...fakeGomdolAi(),
       write: async (i) => {
         calls += 1;
         if (calls <= 3) throw new Error("boom");
