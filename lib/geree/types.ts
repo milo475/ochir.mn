@@ -49,7 +49,7 @@ export const CHECK_STATUSES = [
 ] as const;
 export type CheckStatus = (typeof CHECK_STATUSES)[number];
 
-export const LAW_CODES = ["IH", "HT", "HEHT", "ZG406", "DT", "HHT"] as const;
+export const LAW_CODES = ["IH", "HT", "HEHT", "ZG406", "DT", "HHT", "IHSH"] as const;
 export type LawCode = (typeof LAW_CODES)[number];
 
 export interface LawParagraph {

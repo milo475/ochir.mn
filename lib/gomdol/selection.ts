@@ -57,17 +57,28 @@ const HHT = ids("HHT", 8, 9, 24, 25, 26, 30, 31, 33);
  */
 const HT = ids("HT", 6, 7, 43, 54, ...seq(78, 83), 84, 91, 96, 99, 101, 104, 105, 110, 118, 119, 124, 127, 128, 135, ...seq(154, 158), 160, 161, 162);
 
+/** Хөөн хэлэлцэх ерөнхий, тусгай хугацаа (75), тоолох (76) — legalinfo.mn, 2026-12-16 */
+const LIMITATION = ids("IH", 75, 76);
+
 export const GOMDOL_ARTICLES: Record<ComplaintType, string[]> = {
-  shop: [...GENERAL, ...SALE, ...HEHT],
-  service: [...GENERAL, ...SERVICE, ...HEHT],
-  work: [...GENERAL, ...WORK, ...HEHT],
+  shop: [...GENERAL, ...LIMITATION, ...SALE, ...HEHT],
+  service: [...GENERAL, ...LIMITATION, ...SERVICE, ...HEHT],
+  work: [...GENERAL, ...LIMITATION, ...WORK, ...HEHT],
   employment: HT,
-  rental: [...GENERAL, ...RENTAL, ...HEHT],
-  loan: [...GENERAL, ...LOAN, ...HEHT],
-  insurance: [...GENERAL, ...INSURANCE_IH, ...DT],
-  telecom: [...GENERAL, ...HHT, ...HEHT],
-  other: [...GENERAL, ...HEHT],
+  // 298 — эд хөрөнгө хөлслөх гэрээний талуудын шаардлагын хөөн хэлэлцэх хугацаа
+  rental: [...GENERAL, ...LIMITATION, ...RENTAL, "IH-298", ...HEHT],
+  loan: [...GENERAL, ...LIMITATION, ...LOAN, ...HEHT],
+  insurance: [...GENERAL, ...LIMITATION, ...INSURANCE_IH, ...DT],
+  telecom: [...GENERAL, ...LIMITATION, ...HHT, ...HEHT],
+  other: [...GENERAL, ...LIMITATION, ...HEHT],
 };
+
+/**
+ * Нэхэмжлэлийн процессын зүйлс (ИХШХШТХ): харьяалал (14), нэхэмжлэлийн бүрдүүлбэр (62), хүлээн авахаас
+ * татгалзах (65), тусгайлсан журам (75¹). Код тайланд албан текстээр нь харуулна; санд байхгүй бол алгасна —
+ * гомдол нээлттэй эсэхэд (gomdolRequiredIds) нөлөөлөхгүй.
+ */
+export const PROCEDURE_ARTICLES = ["IHSH-14", "IHSH-62", "IHSH-65", "IHSH-75¹"];
 
 export function gomdolRequiredIds(): string[] {
   return [...new Set(Object.values(GOMDOL_ARTICLES).flat())];

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseLawHtml } from "@/lib/geree/laws/parse";
 import { requiredArticleIds } from "@/lib/geree/laws/selection";
-import { gomdolRequiredIds } from "@/lib/gomdol/selection";
+import { gomdolRequiredIds, PROCEDURE_ARTICLES } from "@/lib/gomdol/selection";
 import { LAW_SOURCES } from "@/lib/geree/laws/sources";
 import type { GereeStore } from "@/lib/geree/store";
 import type { LawArticleData, LawCode } from "@/lib/geree/types";
@@ -22,7 +22,7 @@ export function seedDevLibrary(store: GereeStore): void {
   }
   const byLaw = new Map<LawCode, LawArticleData[]>();
   // Гомдол бичих ч ижил санг хэрэглэнэ
-  for (const id of new Set([...requiredArticleIds(), ...gomdolRequiredIds()])) {
+  for (const id of new Set([...requiredArticleIds(), ...gomdolRequiredIds(), ...PROCEDURE_ARTICLES])) {
     const [code, number] = id.split("-") as [LawCode, string];
     const src = LAW_SOURCES.find((s) => s.code === code)!;
     const a: LawArticleData = real.get(id) ?? {

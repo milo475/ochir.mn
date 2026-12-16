@@ -82,3 +82,29 @@ describe("gomdolConfig", () => {
     expect(gomdolConfig({ GEREE_MODEL: "m2" }).model).toBe("m2");
   });
 });
+
+describe("v2: хуулийн сангийн нэмэлт (2026-12-16)", () => {
+  it("ИХШХШТХ (lawId 302) эх сурвалжид байна", async () => {
+    const { LAW_SOURCES } = await import("@/lib/geree/laws/sources");
+    const s = LAW_SOURCES.find((x) => x.code === "IHSH");
+    expect(s?.lawId).toBe("302");
+    expect(s?.minArticles).toBe(150);
+    expect(s?.url).toBe("https://legalinfo.mn/mn/detail?lawId=302");
+  });
+
+  it("хөөн хэлэлцэх хугацаа (ИХ 75, 76) — ажил олгогчоос бусад төрөлд; түрээсэд 298", () => {
+    expect(gomdolRequiredIds()).toContain("IH-75");
+    for (const t of COMPLAINT_TYPES.filter((x) => x !== "employment")) {
+      expect(GOMDOL_ARTICLES[t], t).toContain("IH-75");
+      expect(GOMDOL_ARTICLES[t], t).toContain("IH-76");
+    }
+    expect(GOMDOL_ARTICLES.employment).not.toContain("IH-75");
+    expect(GOMDOL_ARTICLES.rental).toContain("IH-298");
+  });
+
+  it("процессын зүйлс заавал биш — нээлттэй эсэхэд нөлөөлөхгүй", async () => {
+    const { PROCEDURE_ARTICLES } = await import("@/lib/gomdol/selection");
+    expect(PROCEDURE_ARTICLES).toEqual(["IHSH-14", "IHSH-62", "IHSH-65", "IHSH-75¹"]);
+    expect(gomdolRequiredIds().some((id) => id.startsWith("IHSH-"))).toBe(false);
+  });
+});
