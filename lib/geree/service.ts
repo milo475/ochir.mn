@@ -1,7 +1,8 @@
 import { tg } from "@/data/prices";
-import { AiOutputError, type GereeAi, type ReviewDecision, type TranscribeResult } from "@/lib/geree/ai";
+import { AiOutputError, type GereeAi, type ReviewDecision } from "@/lib/geree/ai";
 import { inForce } from "@/lib/geree/laws/in-force";
 import { articlesForBasis } from "@/lib/geree/laws/selection";
+import { PROBLEM, failedAfterReupload, transcriptProblem, type Problem } from "@/lib/geree/transcript";
 import { lawLibraryStatus, maybeAutoSync } from "@/lib/geree/laws/sync";
 import { pdfPageCount } from "@/lib/geree/pdf";
 import { priceForPages, type Pricing } from "@/lib/geree/price";
@@ -78,36 +79,13 @@ const MAX_ATTEMPTS = 3;
 /** Алдааны дараа дахин оролдох хүртэл: 1, 2 минут */
 const BACKOFF_MS = MINUTE;
 const CHECKOUT_BUCKET_MS = 10 * MINUTE;
-const MAX_UNREADABLE = 0.15;
-const MIN_WORDS = 20;
 const CLEANUP_EVERY_MS = HOUR;
 
 const RUNNABLE: CheckStatus[] = ["PAID", "READING", "ANALYZING"];
 const WIRE_DEAD = new Set(["canceled", "cancelled", "failed", "expired"]);
 const ZERO: Usage = { inputTokens: 0, outputTokens: 0 };
 
-type Problem = "language" | "notContract" | "unreadable" | "filesGone";
-const PROBLEM: Record<Problem, { ask: string; short: string }> = {
-  language: {
-    ask: "Гэрээний текст монгол хэл дээр биш байна. Одоогоор зөвхөн монгол хэлээрх гэрээ шалгана — монгол хувилбарыг нь оруулна уу.",
-    short: "монгол хэл дээр биш",
-  },
-  notContract: {
-    ask: "Оруулсан хуудсууд гэрээ биш юм шиг байна. Гэрээний хуудсуудаа дахин оруулна уу.",
-    short: "гэрээ биш",
-  },
-  unreadable: {
-    ask: "Зарим хэсэг тод уншигдсангүй. Гэрэлтэй газар, хуудсыг бүтнээр нь, тод зураг авч дахин оруулна уу.",
-    short: "тод уншигдахгүй",
-  },
-  filesGone: {
-    ask: "Файл хадгалах хугацаа дууссан тул гэрээгээ дахин оруулна уу.",
-    short: "файл устсан",
-  },
-};
 const FAILED_TECH = "Техникийн алдааны улмаас шалгалт дуусаагүй. Бид мэдэгдэл авсан — дахин ажиллуулах эсвэл төлбөрийг буцаана.";
-const failedAfterReupload = (p: Problem) =>
-  `Дахин оруулсан хуудсуудыг ч шалгаж чадсангүй (${PROBLEM[p].short}). Төлбөрөө буцаалгахын тулд бидэнтэй холбогдоно уу.`;
 
 const addUsage = (a: Usage, b: Usage): Usage => ({ inputTokens: a.inputTokens + b.inputTokens, outputTokens: a.outputTokens + b.outputTokens });
 const later = (d: GereeDeps, ms: number) => new Date(d.now().getTime() + ms);
@@ -338,15 +316,6 @@ export async function adminRetry(d: GereeDeps, id: string): Promise<boolean> {
 }
 
 // ───────────────────────── Ажил ─────────────────────────
-
-function transcriptProblem(t: TranscribeResult): Problem | null {
-  if (t.language !== "mn") return "language";
-  if (!t.isContract) return "notContract";
-  const words = t.pages.reduce((n, p) => n + p.text.split(/\s+/).filter(Boolean).length, 0);
-  const unreadable = t.pages.reduce((n, p) => n + p.unreadable, 0);
-  if (words < MIN_WORDS || unreadable / words > MAX_UNREADABLE) return "unreadable";
-  return null;
-}
 
 /** Нягтлалтын шийдвэрийг хэрэглээд, хууль дурдсан үндэслэлгүй зүйлсийг эцэслэн хасна */
 function applyReview(report: VerifiedReport, decisions: ReviewDecision[]): VerifiedReport {

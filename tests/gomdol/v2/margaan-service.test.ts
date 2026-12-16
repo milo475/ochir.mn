@@ -1,0 +1,155 @@
+import { describe, expect, it, vi } from "vitest";
+import { fakeAi, type GereeAi } from "@/lib/geree/ai";
+import type { StoredFile } from "@/lib/geree/store";
+import { memoryStore } from "@/lib/geree/store-memory";
+import type { LawArticleData, LawCode } from "@/lib/geree/types";
+import { fakeWire } from "@/lib/geree/wire";
+import { fakeGomdolAi } from "@/lib/gomdol/ai";
+import { PROCEDURE_ARTICLES, gomdolRequiredIds } from "@/lib/gomdol/selection";
+import { GomdolError, cleanup, createComplaint, deleteComplaint, gomdolOpen, jobsIdle, reuploadComplaint, revise, startPayment, viewByToken, type GomdolDeps } from "@/lib/gomdol/service";
+import { memoryGomdolStore } from "@/lib/gomdol/store-memory";
+import { complaintInputV2Z } from "@/lib/gomdol/v2/input";
+import type { ComplaintResultV2 } from "@/lib/gomdol/v2/types";
+
+function lawArticle(id: string): LawArticleData {
+  const [code, number] = id.split("-") as [LawCode, string];
+  const text = "Туршилтын хуулийн заалтын текст энд байна гэж үзье.";
+  return { id, lawCode: code, number, title: "Туршилт", paragraphs: [{ num: `${number}.1`, text, notes: [] }], text: `${number}.1.${text}`, sourceUrl: `https://legalinfo.mn/t/${id}` };
+}
+
+const jpg = (i: number): StoredFile => ({ index: i, mime: "image/jpeg", bytes: new Uint8Array([0xff, 0xd8, 0xff, i]) });
+
+async function setup(o: { contractAi?: Partial<GereeAi>; now?: Date } = {}) {
+  let now = o.now ?? new Date("2026-12-16T02:00:00Z");
+  const clock = () => now;
+  const laws = memoryStore(clock);
+  const byLaw = new Map<LawCode, LawArticleData[]>();
+  for (const id of [...gomdolRequiredIds("signed"), ...PROCEDURE_ARTICLES]) {
+    const a = lawArticle(id);
+    byLaw.set(a.lawCode, [...(byLaw.get(a.lawCode) ?? []), a]);
+  }
+  for (const [code, list] of byLaw) await laws.replaceLaw(code, { title: code, url: "u", syncedAt: now }, list);
+  const transcribe = vi.fn(fakeAi().transcribe);
+  const review = vi.fn(fakeAi().review);
+  const d: GomdolDeps = {
+    store: memoryGomdolStore(clock),
+    laws,
+    ai: fakeGomdolAi(),
+    wire: fakeWire(),
+    now: clock,
+    notify: vi.fn(async () => undefined),
+    siteUrl: "https://ochirservice.com",
+    priceMnt: 15000,
+    configured: true,
+    enabled: true,
+    contractAi: { transcribe, review, ...o.contractAi },
+    signedPriceMnt: 25000,
+    margaanEnabled: true,
+  };
+  return { d, transcribe, review, advance: (ms: number) => (now = new Date(now.getTime() + ms)) };
+}
+
+const signed = complaintInputV2Z.parse({
+  v: 2,
+  type: "rental",
+  door: "signed",
+  party: { name: "Б.Болд", kind: "person", district: "Баянгол" },
+  answers: { contractDate: "2025-12-01", what: "2 өрөө байр", rent: "800000", problem: "Барьцааг буцааж өгөхгүй байна", contacted: "Үгүй" },
+  evidence: [],
+  demands: [{ id: "refund", amount: 800000 }],
+});
+
+const unreadable: Partial<GereeAi> = {
+  transcribe: async () => ({ pages: [{ page: 1, text: "[уншигдахгүй] [уншигдахгүй]", unreadable: 2 }], language: "mn", isContract: true, usage: { inputTokens: 1, outputTokens: 1 } }),
+};
+
+describe("хаалга 2 — үйлчилгээ", () => {
+  it("гэрээ унших → бичих → DONE: 25 000₮, гэрээний заалттай, файл устсан, transcript хадгалсан", async () => {
+    const { d, transcribe } = await setup();
+    const { id, token, priceMnt } = await createComplaint(d, { input: signed, files: [jpg(0), jpg(1)], pageCount: 2, test: true });
+    expect(priceMnt).toBe(25000);
+    await jobsIdle();
+    const v = (await viewByToken(d, token))!;
+    expect(v.status).toBe("DONE");
+    expect(v.door).toBe("signed");
+    expect(transcribe).toHaveBeenCalledTimes(1);
+    const r = v.result as ComplaintResultV2;
+    expect(r.contract?.terms.length).toBeGreaterThan(0);
+    expect(r.attachments[0]).toBe("Гэрээний хуулбар");
+    expect(await d.store.files(id)).toEqual([]);
+    expect((await d.store.getById(id))!.transcript?.length).toBeGreaterThan(0);
+  });
+
+  it("«ТЕСТ_ЗӨРЧИЛ» → зөрчлийг нягтална (review), drop бол хасагдана", async () => {
+    const { d, review } = await setup({ contractAi: { review: async (i) => ({ decisions: i.findings.map((f) => ({ findingId: f.id, action: "drop" as const })), usage: { inputTokens: 0, outputTokens: 0 } }) } });
+    const input = { ...signed, answers: { ...signed.answers, problem: "ТЕСТ_ЗӨРЧИЛ барьцаа" } };
+    const { token } = await createComplaint(d, { input, files: [jpg(0)], pageCount: 1, test: true });
+    await jobsIdle();
+    const r = (await viewByToken(d, token))!.result as ComplaintResultV2;
+    expect(review).not.toHaveBeenCalled(); // override-оор солигдсон
+    expect(r.contract?.conflicts).toEqual([]);
+    expect(r.contract?.dropped.conflicts).toBeGreaterThan(0);
+  });
+
+  it("уншигдахгүй → NEEDS_REUPLOAD (файл устна) → дахин оруулах → DONE; дахин бүтэлгүйтвэл FAILED", async () => {
+    const ok = await setup({ contractAi: unreadable });
+    const a = await createComplaint(ok.d, { input: signed, files: [jpg(0)], pageCount: 1, test: true });
+    await jobsIdle();
+    let v = (await viewByToken(ok.d, a.token))!;
+    expect(v.status).toBe("NEEDS_REUPLOAD");
+    expect(v.reuploadAvailable).toBe(true);
+    expect(v.message).toMatch(/тод/);
+    expect(await ok.d.store.files(a.id)).toEqual([]);
+    ok.d.contractAi = { transcribe: fakeAi().transcribe, review: fakeAi().review };
+    await reuploadComplaint(ok.d, a.token, [jpg(1)], 1);
+    await jobsIdle();
+    expect((await viewByToken(ok.d, a.token))!.status).toBe("DONE");
+
+    const bad = await setup({ contractAi: unreadable });
+    const b = await createComplaint(bad.d, { input: signed, files: [jpg(0)], pageCount: 1, test: true });
+    await jobsIdle();
+    await reuploadComplaint(bad.d, b.token, [jpg(3)], 1);
+    await jobsIdle();
+    v = (await viewByToken(bad.d, b.token))!;
+    expect(v.status).toBe("FAILED");
+    expect(v.message).toMatch(/буцаалгах/);
+    await expect(reuploadComplaint(bad.d, b.token, [jpg(4)], 1)).rejects.toBeInstanceOf(GomdolError);
+  });
+
+  it("засвар: transcript хадгалагдана, дахин уншихгүй; хаалга солигдохгүй", async () => {
+    const { d, transcribe } = await setup();
+    const { id, token } = await createComplaint(d, { input: signed, files: [jpg(0)], pageCount: 1, test: true });
+    await jobsIdle();
+    await revise(d, token, { ...signed, door: "none", answers: { ...signed.answers, problem: "Барьцаа 800 000 төгрөгийг буцаахгүй" } });
+    await jobsIdle();
+    const c = (await d.store.getById(id))!;
+    expect(c.status).toBe("DONE");
+    expect(c.door).toBe("signed");
+    expect((c.input as typeof signed).door).toBe("signed");
+    expect(transcribe).toHaveBeenCalledTimes(1);
+  });
+
+  it("устгах, хугацаа дуусах — файл ба transcript устна; төлбөрийн тайлбар", async () => {
+    const { d, advance } = await setup();
+    const a = await createComplaint(d, { input: signed, files: [jpg(0)], pageCount: 1 });
+    const { url } = await startPayment(d, a.token);
+    expect(url).toContain("dev-pay");
+    const pi = await d.wire.retrievePaymentIntent((await d.store.getById(a.id))!.wirePaymentId!);
+    expect(pi.amount).toBe(25000);
+    expect(await deleteComplaint(d, a.token)).toBe(true);
+    expect(await d.store.files(a.id)).toEqual([]);
+    const b = await createComplaint(d, { input: signed, files: [jpg(0)], pageCount: 1 });
+    advance(25 * 3600_000);
+    await cleanup(d);
+    expect((await d.store.getById(b.id))!.status).toBe("EXPIRED");
+    expect(await d.store.files(b.id)).toEqual([]);
+  });
+
+  it("нээлттэй эсэх: хаалга 2 MARGAAN_ENABLED-тэй л; хаалга 3 өөрчлөгдөхгүй", async () => {
+    const { d } = await setup();
+    expect((await gomdolOpen(d, "signed")).open).toBe(true);
+    d.margaanEnabled = false;
+    expect(await gomdolOpen(d, "signed")).toEqual({ open: false, reason: "disabled" });
+    expect((await gomdolOpen(d)).open).toBe(true);
+  });
+});

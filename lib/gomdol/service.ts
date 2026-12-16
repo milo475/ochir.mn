@@ -1,8 +1,11 @@
 import { tg } from "@/data/prices";
 import { AiOutputError, type GereeAi } from "@/lib/geree/ai";
 import { inForce } from "@/lib/geree/laws/in-force";
+import type { StoredFile } from "@/lib/geree/store";
+import { PROBLEM, failedAfterReupload, transcriptProblem, type Problem } from "@/lib/geree/transcript";
+import { segmentTranscript } from "@/lib/geree/verify";
 import { CHECK_ID_RE, TOKEN_RE, hashToken, newCheckId, newToken } from "@/lib/geree/token";
-import type { LawArticleData, Usage } from "@/lib/geree/types";
+import type { LawArticleData, TranscriptPage, Usage } from "@/lib/geree/types";
 import type { WirePaymentIntent, WirePort } from "@/lib/geree/wire";
 import type { GomdolAi } from "@/lib/gomdol/ai";
 import { GOMDOL_ARTICLES, PROCEDURE_ARTICLES, gomdolRequiredIds } from "@/lib/gomdol/selection";
@@ -14,7 +17,9 @@ import {
   type ComplaintResultAny,
   type ComplaintStatus,
   type ComplaintType,
+  type Door,
 } from "@/lib/gomdol/types";
+import { applyConflictReview, conflictsAsFindings } from "@/lib/gomdol/v2/contract";
 import { verifyDraft } from "@/lib/gomdol/verify";
 import { verifyDraftV2 } from "@/lib/gomdol/v2/verify";
 
@@ -50,11 +55,17 @@ export interface GomdolDeps {
 
 export interface ComplaintView {
   id: string;
+  door: Door;
   type: ComplaintType;
   typeLabel: string;
   status: ComplaintStatus;
   priceMnt: number;
   revisionAvailable: boolean;
+  /** Гэрээ хийсэн: гэрээг уншиж байна (transcript хараахан байхгүй) */
+  reading: boolean;
+  pageCount: number;
+  /** Гэрээг дахин оруулах боломжтой (NEEDS_REUPLOAD, нэг удаа) */
+  reuploadAvailable: boolean;
   input: ComplaintInputAny | null;
   result: ComplaintResultAny | null;
   createdAt: string;
@@ -86,13 +97,17 @@ const CLEANUP_EVERY_MS = HOUR;
 const LIBRARY_TTL_MS = 10 * MINUTE;
 
 const RUNNABLE: ComplaintStatus[] = ["PAID", "WRITING"];
-const ENDED: ComplaintStatus[] = ["DONE", "FAILED", "NEEDS_REVISION"];
+const ENDED: ComplaintStatus[] = ["DONE", "FAILED", "NEEDS_REVISION", "NEEDS_REUPLOAD"];
 const WIRE_DEAD = new Set(["canceled", "cancelled", "failed", "expired"]);
 const ZERO: Usage = { inputTokens: 0, outputTokens: 0 };
 
 const DEFAULT_REASON = "Юу болсныг тодорхой бичнэ үү: хэзээ, хэнтэй, юу болсон, та юу хүсч байгаа.";
 const FAILED_TECH = "Техникийн алдааны улмаас гомдол бичигдсэнгүй. Бид мэдэгдэл авсан — дахин ажиллуулах эсвэл төлбөрийг буцаана.";
 const failedAfterRevision = (why: string) => `Засварласан мэдээллээс ч гомдол бичих боломжгүй байна (${why}) Төлбөрөө буцаалгахын тулд бидэнтэй холбогдоно уу.`;
+
+const DEFAULT_SIGNED_PRICE = 25000;
+const signedPrice = (d: GomdolDeps) => d.signedPriceMnt ?? DEFAULT_SIGNED_PRICE;
+const serviceName = (door: Door) => (door === "signed" ? "Маргаан (гэрээ хийсэн)" : "Гомдол бичих");
 
 const addUsage = (a: Usage, b: Usage): Usage => ({ inputTokens: a.inputTokens + b.inputTokens, outputTokens: a.outputTokens + b.outputTokens });
 const later = (d: GomdolDeps, ms: number) => new Date(d.now().getTime() + ms);
@@ -111,23 +126,27 @@ function errLabel(e: unknown): string {
 
 // ───────────────────────── Нээлттэй эсэх ─────────────────────────
 
-const libCache = new WeakMap<GomdolDeps, { at: number; value: { ready: boolean; missing: string[] } }>();
+type LibStatus = { ready: boolean; missing: string[] };
+const libCache = new WeakMap<GomdolDeps, Map<Door, { at: number; value: LibStatus }>>();
 
-/** Гомдлын бүх төрөлд хэрэгтэй зүйлс санд байгаа эсэх (10 минут кэштэй) */
-export async function libraryStatus(d: GomdolDeps, fresh = false): Promise<{ ready: boolean; missing: string[] }> {
-  const hit = libCache.get(d);
+/** Хаалганы бүх төрөлд хэрэгтэй зүйлс санд байгаа эсэх (10 минут кэштэй) */
+export async function libraryStatus(d: GomdolDeps, fresh = false, door: Door = "none"): Promise<LibStatus> {
+  let byDoor = libCache.get(d);
+  if (!byDoor) libCache.set(d, (byDoor = new Map()));
+  const hit = byDoor.get(door);
   if (!fresh && hit && d.now().getTime() - hit.at < (hit.value.ready ? LIBRARY_TTL_MS : MINUTE)) return hit.value;
-  const ids = gomdolRequiredIds();
+  const ids = gomdolRequiredIds(door);
   const have = new Set((await d.laws.articles(ids)).map((a) => a.id));
   const value = { ready: ids.every((id) => have.has(id)), missing: ids.filter((id) => !have.has(id)) };
-  libCache.set(d, { at: d.now().getTime(), value });
+  byDoor.set(door, { at: d.now().getTime(), value });
   return value;
 }
 
-export async function gomdolOpen(d: GomdolDeps): Promise<{ open: boolean; reason: "config" | "disabled" | "library" | null }> {
-  if (!d.configured) return { open: false, reason: "config" };
-  if (!d.enabled) return { open: false, reason: "disabled" };
-  if (!(await libraryStatus(d)).ready) return { open: false, reason: "library" };
+/** «signed» (/margaan) — гомдол нээлттэй байхаас гадна MARGAAN_ENABLED, гэрээ уншигч AI хэрэгтэй */
+export async function gomdolOpen(d: GomdolDeps, door: Door = "none"): Promise<{ open: boolean; reason: "config" | "disabled" | "library" | null }> {
+  if (!d.configured || (door === "signed" && !d.contractAi)) return { open: false, reason: "config" };
+  if (!d.enabled || (door === "signed" && !d.margaanEnabled)) return { open: false, reason: "disabled" };
+  if (!(await libraryStatus(d, false, door)).ready) return { open: false, reason: "library" };
   return { open: true, reason: null };
 }
 
@@ -140,11 +159,15 @@ function toView(c: ComplaintRecord): ComplaintView {
   else if (c.status === "AWAITING_PAYMENT") deleteAt = new Date(c.createdAt.getTime() + UNPAID_TTL_MS).toISOString();
   return {
     id: c.id,
+    door: c.door,
     type: c.type,
     typeLabel: COMPLAINT_TYPE_LABEL[c.type],
     status: c.status,
     priceMnt: c.priceMnt,
     revisionAvailable: (c.status === "DONE" || c.status === "NEEDS_REVISION") && !c.revisionUsed,
+    reading: c.door === "signed" && !c.transcript && (c.status === "PAID" || c.status === "WRITING"),
+    pageCount: c.pageCount,
+    reuploadAvailable: c.status === "NEEDS_REUPLOAD" && !c.reuploadUsed,
     input: deleted ? null : c.input,
     result: deleted ? null : c.result,
     createdAt: c.createdAt.toISOString(),
@@ -163,15 +186,29 @@ const isRunnable = (c: ComplaintRecord, now: Date) => RUNNABLE.includes(c.status
 
 // ───────────────────────── Үүсгэх, харах ─────────────────────────
 
-export async function createComplaint(d: GomdolDeps, i: { input: ComplaintInputAny; test?: boolean }): Promise<{ id: string; token: string; priceMnt: number }> {
+/**
+ * Гэрээ хийсэн хаалга (input.door = "signed"): гэрээний файл (`files`, `pageCount`) эсвэл админ туршилтад
+ * гэрээний текст (`transcript`) заавал; үнэ 25 000₮.
+ */
+export async function createComplaint(
+  d: GomdolDeps,
+  i: { input: ComplaintInputAny; files?: StoredFile[]; pageCount?: number; transcript?: TranscriptPage[]; test?: boolean },
+): Promise<{ id: string; token: string; priceMnt: number }> {
   const id = newCheckId();
   const token = newToken();
+  const door: Door = isV2Input(i.input) ? i.input.door : "none";
+  if (door === "signed" && !i.files?.length && !i.transcript?.length) throw new GomdolError("bad_state");
+  const priceMnt = door === "signed" ? signedPrice(d) : d.priceMnt;
   await d.store.create({
     id,
     tokenHash: hashToken(token),
     type: i.input.type,
-    priceMnt: d.priceMnt,
+    priceMnt,
     input: i.input,
+    door,
+    pageCount: door === "signed" ? (i.pageCount ?? i.transcript?.length ?? i.files?.length ?? 0) : 0,
+    files: door === "signed" ? i.files : undefined,
+    transcript: door === "signed" ? (i.transcript ?? null) : null,
     test: !!i.test,
     status: i.test ? "PAID" : "AWAITING_PAYMENT",
   });
@@ -180,7 +217,7 @@ export async function createComplaint(d: GomdolDeps, i: { input: ComplaintInputA
     kick(d, id);
   }
   maybeCleanup(d);
-  return { id, token, priceMnt: d.priceMnt };
+  return { id, token, priceMnt };
 }
 
 export async function viewByToken(d: GomdolDeps, token: string): Promise<ComplaintView | null> {
@@ -210,7 +247,7 @@ const piMatches = (pi: WirePaymentIntent, c: ComplaintRecord) =>
 async function markPaid(d: GomdolDeps, c: ComplaintRecord, now: Date): Promise<ComplaintRecord | null> {
   const r = await d.store.updateIf(c.id, ["AWAITING_PAYMENT", "EXPIRED"], { status: "PAID", paidAt: now, wireCheckedAt: now, lockedUntil: null, attempts: 0 });
   if (!r) return null;
-  if (!r.test) await d.notify(`💳 Гомдол бичих: ${tg(r.priceMnt)} орлоо — ${COMPLAINT_TYPE_LABEL[r.type]}`).catch(() => undefined);
+  if (!r.test) await d.notify(`💳 ${serviceName(r.door)}: ${tg(r.priceMnt)} орлоо — ${COMPLAINT_TYPE_LABEL[r.type]}`).catch(() => undefined);
   kick(d, r.id);
   return r;
 }
@@ -260,7 +297,7 @@ export async function startPayment(d: GomdolDeps, token: string): Promise<{ url:
   if (!piId) {
     const pi = await d.wire.createPaymentIntent({
       amount: c.priceMnt,
-      description: `Гомдол бичих — ${COMPLAINT_TYPE_LABEL[c.type]}`,
+      description: `${serviceName(c.door)} — ${COMPLAINT_TYPE_LABEL[c.type]}`,
       metadata: { app: "ochir-site", kind: "gomdol", ref: c.id },
       idempotencyKey: c.wirePaymentId ? `gomdol-${c.id}-pi-${c.wirePaymentId}` : `gomdol-${c.id}-pi`,
     });
@@ -290,8 +327,30 @@ export async function revise(d: GomdolDeps, token: string, input: ComplaintInput
   const r = await d.store.updateIf(c.id, ["DONE", "NEEDS_REVISION"], {
     status: "PAID",
     revisionUsed: true,
-    input: { ...input, type: c.type },
+    // Төрөл, хаалга өөрчлөгдөхгүй (гэрээний уншилт хадгалагдана)
+    input: isV2Input(input) ? { ...input, type: c.type, door: c.door } : { ...input, type: c.type },
     result: null,
+    message: null,
+    error: null,
+    attempts: 0,
+    lockedUntil: null,
+    doneAt: null,
+  });
+  if (!r) throw new GomdolError("bad_state");
+  kick(d, c.id);
+}
+
+/** Гэрээ хийсэн: гэрээ уншигдаагүй үед (NEEDS_REUPLOAD) нэг удаа дахин оруулна */
+export async function reuploadComplaint(d: GomdolDeps, token: string, files: StoredFile[], pageCount: number): Promise<void> {
+  const c = await findByToken(d, token);
+  if (!c) throw new GomdolError("not_found");
+  if (c.status !== "NEEDS_REUPLOAD" || c.reuploadUsed || !files.length) throw new GomdolError("bad_state");
+  await d.store.replaceFiles(c.id, files);
+  const r = await d.store.updateIf(c.id, ["NEEDS_REUPLOAD"], {
+    status: "PAID",
+    reuploadUsed: true,
+    transcript: null,
+    pageCount,
     message: null,
     error: null,
     attempts: 0,
@@ -305,7 +364,8 @@ export async function revise(d: GomdolDeps, token: string, input: ComplaintInput
 export async function deleteComplaint(d: GomdolDeps, token: string): Promise<boolean> {
   const c = await findByToken(d, token);
   if (!c) return false;
-  await d.store.update(c.id, { status: "DELETED", input: null, result: null, message: null, error: null, lockedUntil: null });
+  await d.store.deleteFiles(c.id);
+  await d.store.update(c.id, { status: "DELETED", input: null, result: null, transcript: null, message: null, error: null, lockedUntil: null });
   controllers.get(d.store)?.get(c.id)?.abort();
   return true;
 }
@@ -326,6 +386,17 @@ async function notifyFailed(d: GomdolDeps, id: string) {
   await d.notify(`⚠️ Гомдол бичих амжилтгүй: ${id}`).catch(() => undefined);
 }
 
+/** Гэрээ уншигдсангүй: файлыг устгаад нэг удаа дахин оруулуулна, дахин бол FAILED (төлбөр буцаах мессеж) */
+async function needsReupload(d: GomdolDeps, c: ComplaintRecord, problem: Problem, usage: Usage) {
+  await d.store.deleteFiles(c.id);
+  if (c.reuploadUsed) {
+    const r = await d.store.updateIf(c.id, ["WRITING"], { status: "FAILED", message: failedAfterReupload(problem), transcript: null, lockedUntil: null, usage, doneAt: d.now() });
+    if (r) await notifyFailed(d, c.id);
+  } else {
+    await d.store.updateIf(c.id, ["WRITING"], { status: "NEEDS_REUPLOAD", message: PROBLEM[problem].ask, transcript: null, lockedUntil: null, usage, doneAt: d.now() });
+  }
+}
+
 /** Нэг гомдлыг бичнэ: хууль ачаалах → AI → баталгаажуулах → DONE. Алдаа гарвал 1, 2 минутын дараа дахин, 3 дахь удаад FAILED. */
 export async function runJob(d: GomdolDeps, id: string): Promise<void> {
   const c = await d.store.claim(id, RUNNABLE, "WRITING", LEASE_MS, d.now());
@@ -334,9 +405,35 @@ export async function runJob(d: GomdolDeps, id: string): Promise<void> {
   if (!reg) controllers.set(d.store, (reg = new Map()));
   const ctl = new AbortController();
   reg.set(id, ctl);
+  const { signal } = ctl;
   let usage = c.usage ?? ZERO;
+  /** Lease сунгана; гомдол устгагдсан/өөрчлөгдсөн бол AI дуудлагыг тасална */
+  const renew = async (): Promise<boolean> => {
+    const ok = !!(await d.store.updateIf(id, ["WRITING"], { lockedUntil: later(d, LEASE_MS) }));
+    if (!ok) ctl.abort();
+    return ok;
+  };
   try {
     if (!c.input) throw new Error("InputMissing");
+    // Гэрээ хийсэн хаалга: эхлээд гэрээг уншина (гэрээ шалгагчийн уншилт), дараа нь файлыг устгана
+    let transcript = c.transcript;
+    if (c.door === "signed" && !transcript) {
+      if (!d.contractAi) throw new Error("ContractAiMissing");
+      const files = await d.store.files(id);
+      if (!files.length) return await needsReupload(d, c, "filesGone", usage);
+      const t = await d.contractAi.transcribe(
+        files.map((f) => ({ mime: f.mime, bytes: f.bytes })),
+        { onBatch: async () => void (await renew()), signal },
+      );
+      usage = addUsage(usage, t.usage);
+      const problem = transcriptProblem(t);
+      if (problem) return await needsReupload(d, c, problem, usage);
+      const saved = await d.store.updateIf(id, ["WRITING"], { transcript: t.pages, lockedUntil: later(d, LEASE_MS), usage });
+      if (!saved) return; // устгагдсан
+      await d.store.deleteFiles(id);
+      transcript = t.pages;
+    }
+    const segments = c.door === "signed" && transcript ? segmentTranscript(transcript) : undefined;
     const wanted = GOMDOL_ARTICLES[c.type];
     const stored = await d.laws.articles(wanted);
     if (stored.length < wanted.length) throw new Error("LawLibraryIncomplete");
@@ -348,11 +445,11 @@ export async function runJob(d: GomdolDeps, id: string): Promise<void> {
     if (isV2Input(input)) {
       // Процессын зүйлс заавал биш — санд байхгүй бол тайлан тэдгээргүй
       const procedure = inForce(await d.laws.articles(PROCEDURE_ARTICLES), d.now());
-      const w = await d.ai.writeV2({ input, articles, today: todayUb(d.now()), signal: ctl.signal });
+      const w = await d.ai.writeV2({ input, articles, today: todayUb(d.now()), segments, signal });
       a = w;
-      finish = () => verifyDraftV2(w.draft, input, articles, procedure);
+      finish = () => verifyDraftV2(w.draft, input, articles, procedure, segments);
     } else {
-      const w = await d.ai.write({ input, articles, today: todayUb(d.now()), signal: ctl.signal });
+      const w = await d.ai.write({ input, articles, today: todayUb(d.now()), signal });
       a = w;
       finish = () => verifyDraft(w.draft, input, articles);
     }
@@ -369,9 +466,16 @@ export async function runJob(d: GomdolDeps, id: string): Promise<void> {
     }
     const result = finish();
     if (!result.facts.length) throw new AiOutputError("empty_facts", ZERO);
+    // «Хуульд нийцэхгүй байж болох заалт» — гэрээ шалгагчийн нягтлалтаар (хоёр дахь AI) шүүнэ
+    if (result.version === 2 && result.contract?.conflicts.length && d.contractAi && segments) {
+      if (!(await renew())) return;
+      const r = await d.contractAi.review({ findings: conflictsAsFindings(result.contract), segments, articles, signal });
+      usage = addUsage(usage, r.usage);
+      result.contract = applyConflictReview(result.contract, r.decisions);
+    }
     await d.store.updateIf(id, ["WRITING"], { status: "DONE", result, doneAt: d.now(), lockedUntil: null, usage, error: null, message: null });
   } catch (e) {
-    if (ctl.signal.aborted) return; // устгагдсан
+    if (signal.aborted) return; // устгагдсан
     if (e instanceof AiOutputError) usage = addUsage(usage, e.usage);
     const error = errLabel(e);
     console.warn(`[gomdol] job ${id} attempt ${c.attempts}: ${error}`);
@@ -440,10 +544,16 @@ export async function cleanup(d: GomdolDeps): Promise<{ expired: number; purged:
       }
       if (pi.status === "processing") continue;
     }
-    if (await d.store.updateIf(c.id, ["AWAITING_PAYMENT"], { status: "EXPIRED", input: null, lockedUntil: null })) expired += 1;
+    if (await d.store.updateIf(c.id, ["AWAITING_PAYMENT"], { status: "EXPIRED", input: null, transcript: null, lockedUntil: null })) {
+      await d.store.deleteFiles(c.id);
+      expired += 1;
+    }
   }
   for (const c of await d.store.listDoneOlderThan(new Date(now.getTime() - RETENTION_MS))) {
-    if (await d.store.updateIf(c.id, ENDED, { status: "DELETED", input: null, result: null, message: null })) purged += 1;
+    if (await d.store.updateIf(c.id, ENDED, { status: "DELETED", input: null, result: null, transcript: null, message: null })) {
+      await d.store.deleteFiles(c.id);
+      purged += 1;
+    }
   }
   for (const c of await d.store.listRecent(100)) if (isRunnable(c, now)) kick(d, c.id);
   return { expired, purged };
