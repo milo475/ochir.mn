@@ -63,7 +63,7 @@ describe("POST /api/gomdol — «Гэрээ хийсэн» (multipart)", () => {
 
   it("MARGAAN_ENABLED-гүй → 503; зөвшөөрөлгүй, файлгүй, door none → 400", async () => {
     await seedLibrary();
-    delete process.env.MARGAAN_ENABLED;
+    process.env.MARGAAN_ENABLED = "0";
     expect((await create(formReq())).status).toBe(503);
     process.env.MARGAAN_ENABLED = "1";
     g.__gomdolDeps = undefined;

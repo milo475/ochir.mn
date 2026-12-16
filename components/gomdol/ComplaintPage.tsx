@@ -116,8 +116,8 @@ export function ComplaintPage({ token, initial }: { token: string; initial: Comp
   const v1Input = isV2Input(v.input) ? null : v.input;
   const v2Input = isV2Input(v.input) ? v.input : null;
   const signed = v.door === "signed";
-  /** Гэрээ хийсэн: уншилт + бичилт удаан */
-  const minutes = signed ? "4–8" : v2Input ? "2–4" : "1–3";
+  /** Гэрээ хийсэн: уншилт + бичилт (12/19 хэмжилт: 3 хуудас уншихад ~25 сек, бичихэд 1.5–2 мин) */
+  const minutes = signed ? "2–5" : v2Input ? "2–4" : "1–3";
   const title =
     v.status === "DONE"
       ? v2Input

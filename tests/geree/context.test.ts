@@ -78,8 +78,8 @@ describe("хаалга 1 — шалгахаас өмнөх асуулт (context
     expect((await viewByToken(d, token))!.status).toBe("DONE");
   });
 
-  it("GEREE_V2 туг (анхдагч унтраалттай)", () => {
-    expect(gereeConfig({}).v2).toBe(false);
-    expect(gereeConfig({ GEREE_V2: "1" }).v2).toBe(true);
+  it("GEREE_V2 туг (анхдагч асаалттай, 0 бол хуучнаараа)", () => {
+    expect(gereeConfig({}).v2).toBe(true);
+    expect(gereeConfig({ GEREE_V2: "0" }).v2).toBe(false);
   });
 });

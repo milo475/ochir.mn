@@ -21,7 +21,7 @@ export interface GereeConfig {
   store: "prisma" | "memory";
   ai: "anthropic" | "fake";
   wire: "real" | "fake";
-  /** GEREE_V2=1 — «Гэрээ хийх гэж байна»: шалгахаас өмнөх асуулт, «Гэрээнд нэмэлт, өөрчлөлт оруулах санал», «Танд юу тохиолдов?» нүүр */
+  /** «Гэрээ хийх гэж байна»: шалгахаас өмнөх асуулт, «Гэрээнд нэмэлт, өөрчлөлт оруулах санал», «Танд юу тохиолдов?» нүүр — GEREE_V2=0 бол хуучнаараа */
   v2: boolean;
 }
 
@@ -55,6 +55,6 @@ export function gereeConfig(env: Env = process.env): GereeConfig {
     store: fakes && str(env, "GEREE_STORE") === "memory" ? "memory" : "prisma",
     ai: fakes && str(env, "GEREE_AI") === "fake" ? "fake" : "anthropic",
     wire: fakes && str(env, "GEREE_WIRE") === "fake" ? "fake" : "real",
-    v2: str(env, "GEREE_V2") === "1",
+    v2: str(env, "GEREE_V2") !== "0",
   };
 }

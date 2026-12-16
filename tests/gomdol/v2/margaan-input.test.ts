@@ -74,8 +74,8 @@ describe("хаалга 2 — «Гэрээ хийсэн» оролт", () => {
   it("NEEDS_REUPLOAD төлөв, үнэ 25 000₮, MARGAAN_ENABLED", () => {
     expect(COMPLAINT_STATUSES).toContain("NEEDS_REUPLOAD");
     expect(gomdolConfig({}).signedPriceMnt).toBe(25000);
-    expect(gomdolConfig({}).margaanEnabled).toBe(false);
-    expect(gomdolConfig({ MARGAAN_ENABLED: "1", MARGAAN_PRICE_MNT: "100" })).toMatchObject({ margaanEnabled: true, signedPriceMnt: 100 });
+    expect(gomdolConfig({}).margaanEnabled).toBe(true);
+    expect(gomdolConfig({ MARGAAN_ENABLED: "0", MARGAAN_PRICE_MNT: "100" })).toMatchObject({ margaanEnabled: false, signedPriceMnt: 100 });
   });
 });
 

@@ -6,7 +6,7 @@
  *    өмнө нь 10 000₮)
  *  - GOMDOL_V2=0 — олон нийтэд хуучин нэг хуудас маягт (v1) руу буцаах (анхдагч v2 — алхам алхмаар асуулт)
  *  - GOMDOL_MODEL — эсвэл GEREE_MODEL
- *  - MARGAAN_ENABLED=1 — «Гэрээ хийсэн» хаалгыг (/margaan) олон нийтэд нээх (анхдагч хаалттай; админ туршилт ажиллана)
+ *  - MARGAAN_ENABLED=0 — «Гэрээ хийсэн» хаалгыг (/margaan) олон нийтэд хаах (анхдагч нээлттэй — нийтэлсэн 2026-12-19)
  *  - MARGAAN_PRICE_MNT — «Гэрээ хийсэн» хаалганы үнэ (анхдагч 25 000₮, 20 хүртэл хуудас — хэрэглэгчийн шийдвэр 2026-12-16)
  */
 import { DEFAULT_MODEL } from "@/lib/geree/config";
@@ -39,7 +39,7 @@ export function gomdolConfig(env: Env = process.env): GomdolConfig {
   return {
     priceMnt: price(env, "GOMDOL_PRICE_MNT", DEFAULT_PRICE_MNT),
     signedPriceMnt: price(env, "MARGAAN_PRICE_MNT", DEFAULT_SIGNED_PRICE_MNT),
-    margaanEnabled: str(env, "MARGAAN_ENABLED") === "1",
+    margaanEnabled: str(env, "MARGAAN_ENABLED") !== "0",
     enabled: str(env, "GOMDOL_ENABLED") === "1",
     model: str(env, "GOMDOL_MODEL") ?? str(env, "GEREE_MODEL") ?? DEFAULT_MODEL,
     v2: str(env, "GOMDOL_V2") !== "0",
