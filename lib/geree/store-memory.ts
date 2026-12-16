@@ -38,8 +38,9 @@ export function memoryStore(clock: () => Date = () => new Date()): GereeStore {
         reuploadUsed: false,
         attempts: 0,
         lockedUntil: null,
-        transcript: null,
+        transcript: copy(i.transcript ?? null),
         report: null,
+        context: copy(i.context ?? null),
         message: null,
         error: null,
         test: i.test ?? false,
@@ -101,7 +102,7 @@ export function memoryStore(clock: () => Date = () => new Date()): GereeStore {
       return [...checks.values()]
         .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
         .slice(0, limit)
-        .map((c) => ({ ...copy(c), transcript: null, report: null }));
+        .map((c) => ({ ...copy(c), transcript: null, report: null, context: null }));
     },
     async replaceLaw(code, meta, list) {
       for (const [id, a] of articles) if (a.lawCode === code) articles.delete(id);

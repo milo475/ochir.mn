@@ -8,6 +8,8 @@ import { CONTRACT_TYPE_LABEL, CONTRACT_TYPES, type ContractType } from "@/lib/ge
 export function TestUpload() {
   const [type, setType] = useState<ContractType>("rental");
   const [items, setItems] = useState<PageItem[]>([]);
+  const [text, setText] = useState("");
+  const [ctx, setCtx] = useState({ party: "", side: "", amount: "", worry: "" });
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ url?: string; error?: string } | null>(null);
 
@@ -17,7 +19,10 @@ export function TestUpload() {
     try {
       const form = new FormData();
       form.append("type", type);
-      appendPages(form, items);
+      // Гэрээний текстээр (файлгүй) эсвэл зургаар; хаалга 1-ийн асуулт (заавал биш)
+      if (text.trim()) form.append("contractText", text);
+      else appendPages(form, items);
+      for (const [k, v] of Object.entries(ctx)) form.append(k, v);
       const r = await fetch("/admin/geree/test", { method: "POST", body: form });
       const body = (await r.json().catch(() => ({}))) as { url?: string; error?: string };
       setResult(r.ok ? { url: body.url } : { error: body.error ?? `Алдаа ${r.status}` });
@@ -40,7 +45,25 @@ export function TestUpload() {
         </select>
       </label>
       <PagePicker items={items} onChange={setItems} disabled={busy} />
-      <button type="button" className="btn-dark" disabled={busy || !items.length} onClick={send}>
+      <textarea
+        className="field min-h-[120px] py-2 font-mono text-[13px]"
+        placeholder="Эсвэл гэрээний текст (зургийн оронд) — хуудсыг тусдаа мөрөнд --- гэж тусгаарлана"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+      />
+      <div className="grid gap-2 sm:grid-cols-2">
+        {(
+          [
+            ["party", "Хэнтэй (заавал биш)"],
+            ["side", "Аль тал (ж: Түрээслэгч)"],
+            ["amount", "Гэрээний дүн"],
+            ["worry", "Юунд санаа зовж байна"],
+          ] as const
+        ).map(([k, ph]) => (
+          <input key={k} className="field" placeholder={ph} value={ctx[k]} onChange={(e) => setCtx({ ...ctx, [k]: e.target.value })} />
+        ))}
+      </div>
+      <button type="button" className="btn-dark" disabled={busy || (!items.length && !text.trim())} onClick={send}>
         {busy ? "Илгээж байна…" : "Туршилт эхлүүлэх"}
       </button>
       {result?.url && (

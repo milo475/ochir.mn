@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import type { CheckContext } from "@/lib/geree/context";
 import type { ContractCheck, PrismaClient } from "@prisma/client";
 import { lawSource } from "@/lib/geree/laws/sources";
 import type {
@@ -40,6 +41,7 @@ function toRecord(c: ContractCheck): CheckRecord {
     attempts: c.attempts,
     lockedUntil: c.lockedUntil,
     transcript: (c.transcript as unknown as TranscriptPage[] | null) ?? null,
+    context: (c.context as unknown as CheckContext | null) ?? null,
     report: (c.report as unknown as VerifiedReport | null) ?? null,
     message: c.message,
     error: c.error,
@@ -55,7 +57,7 @@ function toData(patch: CheckPatch): Prisma.ContractCheckUpdateInput {
   const d: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(patch)) {
     if (v === undefined) continue;
-    d[k] = k === "transcript" || k === "report" || k === "usage" ? jsonOrNull(v) : v;
+    d[k] = k === "transcript" || k === "report" || k === "usage" || k === "context" ? jsonOrNull(v) : v;
   }
   return d as Prisma.ContractCheckUpdateInput;
 }
@@ -72,6 +74,8 @@ function storeFor(prisma: PrismaClient): GereeStore {
           pageCount: i.pageCount,
           priceMnt: i.priceMnt,
           test: i.test ?? false,
+          context: i.context ? (i.context as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
+          transcript: i.transcript ? (i.transcript as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
           files: {
             create: i.files.map((f) => ({ index: f.index, mime: f.mime, bytes: Buffer.from(f.bytes), size: f.bytes.byteLength })),
           },
@@ -133,9 +137,9 @@ function storeFor(prisma: PrismaClient): GereeStore {
       const rows = await prisma.contractCheck.findMany({
         orderBy: { createdAt: "desc" },
         take: limit,
-        omit: { transcript: true, report: true },
+        omit: { transcript: true, report: true, context: true },
       });
-      return rows.map((r) => toRecord({ ...r, transcript: null, report: null } as ContractCheck));
+      return rows.map((r) => toRecord({ ...r, transcript: null, report: null, context: null } as ContractCheck));
     },
     async replaceLaw(code, meta, list) {
       await prisma.$transaction([

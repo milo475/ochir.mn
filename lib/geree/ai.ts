@@ -1,4 +1,5 @@
 import "server-only";
+import type { CheckContext } from "@/lib/geree/context";
 import Anthropic from "@anthropic-ai/sdk";
 import type { z } from "zod";
 import { pdfPageCount, splitPdf } from "@/lib/geree/pdf";
@@ -51,7 +52,8 @@ export interface ReviewDecision {
 export interface GereeAi {
   /** `onBatch` — багц бүрийн дараа (ажлын lease сунгахад) */
   transcribe(files: AiFile[], opts?: { onBatch?: () => Promise<void>; signal?: AbortSignal }): Promise<TranscribeResult>;
-  analyze(i: { type: ContractType; segments: Segment[]; articles: LawArticleData[]; checklist: string[]; signal?: AbortSignal }): Promise<{ report: RawReport; usage: Usage }>;
+  /** `context` — шалгахаас өмнөх асуултын хариу (хаалга 1): шинжилгээг хүний тал, санаа зовнил руу төвлөрүүлнэ */
+  analyze(i: { type: ContractType; segments: Segment[]; articles: LawArticleData[]; checklist: string[]; context?: CheckContext; signal?: AbortSignal }): Promise<{ report: RawReport; usage: Usage }>;
   review(i: { findings: VerifiedFinding[]; segments: Segment[]; articles: LawArticleData[]; signal?: AbortSignal }): Promise<{ decisions: ReviewDecision[]; usage: Usage }>;
 }
 
@@ -248,7 +250,7 @@ export function anthropicAi(o: { apiKey: string; model: string; client?: Anthrop
         system: ANALYZE_SYSTEM,
         content: [
           { type: "text", text: `Laws:\n\n${articleBlocks(i.articles)}`, cache_control: { type: "ephemeral" } },
-          { type: "text", text: analyzeTask(i.type, i.checklist, i.segments) },
+          { type: "text", text: analyzeTask(i.type, i.checklist, i.segments, i.context) },
         ],
         schema: REPORT_SCHEMA,
         zod: reportZ,

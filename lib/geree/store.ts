@@ -1,3 +1,4 @@
+import type { CheckContext } from "@/lib/geree/context";
 import type {
   CheckStatus,
   ContractType,
@@ -25,6 +26,8 @@ export interface CheckRecord {
   lockedUntil: Date | null;
   transcript: TranscriptPage[] | null;
   report: VerifiedReport | null;
+  /** Шалгахаас өмнөх асуултын хариу (хаалга 1) — 30 хоногийн дараа null */
+  context: CheckContext | null;
   /** Хэрэглэгчид харуулах тайлбар (жишээ нь «зураг уншигдсангүй») */
   message: string | null;
   /** Дотоод алдаа (гэрээний агуулгагүй) */
@@ -63,6 +66,9 @@ export interface CreateCheckInput {
   priceMnt: number;
   pageCount: number;
   files: StoredFile[];
+  context?: CheckContext | null;
+  /** Админ туршилт: гэрээний текстийг шууд (уншилтгүй) */
+  transcript?: TranscriptPage[] | null;
   test?: boolean;
   status?: CheckStatus;
 }

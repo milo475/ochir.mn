@@ -3,6 +3,7 @@ import { AiOutputError, type GereeAi, type ReviewDecision } from "@/lib/geree/ai
 import { inForce } from "@/lib/geree/laws/in-force";
 import { articlesForBasis } from "@/lib/geree/laws/selection";
 import { PROBLEM, failedAfterReupload, transcriptProblem, type Problem } from "@/lib/geree/transcript";
+import { isEmptyContext, type CheckContext } from "@/lib/geree/context";
 import { lawLibraryStatus, maybeAutoSync } from "@/lib/geree/laws/sync";
 import { pdfPageCount } from "@/lib/geree/pdf";
 import { priceForPages, type Pricing } from "@/lib/geree/price";
@@ -152,11 +153,12 @@ async function countPages(files: StoredFile[]): Promise<number> {
 
 export async function createCheck(
   d: GereeDeps,
-  i: { type: ContractType; files: StoredFile[]; test?: boolean },
+  i: { type: ContractType; files: StoredFile[]; context?: CheckContext | null; transcript?: TranscriptPage[]; test?: boolean },
 ): Promise<{ id: string; token: string; priceMnt: number; pageCount: number }> {
   const id = newCheckId();
   const token = newToken();
-  const pageCount = await countPages(i.files);
+  // Админ туршилт гэрээний текстээр (файлгүй) — хуудасны тоо = текстийн хуудас
+  const pageCount = i.transcript?.length ? i.transcript.length : await countPages(i.files);
   const priceMnt = priceForPages(pageCount, d.pricing);
   await d.store.createCheck({
     id,
@@ -165,6 +167,8 @@ export async function createCheck(
     priceMnt,
     pageCount,
     files: i.files,
+    context: i.context && !isEmptyContext(i.context) ? i.context : null,
+    transcript: i.transcript?.length ? i.transcript : null,
     test: !!i.test,
     status: i.test ? "PAID" : "AWAITING_PAYMENT",
   });
@@ -426,7 +430,7 @@ export async function runJob(d: GereeDeps, id: string): Promise<void> {
     if (stored.length < wanted.length) throw new Error("LawLibraryIncomplete");
     // Хүчингүй болсон, хараахан мөрдөгдөөгүй хэсгийг AI-д, тайланд хуулийн заалт гэж өгөхгүй
     const articles = inForce(stored, d.now());
-    const a = await d.ai.analyze({ type: c.type, segments, articles, checklist: d.checklists[c.type], signal });
+    const a = await d.ai.analyze({ type: c.type, segments, articles, checklist: d.checklists[c.type], context: c.context ?? undefined, signal });
     usage = addUsage(usage, a.usage);
     if (!a.report.isContract) return await needsReupload(d, c, "notContract", usage, ["ANALYZING"]);
 

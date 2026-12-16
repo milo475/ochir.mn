@@ -48,6 +48,8 @@ model ContractCheck {
   lockedUntil   DateTime?
   transcript    Json?
   report        Json?
+  /// Шалгахаас өмнөх асуултын хариу (хэнтэй, аль тал, дүн, санаа зовнил) — 2026-12-16
+  context       Json?
   message       String?
   error         String?
   test          Boolean        @default(false)

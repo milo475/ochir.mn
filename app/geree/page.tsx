@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { SavedChecks } from "@/components/geree/SavedChecks";
 import { UploadForm } from "@/components/geree/UploadForm";
+import { gereeConfig } from "@/lib/geree/config";
 import { getDeps } from "@/lib/geree/deps";
 import { gereeOpen } from "@/lib/geree/service";
 
@@ -22,7 +23,7 @@ export default async function GereeUploadPage() {
       </div>
       {open ? (
         <div className="card p-5 sm:p-8">
-          <UploadForm pricing={d.pricing} />
+          <UploadForm pricing={d.pricing} ask={gereeConfig().v2} />
         </div>
       ) : (
         <div className="card p-5 sm:p-8" role="status">
