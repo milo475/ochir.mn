@@ -13,7 +13,7 @@ import type { ComplaintInput, ComplaintResult, EscalationPoint, LegalPoint, RawD
  */
 
 /** Хуулийн тухай ярьсан үг («зөрчсөн»-ийг зөвшөөрнө — «гэрээ зөрчсөн» бол баримт) */
-const LAW_TALK = /хууль|хуулий|хуулиа|хуульч|хүчин\s*төгөлдөр\s*бус/iu;
+export const LAW_TALK = /хууль|хуулий|хуулиа|хуульч|хүчин\s*төгөлдөр\s*бус/iu;
 /** «254 дүгээр зүйл», «254.1-д», «82¹.1 дэх», «зүйлийн 3» */
 const ARTICLE_NO = /\d+\s*[¹²³]?\s*(?:дүгээр|дугаар)\s+зүйл|\d+[¹²³]?(?:\.\d+)+\s*-?\s*(?:д|т|дэх|дахь)(?![\p{L}])|зүйлийн\s+\d/iu;
 
@@ -45,7 +45,7 @@ export function sanitizeNumbers(text: string, allowed: Set<string>): { text: str
 const isWordChar = (ch: string | undefined) => !!ch && /[\p{L}\p{N}]/u.test(ch);
 
 /** `needle` нь `haystack`-д үгийн эхнээс эхэлсэн эсэх (монгол нөхцөл залгагдаж болно: «шүүх» → «шүүхэд») */
-function startsWordAt(haystack: string, needle: string): boolean {
+export function startsWordAt(haystack: string, needle: string): boolean {
   if (!needle) return false;
   for (let i = haystack.indexOf(needle); i >= 0; i = haystack.indexOf(needle, i + 1)) {
     if (!isWordChar(haystack[i - 1])) return true;
@@ -53,7 +53,7 @@ function startsWordAt(haystack: string, needle: string): boolean {
   return false;
 }
 
-function mentionsRecipient(addressee: string, recipient: string): boolean {
+export function mentionsRecipient(addressee: string, recipient: string): boolean {
   const a = normalizeForMatch(addressee);
   if (!a) return false;
   const tokens = normalizeForMatch(recipient)
@@ -63,23 +63,23 @@ function mentionsRecipient(addressee: string, recipient: string): boolean {
   return tokens.some((t) => a.includes(t.slice(0, Math.min(t.length, 5))));
 }
 
-const sentences = (p: string) => p.split(/(?<=[.!?…])\s+/u).filter((s) => s.trim());
-const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
+export const sentences = (p: string) => p.split(/(?<=[.!?…])\s+/u).filter((s) => s.trim());
+export const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
 
 /**
  * «…дараах хугацаанд … хандах эрхтэй:» мэт «:»-ээр төгссөн хэсэг дэд заалтгүйгээр бүрэн биш (хугацаа, нөхцөл нь
  * 154.2.1, 154.2.2-т байдаг) — дэд заалтыг хамт харуулж, тэндх тоог AI-ийн тайлбарт зөвшөөрнө.
  */
-function withSubParagraphs(law: VerifiedLawRef, articles: Map<string, LawArticleData>): VerifiedLawRef {
+export function withSubParagraphs(law: VerifiedLawRef, articles: Map<string, LawArticleData>): VerifiedLawRef {
   const p = law.paragraphs.length === 1 ? law.paragraphs[0]! : undefined;
   if (!p?.num || !/:\s*$/.test(p.text)) return law;
   const kids = articles.get(law.articleId)?.paragraphs.filter((k) => k.num.startsWith(`${p.num}.`)) ?? [];
   return kids.length ? { ...law, paragraphs: [p, ...kids] } : law;
 }
 
-const lawNumbers = (law: VerifiedLawRef) => numbersIn(law.paragraphs.map((p) => p.text).join(" "));
+export const lawNumbers = (law: VerifiedLawRef) => numbersIn(law.paragraphs.map((p) => p.text).join(" "));
 
-const NUMBERS_HINT = "«[…]» гэсэн газарт тоо, дүн, огноогоо өөрөө шалгаж бичнэ үү";
+export const NUMBERS_HINT = "«[…]» гэсэн газарт тоо, дүн, огноогоо өөрөө шалгаж бичнэ үү";
 const MAX = { facts: 8, legal: 4, demands: 8, escalation: 3, missing: 6, attachments: 10 } as const;
 
 export function verifyDraft(draft: RawDraft, input: ComplaintInput, articleList: LawArticleData[]): ComplaintResult {
