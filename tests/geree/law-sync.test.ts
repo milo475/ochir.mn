@@ -22,6 +22,7 @@ const GOOD: Record<string, string> = {
   HEHT: lawHtml("ХЭРЭГЛЭГЧИЙН ЭРХИЙГ ХАМГААЛАХ ТУХАЙ ХУУЛЬ", range(1, 21)),
   DT: lawHtml("ДААТГАЛЫН ТУХАЙ", range(1, 85)),
   HHT: lawHtml("ХАРИЛЦАА ХОЛБООНЫ ТУХАЙ", range(1, 33)),
+  IHSH: lawHtml("ИРГЭНИЙ ХЭРЭГ ШҮҮХЭД ХЯНАН ШИЙДВЭРЛЭХ ТУХАЙ", range(1, 195)),
 };
 const urlOf = (code: string) => LAW_SOURCES.find((s) => s.code === code)!.url;
 const codeOf = (url: string) => LAW_SOURCES.find((s) => s.url === url)!.code;
@@ -109,6 +110,7 @@ describe("syncLaws", () => {
       ["HEHT", "551"],
       ["DT", "232"],
       ["HHT", "523"],
+      ["IHSH", "302"],
     ]);
   });
 });
@@ -123,7 +125,7 @@ describe("lawLibraryStatus", () => {
     s = await lawLibraryStatus(store);
     expect(s.ready).toBe(false);
     expect(s.missing).toEqual(["HHT-24", "HHT-25", "HHT-26", "HHT-31"]);
-    await syncLaws(deps(store).d, ["HHT"]);
+    await syncLaws(deps(store).d, ["HHT", "IHSH"]);
     s = await lawLibraryStatus(store);
     expect(s).toMatchObject({ ready: true, missing: [] });
     expect(s.sources).toHaveLength(LAW_SOURCES.length);
