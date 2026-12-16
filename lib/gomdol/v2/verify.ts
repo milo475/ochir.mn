@@ -1,7 +1,7 @@
 import { lawTitle } from "@/lib/geree/laws/sources";
 import { ordinalSuffix } from "@/lib/geree/mn";
 import { normalizeForMatch, verifyLawRefs } from "@/lib/geree/verify";
-import type { LawArticleData, VerifiedLawRef } from "@/lib/geree/types";
+import type { LawArticleData, Segment, VerifiedLawRef } from "@/lib/geree/types";
 import type { EscalationPoint, LegalPoint } from "@/lib/gomdol/types";
 import {
   LAW_TALK,
@@ -15,11 +15,12 @@ import {
   startsWordAt,
   withSubParagraphs,
 } from "@/lib/gomdol/verify";
+import { verifyContract } from "@/lib/gomdol/v2/contract";
 import { courtsFor } from "@/lib/gomdol/v2/courts";
 import { courtFeeMnt } from "@/lib/gomdol/v2/fee";
 import { MONEY_DEMANDS, allowedNumbers, claimValueMnt, type ComplaintInputV2 } from "@/lib/gomdol/v2/input";
 import type { RawDraftV2 } from "@/lib/gomdol/v2/prompts";
-import { EVIDENCE } from "@/lib/gomdol/v2/questions";
+import { evidenceFor } from "@/lib/gomdol/v2/questions";
 import type { ComplaintResultV2, ProcedureKey, ProcedurePoint } from "@/lib/gomdol/v2/types";
 
 /**
@@ -74,11 +75,18 @@ function procedurePoints(input: ComplaintInputV2, labor: boolean, money: boolean
   return out;
 }
 
-export function verifyDraftV2(draft: RawDraftV2, input: ComplaintInputV2, articleList: LawArticleData[], procedure: LawArticleData[]): ComplaintResultV2 {
+/** Хаалга 2-ын хавсралтын эхний мөр — гэрээ өөрөө */
+export const CONTRACT_COPY = "Гэрээний хуулбар";
+
+export function verifyDraftV2(draft: RawDraftV2, input: ComplaintInputV2, articleList: LawArticleData[], procedure: LawArticleData[], segments?: Segment[]): ComplaintResultV2 {
   const dropped = { lawRefs: 0, legal: 0, escalation: 0, numbers: 0, sentences: 0, followUps: 0, evidence: 0 };
   const articles = new Map(articleList.map((a) => [a.id, a]));
   const allowed = allowedNumbers(input);
   const labor = input.type === "employment";
+  const signed = input.door === "signed";
+  // Гэрээ: эхлээд тулгана — тулгагдсан заалтын тоо бусад бичвэрт зөвшөөрөгдөнө (дүрэм 19)
+  const contract = signed && segments?.length ? verifyContract(draft.contract ?? { terms: [], conflicts: [] }, segments, articles, allowed) : null;
+  for (const n of contract?.numbers ?? []) allowed.add(n);
 
   const clean = (p: string, max: number): string => {
     const kept = sentences(isoToMn(p.trim())).filter((s) => {
@@ -205,7 +213,10 @@ export function verifyDraftV2(draft: RawDraftV2, input: ComplaintInputV2, articl
   const valueMnt = claimValueMnt(input);
   const nonMoney = input.demands.some((d) => !MONEY_DEMANDS.includes(d.id));
   const feeMnt = labor || valueMnt === null ? null : courtFeeMnt(valueMnt);
-  const attachments = [...input.evidence.filter((e) => EVIDENCE[input.type].includes(e)), ...splitList(input.evidenceOther).map(capFirst)].slice(0, 12).map((s) => clip(s, 150));
+  const attachments = [
+    ...(signed ? [CONTRACT_COPY] : []),
+    ...[...input.evidence.filter((e) => evidenceFor(input.type, input.door).includes(e)), ...splitList(input.evidenceOther).map(capFirst)].slice(0, 12).map((s) => clip(s, 150)),
+  ];
   if (!labor) attachments.push("Шаардлага хүргүүлсэн бичгийн хуулбар", "Улсын тэмдэгтийн хураамж төлсөн баримт");
 
   return {
@@ -226,6 +237,7 @@ export function verifyDraftV2(draft: RawDraftV2, input: ComplaintInputV2, articl
     escalation,
     followUps,
     missingInfo,
+    ...(contract ? { contract: contract.section } : {}),
     dropped,
   };
 }
