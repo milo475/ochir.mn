@@ -3,6 +3,15 @@ import type { ReportBlock, ReportModel } from "@/lib/gomdol/v2/docs";
 
 function Block({ b }: { b: ReportBlock }) {
   if (b.kind === "p") return <p>{b.text}</p>;
+  if (b.kind === "quote") {
+    return (
+      <div className="doc-item">
+        <p className="font-semibold">{b.lead}</p>
+        <blockquote className="doc-quote">«{b.quote}»</blockquote>
+        {b.note && <p>{b.note}</p>}
+      </div>
+    );
+  }
   if (b.kind === "list") {
     const L = b.ordered ? "ol" : "ul";
     return (

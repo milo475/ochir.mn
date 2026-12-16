@@ -1,10 +1,12 @@
+import { ordinalSuffix } from "@/lib/geree/mn";
 import type { VerifiedLawRef } from "@/lib/geree/types";
 import { citationLead, dateDots, lawGenitive, letterModel, renderLetter, type LetterModel } from "@/lib/gomdol/letter";
 import { COMPLAINT_TYPE_LABEL, type ComplaintResult } from "@/lib/gomdol/types";
 import { COURTS_SOURCE } from "@/lib/gomdol/v2/courts";
 import { FEE_SOURCE } from "@/lib/gomdol/v2/fee";
 import type { ComplaintInputV2 } from "@/lib/gomdol/v2/input";
-import type { ComplaintResultV2, ProcedureKey } from "@/lib/gomdol/v2/types";
+import type { ComplaintResultV2, ContractTerm, ProcedureKey } from "@/lib/gomdol/v2/types";
+import { CONTRACT_COPY } from "@/lib/gomdol/v2/verify";
 
 /**
  * Гомдол v2-ийн гурван бичгийн загвар (харах, хэвлэх, хуулах гурвуулаа үүнийг ашиглана; хөтөч, тест хоёул).
@@ -57,8 +59,17 @@ const law = (l: VerifiedLawRef, paragraph = "") => citationLead(l, paragraph).re
 
 // ───────────────────────── Шаардлага (албан бичиг) ─────────────────────────
 
-/** Шүүхэд л хамаарах хавсралт — шаардлагын бичигт оруулахгүй */
-const COURT_ONLY = new Set(["Шаардлага хүргүүлсэн бичгийн хуулбар", "Улсын тэмдэгтийн хураамж төлсөн баримт"]);
+/** Шүүхэд л хамаарах хавсралт — шаардлагын бичигт оруулахгүй (гэрээ нөгөө талд аль хэдийн бий) */
+const COURT_ONLY = new Set(["Шаардлага хүргүүлсэн бичгийн хуулбар", "Улсын тэмдэгтийн хураамж төлсөн баримт", CONTRACT_COPY]);
+
+// ───────────────────────── Гэрээний заалт (хаалга 2) ─────────────────────────
+
+const pageLabel = (page: number) => `${page} ${ordinalSuffix(String(page))} хуудас`;
+/** «5.3 дахь заалт (2 дугаар хуудас)» эсвэл «3 дугаар хуудас» */
+export const clauseLabel = (t: Pick<ContractTerm, "clause" | "page">) => (t.clause ? `${t.clause} дахь заалт (${pageLabel(t.page)})` : pageLabel(t.page));
+/** «Гэрээний 5.3 дахь заалтад «…» гэж заасан.» / «Гэрээний 3 дугаар хуудсанд …» */
+const clauseSentence = (t: ContractTerm, lead = "Гэрээний") =>
+  `${lead} ${t.clause ? `${t.clause} дахь заалтад` : `${pageLabel(t.page)}нд`.replace(/хуудаснд$/, "хуудсанд")} «${t.quote}» гэж заасан.`;
 
 function asV1(r: ComplaintResultV2): ComplaintResult {
   return {
@@ -66,7 +77,8 @@ function asV1(r: ComplaintResultV2): ComplaintResult {
     docTitle: r.letter.docTitle,
     addressee: r.letter.addressee,
     subject: r.letter.subject,
-    facts: r.facts,
+    // Хаалга 2: фактын дараа гэрээний гол заалтууд (3 хүртэл) — ишлэл гэрээний уншилттай тулгагдсан
+    facts: [...r.facts, ...(r.contract?.terms ?? []).slice(0, 3).map((t) => clauseSentence(t))],
     legal: r.legal,
     demands: r.letter.demands,
     deadlineDays: r.letter.deadlineDays,
@@ -128,6 +140,7 @@ export function claimModel(r: ComplaintResultV2, input: ComplaintInputV2, me: Me
   ];
   const grounds = [
     ...r.facts,
+    ...(r.contract?.terms ?? []).map((t) => clauseSentence(t, "Талуудын байгуулсан гэрээний")),
     ...(labor ? [] : ["Би хариуцагчид [огноо]-нд шаардлага хүргүүлсэн боловч [хариу өгөөгүй / шаардлагыг хүлээн аваагүй]."]),
     ...r.legal.map((l) => `${citationLead(l.law, l.paragraph)} «${l.quote}» гэж заасан. ${l.claim}`.trim()),
   ].map(nb);
@@ -189,6 +202,7 @@ export function renderClaim(m: ClaimModel): string {
 
 export type ReportBlock =
   | { kind: "p"; text: string }
+  | { kind: "quote"; lead: string; quote: string; note?: string }
   | { kind: "list"; items: string[]; ordered?: boolean }
   | { kind: "law"; lead: string; claim?: string; law: VerifiedLawRef };
 
@@ -261,6 +275,28 @@ function steps(r: ComplaintResultV2, input: ComplaintInputV2): ReportBlock[] {
   return out;
 }
 
+const NUMERALS = ["НЭГ", "ХОЁР", "ГУРАВ", "ДӨРӨВ", "ТАВ", "ЗУРГАА", "ДОЛОО", "НАЙМ"];
+
+function contractBlocks(r: ComplaintResultV2): ReportBlock[] {
+  const c = r.contract!;
+  const out: ReportBlock[] = [];
+  if (!c.terms.length) {
+    out.push({ kind: "p", text: "Гэрээнээс энэ маргаанд холбогдох заалтыг баттай олж чадсангүй. Гэрээгээ өөрөө уншиж, холбогдох заалтыг шаардлага, нэхэмжлэлдээ нэмнэ үү." });
+  } else {
+    out.push({ kind: "p", text: "Таны оруулсан гэрээнээс энэ маргаанд холбогдох заалтууд (гэрээний текстээс үгчлэн):" });
+    for (const t of c.terms) out.push({ kind: "quote", lead: clauseLabel(t), quote: nb(t.quote), ...(t.meaning ? { note: nb(t.meaning) } : {}) });
+  }
+  if (c.conflicts.length) {
+    out.push({ kind: "p", text: "Хуульд нийцэхгүй байж болох заалт:" });
+    for (const x of c.conflicts) {
+      out.push({ kind: "quote", lead: clauseLabel(x), quote: nb(x.quote), note: nb(x.why) });
+      out.push({ kind: "law", lead: law(x.law, x.paragraph), law: x.law });
+    }
+    out.push({ kind: "p", text: "Энэ нь AI-ийн анхааруулга. Заалт хүчин төгөлдөр эсэхийг эцэслэн шүүх тогтооно." });
+  }
+  return out;
+}
+
 export function reportModel(r: ComplaintResultV2, input: ComplaintInputV2, date: Date): ReportModel {
   const timeline = r.timeline.length
     ? r.timeline.map((x) => nb(x.date ? `${x.date.replace(/-/g, ".")} — ${x.text}` : x.text))
@@ -283,14 +319,17 @@ export function reportModel(r: ComplaintResultV2, input: ComplaintInputV2, date:
     title: "ТАЙЛАН",
     subtitle: `${COMPLAINT_TYPE_LABEL[input.type]} — ${input.party.name}`,
     date: dateDots(date),
-    chapters: [
-      { heading: "НЭГ. ТОВЧ ДҮГНЭЛТ", blocks: [{ kind: "p", text: nb(r.summary) }, ...(r.keyPoints.length ? [{ kind: "list" as const, items: r.keyPoints.map(nb) }] : [])] },
-      { heading: "ХОЁР. ҮЙЛ БАРИМТ", blocks: [{ kind: "list", items: timeline }] },
-      { heading: "ГУРАВ. ХУУЛИЙН ҮНДЭСЛЭЛ", blocks: legal },
-      { heading: "ДӨРӨВ. НОТЛОХ БАРИМТ", blocks: evidence },
-      { heading: "ТАВ. ДАРААГИЙН АЛХАМ", blocks: steps(r, input) },
-      { heading: "ЗУРГАА. АНХААРУУЛГА", blocks: warn },
-    ],
+    chapters: (
+      [
+        ["ТОВЧ ДҮГНЭЛТ", [{ kind: "p", text: nb(r.summary) }, ...(r.keyPoints.length ? [{ kind: "list" as const, items: r.keyPoints.map(nb) }] : [])]],
+        ["ҮЙЛ БАРИМТ", [{ kind: "list", items: timeline }]],
+        ...(r.contract ? [["ГЭРЭЭНИЙ ЗААЛТ", contractBlocks(r)] as [string, ReportBlock[]]] : []),
+        ["ХУУЛИЙН ҮНДЭСЛЭЛ", legal],
+        ["НОТЛОХ БАРИМТ", evidence],
+        ["ДАРААГИЙН АЛХАМ", steps(r, input)],
+        ["АНХААРУУЛГА", warn],
+      ] as [string, ReportBlock[]][]
+    ).map(([title, blocks], i) => ({ heading: `${NUMERALS[i]}. ${title}`, blocks })),
   };
 }
 
@@ -300,6 +339,7 @@ export function renderReport(m: ReportModel): string {
     out.push(c.heading);
     for (const b of c.blocks) {
       if (b.kind === "p") out.push(b.text);
+      else if (b.kind === "quote") out.push(`${b.lead}: «${b.quote}»${b.note ? ` — ${b.note}` : ""}`);
       else if (b.kind === "list") b.items.forEach((x, i) => out.push(b.ordered ? `${i + 1}. ${x}` : `• ${x}`));
       else {
         out.push(b.lead + (b.claim ? `: ${b.claim}` : ""));
