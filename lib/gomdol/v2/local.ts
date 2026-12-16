@@ -7,7 +7,11 @@ import { EMPTY_ME, type Me } from "@/lib/gomdol/v2/docs";
  */
 
 export const ME_KEY = "ochir-gomdol-me";
-export const wizardKey = (token?: string) => (token ? `ochir-gomdol-v2-draft:${token}` : "ochir-gomdol-v2-draft");
+/** Ноорог хаалга тус бүрт тусдаа («Гэрээ хийсэн» — ochir-margaan-draft); засварт token-оор */
+export const wizardKey = (token?: string, door: "none" | "signed" = "none") => {
+  const base = door === "signed" ? "ochir-margaan-draft" : "ochir-gomdol-v2-draft";
+  return token ? `${base}:${token}` : base;
+};
 export const courtKey = (token: string) => `ochir-gomdol-court:${token}`;
 
 const str = (v: unknown) => (typeof v === "string" ? v.slice(0, 300) : "");

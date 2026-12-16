@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { COMPLAINT_TYPE_HINT, COMPLAINT_TYPE_LABEL, COMPLAINT_TYPES, DEMAND_LABEL, DEMANDS_FOR, type ComplaintType, type Demand } from "@/lib/gomdol/types";
+import { COMPLAINT_TYPE_HINT, COMPLAINT_TYPE_LABEL, DEMANDS_FOR, DOOR_TYPES, demandLabel, type ComplaintType, type Demand, type Door } from "@/lib/gomdol/types";
 import { UB_DISTRICTS, type District } from "@/lib/gomdol/v2/courts";
 import { EMPTY_ME, type Me } from "@/lib/gomdol/v2/docs";
 import { MONEY_DEMANDS, normalizeAnswer, parseMoney, type ComplaintInputV2, type ComplaintInputV2Raw } from "@/lib/gomdol/v2/input";
 import { clearWizard, loadMe, readWizard, saveMe, wizardKey, writeWizard } from "@/lib/gomdol/v2/local";
-import { EVIDENCE, LIMITS_V2, UNKNOWN, YES_NO, visibleQuestions, type Question } from "@/lib/gomdol/v2/questions";
+import { LIMITS_V2, UNKNOWN, YES_NO, evidenceFor, visibleQuestions, type Question } from "@/lib/gomdol/v2/questions";
+import { PagePicker, appendPages, pageTotal, type PageItem } from "../../geree/PagePicker";
 import { saveComplaint } from "../storage";
 
 /**
@@ -39,7 +40,16 @@ const EMPTY: WizardState = {
   extra: "",
 };
 
-type Step = { key: "type" } | { key: "party" } | { key: "q"; q: Question } | { key: "evidence" } | { key: "demands" } | { key: "extra" } | { key: "me" } | { key: "review" };
+type Step =
+  | { key: "type" }
+  | { key: "party" }
+  | { key: "q"; q: Question }
+  | { key: "evidence" }
+  | { key: "demands" }
+  | { key: "extra" }
+  | { key: "contract" }
+  | { key: "me" }
+  | { key: "review" };
 
 const priceText = (n: number) => `${String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ")}₮`;
 const moneyText = (s: string) => {
@@ -61,10 +71,11 @@ function fromInput(i: ComplaintInputV2): WizardState {
   };
 }
 
-function toRaw(s: WizardState, followUps: { q: string; a: string }[] = []): ComplaintInputV2Raw {
+function toRaw(s: WizardState, door: Door, followUps: { q: string; a: string }[] = []): ComplaintInputV2Raw {
   return {
     v: 2,
     type: s.type ?? "other",
+    door,
     party: { ...s.party, district: (s.party.district || "other") as District },
     answers: s.answers,
     evidence: s.evidence,
@@ -76,8 +87,10 @@ function toRaw(s: WizardState, followUps: { q: string; a: string }[] = []): Comp
   };
 }
 
-function stepError(step: Step, s: WizardState): string | null {
+function stepError(step: Step, s: WizardState, pages = 0): string | null {
   switch (step.key) {
+    case "contract":
+      return pages > 0 ? null : "Гэрээнийхээ хуудсыг (зураг эсвэл PDF) оруулна уу.";
     case "type":
       return s.type ? null : "Асуудлын төрлөө сонгоно уу.";
     case "party":
@@ -115,6 +128,7 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
 
 export function Wizard({
   priceMnt,
+  door = "none",
   mode = "create",
   token,
   initial,
@@ -122,6 +136,8 @@ export function Wizard({
   onDone,
 }: {
   priceMnt: number;
+  /** «signed» — гэрээ хийсэн хаалга (/margaan): гэрээ оруулах алхамтай, multipart илгээлт */
+  door?: Door;
   mode?: "create" | "revise";
   token?: string;
   initial?: ComplaintInputV2 | null;
@@ -129,7 +145,10 @@ export function Wizard({
   followUps?: { q: string; a: string }[];
   onDone?: () => void;
 }) {
-  const key = wizardKey(mode === "revise" ? token : undefined);
+  const key = wizardKey(mode === "revise" ? token : undefined, door);
+  // Гэрээний файл ноорогт хадгалагдахгүй (хэмжээ) — хуудас сэргээвэл дахин сонгоно
+  const [pages, setPages] = useState<PageItem[]>([]);
+  const withContract = door === "signed" && mode === "create";
   const [s, setS] = useState<WizardState>(initial ? fromInput(initial) : EMPTY);
   const [i, setI] = useState(0);
   const [me, setMe] = useState<Me>(EMPTY_ME);
@@ -153,10 +172,11 @@ export function Wizard({
 
   const steps: Step[] = useMemo(() => {
     if (!s.type) return [{ key: "type" }];
-    const qs = visibleQuestions(s.type, s.answers).map((q) => ({ key: "q" as const, q }));
+    const qs = visibleQuestions(s.type, s.answers, door).map((q) => ({ key: "q" as const, q }));
     const head: Step[] = mode === "revise" ? [] : [{ key: "type" }];
-    return [...head, { key: "party" }, ...qs, { key: "evidence" }, { key: "demands" }, { key: "extra" }, { key: "me" }, { key: "review" }];
-  }, [s.type, s.answers, mode]);
+    const contract: Step[] = withContract ? [{ key: "contract" }] : [];
+    return [...head, { key: "party" }, ...qs, { key: "evidence" }, { key: "demands" }, { key: "extra" }, ...contract, { key: "me" }, { key: "review" }];
+  }, [s.type, s.answers, mode, door, withContract]);
   const idx = Math.min(i, steps.length - 1);
   const step = steps[idx]!;
 
@@ -170,7 +190,7 @@ export function Wizard({
     requestAnimationFrame(() => heading.current?.focus());
   };
   const next = () => {
-    const e = stepError(step, s);
+    const e = stepError(step, s, pageTotal(pages));
     if (e) return setError(e);
     go(idx + 1);
   };
@@ -192,7 +212,7 @@ export function Wizard({
 
   async function submit() {
     for (const [n, st] of steps.entries()) {
-      const e = stepError(st, s);
+      const e = stepError(st, s, pageTotal(pages));
       if (e) {
         go(n);
         setError(e);
@@ -202,17 +222,28 @@ export function Wizard({
     setBusy(true);
     setError(null);
     try {
-      const body = { ...toRaw(s, followUps ?? []), consent: true };
-      const r = await fetch(mode === "create" ? "/api/gomdol" : `/api/gomdol/${token}/revise`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
+      let r: Response;
+      if (withContract) {
+        // Гэрээ хийсэн: асуултын хариу (JSON) + гэрээний хуудас нэг multipart хүсэлтээр
+        const form = new FormData();
+        form.append("input", JSON.stringify(toRaw(s, door)));
+        form.append("consent", "1");
+        appendPages(form, pages);
+        r = await fetch("/api/gomdol", { method: "POST", body: form });
+      } else {
+        const body = { ...toRaw(s, door, followUps ?? []), consent: true };
+        r = await fetch(mode === "create" ? "/api/gomdol" : `/api/gomdol/${token}/revise`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+      }
       const res = (await r.json().catch(() => ({}))) as { id?: string; token?: string; error?: string };
       if (!r.ok) throw new Error(res.error ?? "Илгээж чадсангүй. Дахин оролдоно уу.");
       clearWizard(key);
       if (mode === "create" && res.id && res.token) {
-        saveComplaint({ id: res.id, token: res.token, type: COMPLAINT_TYPE_LABEL[s.type!], createdAt: new Date().toISOString() });
+        const label = COMPLAINT_TYPE_LABEL[s.type!];
+        saveComplaint({ id: res.id, token: res.token, type: door === "signed" ? `Гэрээ хийсэн · ${label}` : label, createdAt: new Date().toISOString() });
         location.assign(`/gomdol/${res.token}`);
         return;
       }
@@ -238,6 +269,8 @@ export function Wizard({
         return "Юу хүсч байна вэ?";
       case "extra":
         return "Нэмж хэлэх зүйл байна уу?";
+      case "contract":
+        return "Гэрээгээ оруулна уу";
       case "me":
         return "Таны мэдээлэл";
       case "review":
@@ -283,13 +316,13 @@ export function Wizard({
 
         {step.key === "type" && (
           <div className="grid gap-2 sm:grid-cols-2">
-            {COMPLAINT_TYPES.map((t) => (
+            {DOOR_TYPES[door].map((t) => (
               <button
                 key={t}
                 type="button"
                 aria-pressed={s.type === t}
                 onClick={() => {
-                  setS((x) => ({ ...x, type: t, demands: x.demands.filter((d) => DEMANDS_FOR[t].includes(d)), evidence: x.evidence.filter((e) => EVIDENCE[t].includes(e)) }));
+                  setS((x) => ({ ...x, type: t, demands: x.demands.filter((d) => DEMANDS_FOR[t].includes(d)), evidence: x.evidence.filter((e) => evidenceFor(t, door).includes(e)) }));
                   setError(null);
                 }}
                 className={`rounded-xl border p-4 text-left transition-colors ${s.type === t ? "border-ink bg-ink text-surface" : "border-line bg-surface hover:border-ink"}`}
@@ -366,7 +399,7 @@ export function Wizard({
           <div className="space-y-4">
             <p className="text-[14px] text-muted">Сонгосон баримтууд нэхэмжлэлийн хавсралтад жагсагдана. Байхгүй бол алгасаж болно.</p>
             <div className="flex flex-wrap gap-2">
-              {EVIDENCE[s.type].map((e) => (
+              {evidenceFor(s.type, door).map((e) => (
                 <Chip key={e} on={s.evidence.includes(e)} onClick={() => set({ evidence: s.evidence.includes(e) ? s.evidence.filter((x) => x !== e) : [...s.evidence, e] })}>
                   {e}
                 </Chip>
@@ -384,7 +417,7 @@ export function Wizard({
             <div className="flex flex-wrap gap-2">
               {DEMANDS_FOR[s.type].map((d) => (
                 <Chip key={d} on={s.demands.includes(d)} onClick={() => set({ demands: s.demands.includes(d) ? s.demands.filter((x) => x !== d) : [...s.demands, d] })}>
-                  {DEMAND_LABEL[d]}
+                  {demandLabel(s.type ?? "other", d)}
                 </Chip>
               ))}
             </div>
@@ -393,7 +426,7 @@ export function Wizard({
             )}
             {s.demands.filter((d) => MONEY_DEMANDS.includes(d)).map((d) => (
               <label key={d} className="block">
-                <span className="text-[14px] font-semibold">{DEMAND_LABEL[d]} — хэдэн төгрөг?</span>
+                <span className="text-[14px] font-semibold">{demandLabel(s.type ?? "other", d)} — хэдэн төгрөг?</span>
                 <input
                   className="field mt-1"
                   inputMode="numeric"
@@ -416,6 +449,23 @@ export function Wizard({
           />
         )}
 
+        {step.key === "contract" && (
+          <div className="space-y-3">
+            <p className="text-[14px] leading-relaxed text-muted">
+              Гэрээний бүх хуудсыг дарааллаар нь зургаар авах эсвэл нэг PDF оруулна (20 хүртэл хуудас). AI гэрээг уншиж, маргаанд холбогдох заалтыг
+              иш татна. Файл уншиж дуусмагц устна.
+            </p>
+            <PagePicker
+              items={pages}
+              onChange={(x) => {
+                setPages(x);
+                setError(null);
+              }}
+              disabled={busy}
+            />
+          </div>
+        )}
+
         {step.key === "me" && (
           <div className="space-y-3">
             <p className="text-[14px] leading-relaxed text-muted">
@@ -434,7 +484,7 @@ export function Wizard({
           </div>
         )}
 
-        {step.key === "review" && s.type && <Review s={s} me={me} steps={steps} go={go} />}
+        {step.key === "review" && s.type && <Review s={s} me={me} steps={steps} go={go} pages={withContract ? pageTotal(pages) : null} />}
 
         {step.key === "review" && mode === "create" && (
           <label className="flex items-start gap-3 text-[15px] leading-relaxed">
@@ -520,7 +570,7 @@ function MeField({ label, k, me, on, auto, wide }: { label: string; k: keyof Me;
   );
 }
 
-function Review({ s, me, steps, go }: { s: WizardState; me: Me; steps: Step[]; go: (n: number) => void }) {
+function Review({ s, me, steps, go, pages }: { s: WizardState; me: Me; steps: Step[]; go: (n: number) => void; pages: number | null }) {
   const at = (pred: (st: Step) => boolean) => steps.findIndex(pred);
   const rows: { title: string; lines: string[]; n: number }[] = [
     { title: "Хэнтэй", lines: [s.party.name, s.party.address || "Хаяг: бичээгүй", s.party.district && s.party.district !== "other" ? `${s.party.district} дүүрэг` : "Аймаг, сум эсвэл мэдэхгүй"], n: at((x) => x.key === "party") },
@@ -534,10 +584,11 @@ function Review({ s, me, steps, go }: { s: WizardState; me: Me; steps: Step[]; g
     { title: "Нотлох баримт", lines: [[...s.evidence, s.evidenceOther].filter(Boolean).join(", ") || "—"], n: at((x) => x.key === "evidence") },
     {
       title: "Юу хүсч байна",
-      lines: s.demands.map((d) => `${d === "other" ? s.demandOther : DEMAND_LABEL[d]}${s.amounts[d]?.trim() ? ` — ${moneyText(s.amounts[d]!)}` : ""}`),
+      lines: s.demands.map((d) => `${d === "other" ? s.demandOther : demandLabel(s.type ?? "other", d)}${s.amounts[d]?.trim() ? ` — ${moneyText(s.amounts[d]!)}` : ""}`),
       n: at((x) => x.key === "demands"),
     },
     ...(s.extra.trim() ? [{ title: "Нэмэлт", lines: [s.extra], n: at((x) => x.key === "extra") }] : []),
+    ...(pages !== null ? [{ title: "Гэрээ", lines: [pages ? `${pages} хуудас` : "Оруулаагүй — дахин оруулна уу"], n: at((x) => x.key === "contract") }] : []),
     {
       title: "Таны мэдээлэл (зөвхөн энэ төхөөрөмжид)",
       lines: [[me.surname, me.parentName, me.givenName].filter((x) => x.trim()).join(" ") || "Бөглөөгүй — бичгийн хуудсан дээр нөхнө", me.address, me.phone].filter(Boolean),

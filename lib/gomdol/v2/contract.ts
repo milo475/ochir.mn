@@ -17,10 +17,32 @@ const MIN_QUOTE = 12;
 const MIN_WORDS = 3;
 const MAX = { terms: 6, conflicts: 4 } as const;
 const CLAUSE = /^\s*(\d+(?:\.\d+)*)[.)]\s/;
+/** Сегмент доторх олон түвшний заалтын дугаар («5.3.», «4.2)») — түвшин бүр 1–2 оронтой тул огноо, дүн биш */
+const CLAUSE_INNER = /(?:^|\s)(\d{1,2}(?:\.\d{1,2}){1,3})[.)]\s/g;
 /** Тодорхой хууль, тогтоол нэрлэсэн өгүүлбэр (хуулийг зөвхөн тулгасан lawRef-ээр) */
 const LAW_NAME = /тухай\s+хуул|иргэний\s+хуул|хөдөлмөрийн\s+(?:тухай\s+)?хуул|үндсэн\s+хуул|тогтоол/iu;
 
-export const clauseOf = (text: string): string => CLAUSE.exec(text)?.[1] ?? "";
+/** Ишлэлийн байрлал (үсгийн том, жижиг ялгахгүй; олдохгүй бол эхний 15 тэмдэгтээр) */
+function quoteAt(text: string, quote: string): number {
+  const q = quote.trim().toLowerCase();
+  const t = text.toLowerCase();
+  const at = t.indexOf(q);
+  return at >= 0 ? at : q.length > 15 ? t.indexOf(q.slice(0, 15)) : -1;
+}
+
+/**
+ * Заалтын дугаар: ишлэлийн өмнөх хамгийн сүүлийн олон түвшний дугаар (сегмент хэд хэдэн заалт агуулж болно),
+ * эс бөгөөс сегментийн эхний дугаар; байхгүй бол "".
+ */
+export function clauseOf(text: string, quote?: string): string {
+  const at = quote ? quoteAt(text, quote) : -1;
+  if (at > 0) {
+    let last = "";
+    for (const m of text.slice(0, at).matchAll(CLAUSE_INNER)) last = m[1]!;
+    if (last) return last;
+  }
+  return CLAUSE.exec(text)?.[1] ?? "";
+}
 
 function withVariants(nums: Iterable<string>): Set<string> {
   const out = new Set<string>();
@@ -77,7 +99,7 @@ export function verifyContract(
     if (terms.length >= MAX.terms) continue;
     seen.add(key);
     for (const n of withVariants(numbersIn(seg.text))) numbers.add(n);
-    terms.push({ segmentId: seg.id, page: seg.page, clause: clauseOf(seg.text), quote: clip(t.quote.trim(), 400), meaning: cleanText(t.meaning, segAllowed(seg), meaningBad, 400) });
+    terms.push({ segmentId: seg.id, page: seg.page, clause: clauseOf(seg.text, t.quote), quote: clip(t.quote.trim(), 400), meaning: cleanText(t.meaning, segAllowed(seg), meaningBad, 400) });
   }
 
   const conflicts: ContractConflict[] = [];
@@ -99,7 +121,7 @@ export function verifyContract(
     conflicts.push({
       segmentId: seg.id,
       page: seg.page,
-      clause: clauseOf(seg.text),
+      clause: clauseOf(seg.text, c.quote),
       quote: clip(c.quote.trim(), 400),
       why,
       law: withSubParagraphs(law, articles),

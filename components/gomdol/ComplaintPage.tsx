@@ -7,6 +7,7 @@ import { clearDraft, draftKey, readDraft } from "@/lib/gomdol/draft";
 import type { ComplaintView } from "@/lib/gomdol/service";
 import { isV2Input, isV2Result, type ComplaintStatus } from "@/lib/gomdol/types";
 import { messengerUrl, phone, phoneHref } from "@/lib/site";
+import { PagePicker, appendPages, type PageItem } from "../geree/PagePicker";
 import { ComplaintForm } from "./ComplaintForm";
 import { LetterView } from "./LetterView";
 import { ResultV2 } from "./v2/ResultV2";
@@ -17,7 +18,7 @@ const POLLING: ComplaintStatus[] = ["AWAITING_PAYMENT", "PAID", "WRITING"];
 const priceText = (n: number) => `${String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ")}₮`;
 
 const STEPS = ["Төлбөр", "Бичих", "Бэлэн"] as const;
-const stepOf = (s: ComplaintStatus) => (s === "AWAITING_PAYMENT" ? 0 : s === "PAID" || s === "WRITING" ? 1 : 2);
+const stepOf = (s: ComplaintStatus) => (s === "AWAITING_PAYMENT" ? 0 : s === "PAID" || s === "WRITING" || s === "NEEDS_REUPLOAD" ? 1 : 2);
 
 function Progress({ status }: { status: ComplaintStatus }) {
   const at = stepOf(status);
@@ -114,6 +115,9 @@ export function ComplaintPage({ token, initial }: { token: string; initial: Comp
   const running = v.status === "PAID" || v.status === "WRITING";
   const v1Input = isV2Input(v.input) ? null : v.input;
   const v2Input = isV2Input(v.input) ? v.input : null;
+  const signed = v.door === "signed";
+  /** Гэрээ хийсэн: уншилт + бичилт удаан */
+  const minutes = signed ? "4–8" : v2Input ? "2–4" : "1–3";
   const title =
     v.status === "DONE"
       ? v2Input
@@ -121,9 +125,13 @@ export function ComplaintPage({ token, initial }: { token: string; initial: Comp
         : "Таны гомдол бэлэн"
       : v.status === "NEEDS_REVISION"
         ? "Мэдээллээ засна уу"
-        : v.status === "AWAITING_PAYMENT"
-          ? "Төлбөр төлөх"
-          : "Гомдол бичих";
+        : v.status === "NEEDS_REUPLOAD"
+          ? "Гэрээгээ дахин оруулна уу"
+          : v.status === "AWAITING_PAYMENT"
+            ? "Төлбөр төлөх"
+            : signed
+              ? "Гэрээ хийсэн — маргаан"
+              : "Гомдол бичих";
 
   return (
     <div className="space-y-6">
@@ -138,9 +146,11 @@ export function ComplaintPage({ token, initial }: { token: string; initial: Comp
       {v.status === "AWAITING_PAYMENT" && (
         <section className="card space-y-4 p-5 sm:p-6">
           <p className="text-[15px] leading-relaxed">
-            {v2Input
-              ? "Төлбөр төлмөгц AI тайлан, шаардлага, нэхэмжлэлийг тань бичиж эхэлнэ — ихэвчлэн 2–4 минут."
-              : "Төлбөр төлмөгц AI гомдлыг тань бичиж эхэлнэ — ихэвчлэн 1–3 минут."}
+            {signed
+              ? `Төлбөр төлмөгц AI гэрээг тань уншиж, тайлан, шаардлага, нэхэмжлэлийг бичиж эхэлнэ — ихэвчлэн ${minutes} минут.`
+              : v2Input
+                ? `Төлбөр төлмөгц AI тайлан, шаардлага, нэхэмжлэлийг тань бичиж эхэлнэ — ихэвчлэн ${minutes} минут.`
+                : `Төлбөр төлмөгц AI гомдлыг тань бичиж эхэлнэ — ихэвчлэн ${minutes} минут.`}
           </p>
           <p className="text-2xl font-bold">{priceText(v.priceMnt)}</p>
           <button type="button" className="btn-primary w-full sm:w-auto" onClick={pay} disabled={busy}>
@@ -152,8 +162,10 @@ export function ComplaintPage({ token, initial }: { token: string; initial: Comp
 
       {running && (
         <section className="card p-5 sm:p-6" role="status">
-          <p className="text-[17px] font-semibold">{v2Input ? "Тайлан, шаардлага, нэхэмжлэлийг бичиж байна…" : "Гомдлыг тань бичиж байна…"}</p>
-          <p className="mt-1 text-[15px] text-muted">Ихэвчлэн {v2Input ? "2–4" : "1–3"} минут. Хуудсаа хааж болно — энэ линкээр дараа нь орж үзнэ.</p>
+          <p className="text-[17px] font-semibold">
+            {v.reading ? `Гэрээг уншиж байна… (${v.pageCount} хуудас)` : v2Input ? "Тайлан, шаардлага, нэхэмжлэлийг бичиж байна…" : "Гомдлыг тань бичиж байна…"}
+          </p>
+          <p className="mt-1 text-[15px] text-muted">Ихэвчлэн {minutes} минут. Хуудсаа хааж болно — энэ линкээр дараа нь орж үзнэ.</p>
         </section>
       )}
 
@@ -165,12 +177,21 @@ export function ComplaintPage({ token, initial }: { token: string; initial: Comp
           {v.revisionAvailable && (
             <div className="card p-5 sm:p-8">
               {v2Input ? (
-                <Wizard priceMnt={v.priceMnt} mode="revise" token={token} initial={v2Input} onDone={() => void refresh()} />
+                <Wizard priceMnt={v.priceMnt} door={v.door} mode="revise" token={token} initial={v2Input} onDone={() => void refresh()} />
               ) : (
                 <ComplaintForm priceMnt={v.priceMnt} mode="revise" token={token} initial={v1Input} onDone={() => void refresh()} />
               )}
             </div>
           )}
+        </section>
+      )}
+
+      {v.status === "NEEDS_REUPLOAD" && (
+        <section className="space-y-5">
+          <div className="rounded-lg border border-accent/50 bg-accent-soft p-4 text-[15px] leading-relaxed text-ink" role="alert">
+            {v.message}
+          </div>
+          {v.reuploadAvailable && <Reupload token={token} onDone={() => void refresh()} />}
         </section>
       )}
 
@@ -227,7 +248,7 @@ export function ComplaintPage({ token, initial }: { token: string; initial: Comp
       {v.status === "EXPIRED" && (
         <section className="card space-y-3 p-5 sm:p-6">
           <p className="text-[15px] leading-relaxed">Төлбөр 24 цагийн дотор хийгдээгүй тул энэ хүсэлтийг устгасан.</p>
-          <Link href="/gomdol" className="link text-[15px]">
+          <Link href={signed ? "/margaan" : "/gomdol"} className="link text-[15px]">
             Дахин эхлэх
           </Link>
         </section>
@@ -265,6 +286,44 @@ export function ComplaintPage({ token, initial }: { token: string; initial: Comp
           )}
         </section>
       )}
+    </div>
+  );
+}
+
+/** Гэрээ уншигдсангүй — нэг удаа дахин оруулах (төлбөр дахин авахгүй) */
+function Reupload({ token, onDone }: { token: string; onDone: () => void }) {
+  const [items, setItems] = useState<PageItem[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function send() {
+    if (!items.length) return setError("Гэрээнийхээ хуудсыг оруулна уу.");
+    setBusy(true);
+    setError(null);
+    try {
+      const form = new FormData();
+      appendPages(form, items);
+      const r = await fetch(`/api/gomdol/${token}/reupload`, { method: "POST", body: form });
+      const res = (await r.json().catch(() => ({}))) as { error?: string };
+      if (!r.ok) throw new Error(res.error ?? "Илгээж чадсангүй. Дахин оролдоно уу.");
+      onDone();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Алдаа гарлаа.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="card space-y-4 p-5 sm:p-8">
+      <p className="text-[15px] leading-relaxed">Гэрээний бүх хуудсыг тод, бүтнээр нь дахин оруулна уу. Нэг удаа үнэгүй дахин уншина.</p>
+      <PagePicker items={items} onChange={setItems} disabled={busy} />
+      {error && (
+        <p className="rounded-lg border border-tertiary/40 bg-tertiary/10 p-3 text-[15px] text-ink" role="alert">
+          {error}
+        </p>
+      )}
+      <button type="button" className="btn-primary" onClick={() => void send()} disabled={busy || !items.length}>
+        {busy ? "Илгээж байна…" : "Дахин оруулах"}
+      </button>
     </div>
   );
 }
