@@ -7,7 +7,8 @@ import { TalkEnd } from "@/components/TalkEnd";
 import { SAMPLE_RESULT } from "@/components/gomdol/landing/sample";
 import { tg } from "@/data/prices";
 import { gomdolConfig } from "@/lib/gomdol/config";
-import { renderLetter } from "@/lib/gomdol/letter";
+import { letterModel } from "@/lib/gomdol/letter";
+import { LetterDocument } from "@/components/gomdol/LetterDocument";
 import { COMPLAINT_TYPE_HINT, COMPLAINT_TYPE_LABEL, COMPLAINT_TYPES } from "@/lib/gomdol/types";
 
 const title = "Гомдол бичих";
@@ -56,7 +57,12 @@ const NOT_DO = [
 
 export default function GomdolServicePage() {
   const { priceMnt } = gomdolConfig();
-  const sample = renderLetter(SAMPLE_RESULT, { name: "", phone: "", contact: "" }, new Date("2026-12-15T03:00:00Z"));
+  // Жишээ — зохиомол хүн (утсыг нууцалсан хэлбэрээр)
+  const sample = letterModel(
+    SAMPLE_RESULT,
+    { name: "Б.Сарангэрэл", address: "Баянзүрх дүүрэг, 26-р хороо, 15-р байр, 42 тоот", phone: "9911-XXXX", email: "" },
+    new Date("2026-12-15T03:00:00Z"),
+  );
   return (
     <>
       <section className="relative overflow-hidden">
@@ -79,9 +85,9 @@ export default function GomdolServicePage() {
               </div>
               <p className="mt-4 text-[13px] text-muted">Хуулийн зөвлөгөө биш — загвар. Бүртгэл шаардахгүй.</p>
             </div>
-            <div className="relative max-h-[460px] overflow-hidden rounded-2xl border border-line bg-surface p-5 shadow-none sm:p-7" aria-hidden="true">
-              <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-ink">{sample}</p>
-              <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-surface to-transparent" />
+            <div className="relative max-h-[460px] overflow-hidden" aria-hidden="true">
+              <LetterDocument m={sample} className="mx-auto max-w-[520px] rotate-[-1deg]" />
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-bg to-transparent" />
             </div>
           </div>
         </div>
@@ -128,7 +134,7 @@ export default function GomdolServicePage() {
             </h2>
             <p className="mt-3 inline-flex rounded-full border border-ink px-3 py-1 text-[13px] font-semibold text-ink">Жишээ — зохиомол хүн, дэлгүүр</p>
           </Reveal>
-          <article className="card mt-8 whitespace-pre-wrap break-words p-5 text-[15px] leading-relaxed text-ink sm:p-8">{sample}</article>
+          <LetterDocument m={sample} className="mt-8" />
           <p className="mt-3 text-[14px] leading-relaxed text-muted">
             Таны гомдлын доор иш татсан хуулийн хэсэг бүрийн бүтэн албан текст, legalinfo.mn-ийн холбоос, хариу ирэхгүй бол хандах байгууллага, илгээхээс
             өмнө нөхөх мэдээлэл гарна.

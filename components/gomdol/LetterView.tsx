@@ -4,8 +4,9 @@ import { useEffect, useMemo, useState } from "react";
 import { CopyButton } from "@/components/geree/CopyButton";
 import { lawHeading } from "@/lib/geree/mn";
 import type { VerifiedLawRef } from "@/lib/geree/types";
-import { renderLetter, type Sender } from "@/lib/gomdol/letter";
+import { letterModel, renderLetter, type Sender } from "@/lib/gomdol/letter";
 import type { ComplaintResult } from "@/lib/gomdol/types";
+import { LetterDocument } from "./LetterDocument";
 import { loadSender, saveSender } from "./storage";
 
 function LawText({ law }: { law: VerifiedLawRef }) {
@@ -27,7 +28,7 @@ function LawText({ law }: { law: VerifiedLawRef }) {
 
 /** Бэлэн гомдол: нэр, утсыг зөвхөн энэ төхөөрөмж дээр бөглөж, хуулах, хэвлэх */
 export function LetterView({ result, date }: { result: ComplaintResult; date: string }) {
-  const [sender, setSender] = useState<Sender>({ name: "", phone: "", contact: "" });
+  const [sender, setSender] = useState<Sender>({ name: "", address: "", phone: "", email: "" });
   useEffect(() => setSender(loadSender()), []);
   const update = (k: keyof Sender, v: string) =>
     setSender((s) => {
@@ -36,6 +37,7 @@ export function LetterView({ result, date }: { result: ComplaintResult; date: st
       return next;
     });
   const text = useMemo(() => renderLetter(result, sender, new Date(date)), [result, sender, date]);
+  const model = useMemo(() => letterModel(result, sender, new Date(date)), [result, sender, date]);
 
   return (
     <div className="space-y-6">
@@ -43,16 +45,31 @@ export function LetterView({ result, date }: { result: ComplaintResult; date: st
         <h2 id="sender-h" className="text-base font-bold">
           Таны мэдээлэл
         </h2>
-        <p className="mt-1 text-[13px] text-muted">Зөвхөн энэ төхөөрөмжид хадгалагдана, бидэн рүү илгээгдэхгүй.</p>
-        <div className="mt-3 grid gap-3 sm:grid-cols-3">
-          <input className="field" placeholder="Овог нэр" value={sender.name} onChange={(e) => update("name", e.target.value)} autoComplete="name" maxLength={100} />
-          <input className="field" placeholder="Утас" value={sender.phone} onChange={(e) => update("phone", e.target.value)} autoComplete="tel" inputMode="tel" maxLength={40} />
+        <p className="mt-1 text-[13px] leading-relaxed text-muted">
+          Зөвхөн энэ төхөөрөмжид хадгалагдана, бидэн рүү илгээгдэхгүй. Төрийн байгууллагад гаргах гомдолд овог, нэр, оршин суугаа буюу
+          шуудангийн хаяг, гарын үсэг заавал байна — дутуу бол буцаана (Өргөдөл, гомдлыг шийдвэрлэх тухай хууль 10.1, 14.2).
+        </p>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <input className="field" placeholder="Овог, нэр (ж: Б.Батболд)" value={sender.name} onChange={(e) => update("name", e.target.value)} autoComplete="name" maxLength={100} aria-label="Овог, нэр" />
           <input
             className="field"
-            placeholder="Хаяг эсвэл и-мэйл (заавал биш)"
-            value={sender.contact}
-            onChange={(e) => update("contact", e.target.value)}
+            placeholder="Оршин суугаа хаяг"
+            value={sender.address}
+            onChange={(e) => update("address", e.target.value)}
+            autoComplete="street-address"
             maxLength={200}
+            aria-label="Оршин суугаа хаяг"
+          />
+          <input className="field" placeholder="Утас" value={sender.phone} onChange={(e) => update("phone", e.target.value)} autoComplete="tel" inputMode="tel" maxLength={40} aria-label="Утас" />
+          <input
+            className="field"
+            placeholder="И-мэйл (заавал биш)"
+            value={sender.email}
+            onChange={(e) => update("email", e.target.value)}
+            autoComplete="email"
+            inputMode="email"
+            maxLength={120}
+            aria-label="И-мэйл"
           />
         </div>
       </section>
@@ -68,13 +85,13 @@ export function LetterView({ result, date }: { result: ComplaintResult; date: st
             Хэвлэх / PDF
           </button>
         </div>
-        <article
-          id="gomdol-letter"
-          aria-label="Гомдлын текст"
-          className="card whitespace-pre-wrap break-words p-5 text-[15px] leading-relaxed text-ink sm:p-8 print:border-0 print:p-0 print:text-[12pt]"
-        >
-          {text}
-        </article>
+        {/* Хэвлэхэд A4, захын зай зүүн 30, баруун 15, дээд, доод 20 мм — зөвхөн энэ хуудсанд */}
+        <style>
+          {
+            "@media print { @page { size: A4; margin: 20mm 15mm 20mm 30mm; } main .container-page { padding: 0 !important; max-width: none !important; } main .space-y-6 > * { margin-top: 0 !important; } }"
+          }
+        </style>
+        <LetterDocument m={model} id="gomdol-letter" />
       </div>
 
       {result.missingInfo.length > 0 && (

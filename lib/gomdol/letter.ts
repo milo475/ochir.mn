@@ -7,14 +7,27 @@ import type { ComplaintResult } from "@/lib/gomdol/types";
  * AI-ийн өгүүлбэрт дугаар байхгүй (verify.ts шалгана). Нэр, утас зөвхөн хөтөч дээр орлуулагдана.
  */
 
+/**
+ * Гомдол гаргагч. Өргөдөл, гомдлыг шийдвэрлэх тухай хуулийн 10.1: «овог, нэр оршин суугаа газрын буюу
+ * шуудангийн хаягаа бичиж, гарын үсгээ зурна» — эдгээргүй бол 14.2-оор буцаана. Утас, и-мэйл — холбоо барихад.
+ */
 export interface Sender {
   name: string;
+  address: string;
   phone: string;
-  /** Хаяг эсвэл и-мэйл — заавал биш */
-  contact: string;
+  /** Заавал биш */
+  email: string;
 }
 
-export const PLACEHOLDER = { name: "[Таны овог нэр]", phone: "[Утасны дугаар]" } as const;
+export const PLACEHOLDER = { name: "[Таны овог нэр]", address: "[Оршин суугаа хаяг]", phone: "[Утасны дугаар]" } as const;
+
+const str = (v: unknown) => (typeof v === "string" ? v : "");
+
+/** Хөтөчид хадгалсан утгыг унших; хуучин хувилбарын «contact» (хаяг эсвэл и-мэйл) нь хаяг болно */
+export function parseSender(raw: unknown): Sender {
+  const v = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  return { name: str(v.name), address: str(v.address) || str(v.contact), phone: str(v.phone), email: str(v.email) };
+}
 
 /** «Иргэний хууль» → «Иргэний хуулийн» */
 export function lawGenitive(title: string): string {
@@ -37,29 +50,88 @@ export function dateMn(d: Date): string {
   return `${get("year")} оны ${month} ${ordinalSuffix(month)} сарын ${Number(get("day"))}`;
 }
 
-export function renderLetter(r: ComplaintResult, sender: Sender, date: Date): string {
+/**
+ * Албан бичгийн огноо: он.сар.өдөр, араб тоогоор — «2026.12.15» (Төрийн албан хэрэг хөтлөх үндсэн заавар),
+ * Улаанбаатарын цагаар.
+ */
+export function dateDots(d: Date): string {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ulaanbaatar", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(d);
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
+  return `${get("year")}.${get("month")}.${get("day")}`;
+}
+
+/** Гомдлын албан бичиг — бүрдэл бүр өөрийн байрлалд (харах, хэвлэх, хуулах гурвуулаа үүнийг ашиглана) */
+export interface LetterModel {
+  /** Хүлээн авагч — баруун дээд */
+  addressee: string;
+  /** Гаргагч — зүүн дээд (байгууллагын хэвлэмэл хуудасны оронд) */
+  sender: { role: string; name: string; address: string; phone: string; email: string };
+  /** Огноо — гаргагчийн доор */
+  date: string;
+  /** Баримтын нэр — голлож, том үсгээр */
+  title: string;
+  /** Тэргүү — бичвэрийн өмнө, зүүн талд («…тухай») */
+  subject: string;
+  paragraphs: string[];
+  demandsIntro: string | null;
+  demands: string[];
+  closing: string[];
+  /** Хавсралтын тэмдэглэл — бичвэрийн дараа */
+  attachments: string[];
+  /** Гарын үсэг: «Гомдол гаргасан», гарын үсэг, тайлал */
+  signature: { role: string; name: string };
+}
+
+/** «450 000» мөрийн төгсгөлд «450 / 000» болж тасрахгүй — мянгатын бүлгийн хоорондох зайг тасрахгүй зай болгоно */
+const nb = (t: string) => t.replace(/(\d) (?=\d{3}(?!\d))/g, "$1\u00a0");
+
+export function letterModel(r: ComplaintResult, sender: Sender, date: Date): LetterModel {
+  const isDemand = r.docTitle === "ШААРДЛАГА";
   const name = sender.name.trim() || PLACEHOLDER.name;
-  const lines: string[] = [r.addressee, "", `Илгээгч: ${name}`, `Утас: ${sender.phone.trim() || PLACEHOLDER.phone}`];
-  if (sender.contact.trim()) lines.push(`Хаяг, и-мэйл: ${sender.contact.trim()}`);
-  lines.push("", r.docTitle);
-  if (r.subject) lines.push(r.subject);
+  return {
+    addressee: nb(r.addressee),
+    sender: {
+      role: isDemand ? "Шаардлага гаргагч" : "Гомдол гаргагч",
+      name,
+      address: sender.address.trim() || PLACEHOLDER.address,
+      phone: sender.phone.trim() || PLACEHOLDER.phone,
+      email: sender.email.trim(),
+    },
+    date: dateDots(date),
+    title: r.docTitle,
+    subject: nb(r.subject),
+    paragraphs: [...r.facts, ...r.legal.map((l) => `${citationLead(l.law, l.paragraph)} «${l.quote}» гэж заасан. ${l.claim}`.trim())].map(nb),
+    demandsIntro: r.demands.length ? "Иймд дараах шаардлагыг тавьж байна:" : null,
+    demands: r.demands.map(nb),
+    closing: [
+      `Хариуг ${r.deadlineDays} хоногийн дотор бичгээр өгнө үү.`,
+      ...(r.escalation.length ? ["Шаардлагыг хүлээн авахгүй эсвэл хариу өгөхгүй бол хуульд заасан журмаар холбогдох байгууллагад хандах болно."] : []),
+    ],
+    attachments: r.attachments.map(nb),
+    signature: { role: isDemand ? "Шаардлага гаргасан" : "Гомдол гаргасан", name },
+  };
+}
+
+/** Хуулах, имэйлд буулгах текст — албан бичгийн бүрдлийн дарааллаар */
+export function renderLetter(r: ComplaintResult, sender: Sender, date: Date): string {
+  const m = letterModel(r, sender, date);
+  const lines: string[] = [m.addressee, "", `${m.sender.role}: ${m.sender.name}`, `Хаяг: ${m.sender.address}`, `Утас: ${m.sender.phone}`];
+  if (m.sender.email) lines.push(`И-мэйл: ${m.sender.email}`);
+  lines.push(m.date, "", m.title);
+  if (m.subject) lines.push(m.subject);
   lines.push("");
-  for (const p of r.facts) lines.push(p, "");
-  for (const l of r.legal) lines.push(`${citationLead(l.law, l.paragraph)} «${l.quote}» гэж заасан. ${l.claim}`.trim(), "");
-  if (r.demands.length) {
-    lines.push("Иймд дараах шаардлагыг тавьж байна:");
-    r.demands.forEach((d, i) => lines.push(`${i + 1}. ${d}`));
+  for (const p of m.paragraphs) lines.push(p, "");
+  if (m.demandsIntro) {
+    lines.push(m.demandsIntro);
+    m.demands.forEach((d, i) => lines.push(`${i + 1}. ${d}`));
     lines.push("");
   }
-  lines.push(`Хариуг ${r.deadlineDays} хоногийн дотор бичгээр өгнө үү.`);
-  if (r.escalation.length) lines.push("Шаардлагыг хүлээн авахгүй эсвэл хариу өгөхгүй бол хуульд заасан журмаар холбогдох байгууллагад хандах болно.");
-  lines.push("");
-  if (r.attachments.length) {
+  lines.push(...m.closing, "");
+  if (m.attachments.length) {
     lines.push("Хавсралт:");
-    r.attachments.forEach((a, i) => lines.push(`${i + 1}. ${a}`));
+    m.attachments.forEach((a, i) => lines.push(`${i + 1}. ${a}`));
     lines.push("");
   }
-  lines.push(`${r.docTitle === "ШААРДЛАГА" ? "Шаардлага" : "Гомдол"} гаргасан: ................ /${name}/`, dateMn(date));
-  // «450 000» мөрийн төгсгөлд «450 / 000» болж тасрахгүй — мянгатын бүлгийн хоорондох зайг тасрахгүй зай болгоно
-  return lines.join("\n").replace(/(\d) (?=\d{3}(?!\d))/g, "$1\u00a0");
+  lines.push(`${m.signature.role}: ................ /${m.signature.name}/`);
+  return lines.join("\n");
 }

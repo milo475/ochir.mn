@@ -159,7 +159,7 @@ describe("verifyDraft — үнэн зөв байдлын давхарга", () =
 describe("renderLetter — гомдлын текст", () => {
   it("мянгатын бүлэгтэй тоог мөрөөр тасдахгүй (450 / 000 гэж хуваагдахгүй)", () => {
     const r = verifyDraft(base, input, articles);
-    const text = renderLetter(r, { name: "", phone: "", contact: "" }, new Date("2026-12-15T03:00:00Z"));
+    const text = renderLetter(r, { name: "", address: "", phone: "", email: "" }, new Date("2026-12-15T03:00:00Z"));
     expect(text).toContain("450\u00a0000 төгрөгөөр");
     expect(text).not.toMatch(/450 000/);
   });
@@ -185,7 +185,7 @@ describe("renderLetter — гомдлын текст", () => {
   });
 
   it("нэр, утас бөглөөгүй бол хаалттай хоосон зай; бөглөвөл орлуулна", () => {
-    const empty = renderLetter(result, { name: "", phone: "", contact: "" }, date);
+    const empty = renderLetter(result, { name: "", address: "", phone: "", email: "" }, date);
     expect(empty).toContain("[Таны овог нэр]");
     expect(empty).toContain("[Утасны дугаар]");
     expect(empty).toContain("ШААРДЛАГА");
@@ -194,14 +194,14 @@ describe("renderLetter — гомдлын текст", () => {
     expect(empty).toContain("Хариуг 10 хоногийн дотор бичгээр өгнө үү.");
     expect(empty).toMatch(/холбогдох байгууллагад хандах болно/);
     expect(empty).toContain("Хавсралт:\n1. Төлбөрийн баримт");
-    expect(empty).toContain("2026 оны 12 дугаар сарын 15");
-    const filled = renderLetter(result, { name: "Б.Болд", phone: "99112233", contact: "" }, date);
-    expect(filled).toContain("Илгээгч: Б.Болд");
+    expect(empty).toContain("2026.12.15");
+    const filled = renderLetter(result, { name: "Б.Болд", address: "", phone: "99112233", email: "" }, date);
+    expect(filled).toContain("Шаардлага гаргагч: Б.Болд");
     expect(filled).toContain("/Б.Болд/");
     expect(filled).not.toContain("[Таны овог нэр]");
   });
 
   it("«хандах болно» өгүүлбэр зөвхөн шалгагдсан байгууллага байвал", () => {
-    expect(renderLetter({ ...result, escalation: [] }, { name: "", phone: "", contact: "" }, date)).not.toMatch(/хандах болно/);
+    expect(renderLetter({ ...result, escalation: [] }, { name: "", address: "", phone: "", email: "" }, date)).not.toMatch(/хандах болно/);
   });
 });

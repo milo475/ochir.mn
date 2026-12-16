@@ -1,4 +1,4 @@
-import type { Sender } from "@/lib/gomdol/letter";
+import { parseSender, type Sender } from "@/lib/gomdol/letter";
 
 /** Хөтөч дэх «Миний гомдлууд» — нууц линкүүдийг зөвхөн энэ төхөөрөмжид санана */
 export interface SavedComplaint {
@@ -41,13 +41,12 @@ export function tokenFor(id: string): string | null {
   return loadSaved().find((x) => x.id === id)?.token ?? null;
 }
 
-/** Нэр, утас, хаяг — зөвхөн энэ төхөөрөмжид (сервер рүү явахгүй) */
+/** Нэр, хаяг, утас, и-мэйл — зөвхөн энэ төхөөрөмжид (сервер рүү явахгүй) */
 export function loadSender(): Sender {
   try {
-    const v = JSON.parse(localStorage.getItem(SENDER_KEY) ?? "{}") as Partial<Sender>;
-    return { name: String(v.name ?? ""), phone: String(v.phone ?? ""), contact: String(v.contact ?? "") };
+    return parseSender(JSON.parse(localStorage.getItem(SENDER_KEY) ?? "{}"));
   } catch {
-    return { name: "", phone: "", contact: "" };
+    return parseSender(null);
   }
 }
 

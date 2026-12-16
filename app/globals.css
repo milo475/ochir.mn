@@ -149,6 +149,145 @@ h3 {
   to { opacity: 1; transform: none; }
 }
 
+/* Албан бичиг (гомдол) — A4 хуудас. Төрийн албан хэрэг хөтлөх үндсэн заавар: Times New Roman эсвэл Arial,
+   12–14 пт, мөр хоорондын зай 1.0–1.5; захын зай зүүн 30, баруун 15, дээд, доод 20 мм; гарчиг, гарын үсгийн
+   өмнө 2.0–3.0 мөрийн зай. Дэлгэцэнд хуудасны өргөнөөр (container query) жигд жижгэрнэ. */
+.doc-wrap {
+  container-type: inline-size;
+}
+.doc-sheet {
+  margin-inline: auto;
+  max-width: 794px;
+  min-height: calc(min(100cqw, 794px) * 297 / 210);
+  border: 1px solid rgb(var(--line-rgb));
+  border-radius: 4px;
+  background: #fff;
+  color: #111;
+  font-family: "Times New Roman", Times, "Liberation Serif", "Noto Serif", serif;
+  font-size: clamp(13.5px, 2.02cqw, 16px);
+  line-height: 1.5;
+  padding: clamp(22px, 9.5cqw, 76px) clamp(16px, 7.1cqw, 57px) clamp(22px, 9.5cqw, 76px) clamp(20px, 14.3cqw, 113px);
+  box-shadow: 0 18px 40px -28px rgb(var(--ink-rgb) / 0.35);
+}
+.doc-head {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.25em;
+}
+.doc-addressee {
+  order: -1;
+  justify-self: end;
+  max-width: 62%;
+  font-weight: 700;
+}
+@container (min-width: 520px) {
+  .doc-head {
+    grid-template-columns: 1fr 1fr;
+    gap: 2em;
+    align-items: start;
+  }
+  .doc-addressee {
+    order: 0;
+    max-width: none;
+    justify-self: stretch;
+  }
+  .doc-body p,
+  .doc-body li {
+    text-align: justify;
+  }
+}
+.doc-date {
+  margin-top: 0.75em;
+}
+.doc-title {
+  margin-top: 2.5em;
+  text-align: center;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+}
+.doc-subject {
+  margin-top: 1.5em;
+  font-style: italic;
+}
+.doc-body {
+  margin-top: 1em;
+}
+/* Нарийн дэлгэцэнд тэгшлэлт үгсийн хооронд том зай гаргадаг тул зүүн тийш; өргөн хуудас, хэвлэлтэд тэгшилнэ */
+.doc-body p,
+.doc-body li {
+  text-align: left;
+  hyphens: manual;
+}
+.doc-body p {
+  text-indent: 2.5em;
+  margin-top: 0.4em;
+}
+.doc-body ol,
+.doc-attach ol {
+  list-style: decimal;
+  padding-left: 4.5em;
+  margin-top: 0.2em;
+}
+.doc-attach {
+  margin-top: 1.25em;
+}
+.doc-attach ol {
+  padding-left: 1.5em;
+}
+.doc-sign {
+  margin-top: 3.5em;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 0.6em 1em;
+}
+.doc-sign-line {
+  position: relative;
+  display: inline-block;
+  width: 9em;
+  height: 1.2em;
+  border-bottom: 1px dotted #111;
+}
+.doc-sign-line::after {
+  content: "гарын үсэг";
+  position: absolute;
+  inset-inline: 0;
+  top: 100%;
+  margin-top: 0.15em;
+  font-size: 0.7em;
+  line-height: 1.2;
+  color: #666;
+  text-align: center;
+}
+@media print {
+  .doc-sheet {
+    max-width: none;
+    min-height: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    padding: 0;
+    font-size: 12pt;
+  }
+  .doc-wrap {
+    container-type: normal;
+  }
+  .doc-body p,
+  .doc-body li {
+    text-align: justify;
+  }
+  .doc-head {
+    grid-template-columns: 1fr 1fr;
+    gap: 2em;
+  }
+  .doc-addressee {
+    order: 0;
+    max-width: none;
+    justify-self: stretch;
+  }
+}
+
 /* Гэрээ шалгагчийн тайлан хэвлэх (/geree/<token>/print → «Save as PDF») */
 @media print {
   header,
