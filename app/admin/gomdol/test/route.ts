@@ -19,9 +19,10 @@ export async function POST(req: Request) {
   if (!isAdmin()) return json({ error: "Нэвтрээгүй" }, 401);
   const d = getGomdolDeps();
   if (!d.configured) return json({ error: "ANTHROPIC_API_KEY / WIRE_API_KEY дутуу" }, 503);
-  const lib = await libraryStatus(d, true);
+  const body = await readJson(req, 200_000);
+  const signed = !!body && typeof body === "object" && (body as { door?: unknown }).door === "signed";
+  const lib = await libraryStatus(d, true, signed ? "signed" : "none");
   if (!lib.ready) return json({ error: `Хуулийн санд ${lib.missing.length} зүйл дутуу: ${lib.missing.slice(0, 12).join(", ")}` }, 503);
-  const body = await readJson(req);
   let input: ComplaintInputAny;
   // v2 (алхам алхмаар асуулт) — GOMDOL_V2 асаагүй үед ч админ туршиж болно
   if (body && typeof body === "object" && (body as { v?: unknown }).v === 2) {
@@ -33,6 +34,14 @@ export async function POST(req: Request) {
     if (!p.success) return json({ error: inputError(p.error) }, 400);
     input = p.data;
   }
-  const { id, token } = await createComplaint(d, { input, test: true });
+  // «Гэрээ хийсэн»: файлын оронд гэрээний текст (хуудас «---» мөрөөр) — уншилтгүй шууд бичнэ
+  let transcript: { page: number; text: string; unreadable: number }[] | undefined;
+  if (signed) {
+    const text = (body as { contractText?: unknown }).contractText;
+    const pages = typeof text === "string" ? text.split(/^\s*---\s*$/m).map((t) => t.trim()).filter(Boolean).slice(0, 20) : [];
+    if (!pages.length) return json({ error: "«Гэрээ хийсэн» туршилтад гэрээний текст оруулна уу" }, 400);
+    transcript = pages.map((t, i) => ({ page: i + 1, text: t, unreadable: 0 }));
+  }
+  const { id, token } = await createComplaint(d, { input, transcript, test: true });
   return json({ id, url: `/gomdol/${token}` }, 201);
 }

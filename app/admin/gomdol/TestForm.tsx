@@ -12,6 +12,7 @@ export function TestForm() {
   const [demandOther, setDemandOther] = useState("");
   const [evidence, setEvidence] = useState("");
   const [v2Json, setV2Json] = useState("");
+  const [contractText, setContractText] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ url?: string; error?: string } | null>(null);
 
@@ -23,7 +24,7 @@ export function TestForm() {
       let payload: string;
       if (v2Json.trim()) {
         try {
-          payload = JSON.stringify({ ...(JSON.parse(v2Json) as object), v: 2 });
+          payload = JSON.stringify({ ...(JSON.parse(v2Json) as object), v: 2, ...(contractText.trim() ? { contractText } : {}) });
         } catch {
           setResult({ error: "v2 JSON буруу" });
           return;
@@ -66,6 +67,12 @@ export function TestForm() {
         placeholder='v2 JSON (бөглөвөл доорх талбаруудыг үл тооно): {"type":"shop","party":{…},"answers":{…},"evidence":[],"demands":[{"id":"refund","amount":450000}]}'
         value={v2Json}
         onChange={(e) => setV2Json(e.target.value)}
+      />
+      <textarea
+        className="field min-h-[120px] py-2 font-mono text-[13px]"
+        placeholder={'«Гэрээ хийсэн» (v2 JSON-д "door":"signed"): гэрээний текст — хуудсыг тусдаа мөрөнд --- гэж тусгаарлана'}
+        value={contractText}
+        onChange={(e) => setContractText(e.target.value)}
       />
       <input className="field" placeholder="Хэнд" value={recipient} onChange={(e) => setRecipient(e.target.value)} />
       <textarea className="field min-h-[140px] py-2" placeholder="Юу болсон (60+ тэмдэгт)" value={facts} onChange={(e) => setFacts(e.target.value)} />
