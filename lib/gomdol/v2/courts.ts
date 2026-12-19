@@ -36,6 +36,9 @@ const CIVIL: Record<UbDistrict, string> = {
   Чингэлтэй: EAST,
 };
 
+/** Хялбар ажиллагааны шүүхийн тайлбар — тайлан, төлөхөөс өмнөх товч дүнд нэг ижил */
+export const SIMPLIFIED_NOTE = "Бага дүнтэй мөнгөн нэхэмжлэлийг хялбар ажиллагааны шүүх хянаж болно.";
+
 export function courtsFor(d: District): { civil: string; simplified: string | null } | null {
   if (d === "other") return null;
   const civil = CIVIL[d];

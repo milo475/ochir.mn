@@ -13,6 +13,7 @@ import { LetterView } from "./LetterView";
 import { ResultV2 } from "./v2/ResultV2";
 import { Wizard } from "./v2/Wizard";
 import { forgetComplaint, saveComplaint } from "./storage";
+import { WAIT_MINUTES } from "@/lib/gomdol/v2/presummary";
 
 const POLLING: ComplaintStatus[] = ["AWAITING_PAYMENT", "PAID", "WRITING"];
 const priceText = (n: number) => `${String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ")}₮`;
@@ -117,7 +118,7 @@ export function ComplaintPage({ token, initial }: { token: string; initial: Comp
   const v2Input = isV2Input(v.input) ? v.input : null;
   const signed = v.door === "signed";
   /** Гэрээ хийсэн: уншилт + бичилт (12/19 хэмжилт: 3 хуудас уншихад ~25 сек, бичихэд 1.5–2 мин) */
-  const minutes = signed ? "2–5" : v2Input ? "2–4" : "1–3";
+  const minutes = signed ? WAIT_MINUTES.signed : v2Input ? WAIT_MINUTES.none : "1–3";
   const title =
     v.status === "DONE"
       ? v2Input

@@ -5,10 +5,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { COMPLAINT_TYPE_HINT, COMPLAINT_TYPE_LABEL, DEMANDS_FOR, DOOR_TYPES, demandLabel, type ComplaintType, type Demand, type Door } from "@/lib/gomdol/types";
 import { UB_DISTRICTS, type District } from "@/lib/gomdol/v2/courts";
 import { EMPTY_ME, type Me } from "@/lib/gomdol/v2/docs";
-import { MONEY_DEMANDS, normalizeAnswer, parseMoney, type ComplaintInputV2, type ComplaintInputV2Raw } from "@/lib/gomdol/v2/input";
+import { MONEY_DEMANDS, complaintInputV2Z, normalizeAnswer, parseMoney, type ComplaintInputV2, type ComplaintInputV2Raw } from "@/lib/gomdol/v2/input";
+import { preSummary } from "@/lib/gomdol/v2/presummary";
 import { clearWizard, loadMe, readWizard, saveMe, wizardKey, writeWizard } from "@/lib/gomdol/v2/local";
 import { LIMITS_V2, UNKNOWN, YES_NO, evidenceFor, visibleQuestions, type Question } from "@/lib/gomdol/v2/questions";
 import { PagePicker, appendPages, pageTotal, type PageItem } from "../../geree/PagePicker";
+import { PreSummaryCard } from "./PreSummaryCard";
 import { sendHit } from "@/components/stats/Hit";
 import { saveComplaint } from "../storage";
 
@@ -182,6 +184,12 @@ export function Wizard({
   }, [s.type, s.answers, mode, door, withContract]);
   const idx = Math.min(i, steps.length - 1);
   const step = steps[idx]!;
+  // «Хянах» алхам: төлөхөөс өмнөх үнэгүй товч дүн (кодоор); хариулт бүрэн бус бол харуулахгүй
+  const pre = useMemo(() => {
+    if (step.key !== "review" || mode !== "create" || !s.type) return null;
+    const r = complaintInputV2Z.safeParse(toRaw(s, door));
+    return r.success ? preSummary(r.data) : null;
+  }, [step.key, mode, s, door]);
 
   useEffect(() => {
     if (hydrated) writeWizard(key, idx, s);
@@ -492,6 +500,8 @@ export function Wizard({
         )}
 
         {step.key === "review" && s.type && <Review s={s} me={me} steps={steps} go={go} pages={withContract ? pageTotal(pages) : null} />}
+
+        {pre && <PreSummaryCard p={pre} />}
 
         {step.key === "review" && mode === "create" && (
           <label className="flex items-start gap-3 text-[15px] leading-relaxed">

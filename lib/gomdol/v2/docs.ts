@@ -2,7 +2,7 @@ import { ordinalSuffix } from "@/lib/geree/mn";
 import type { VerifiedLawRef } from "@/lib/geree/types";
 import { citationLead, dateDots, lawGenitive, letterModel, renderLetter, type LetterModel } from "@/lib/gomdol/letter";
 import { COMPLAINT_TYPE_LABEL, type ComplaintResult } from "@/lib/gomdol/types";
-import { COURTS_SOURCE } from "@/lib/gomdol/v2/courts";
+import { COURTS_SOURCE, SIMPLIFIED_NOTE } from "@/lib/gomdol/v2/courts";
 import { FEE_SOURCE } from "@/lib/gomdol/v2/fee";
 import type { ComplaintInputV2 } from "@/lib/gomdol/v2/input";
 import type { ComplaintResultV2, ContractTerm, ProcedureKey } from "@/lib/gomdol/v2/types";
@@ -252,7 +252,7 @@ function steps(r: ComplaintResultV2, input: ComplaintInputV2): ReportBlock[] {
       const names = [r.courts.civil, ...(r.courts.simplified ? [r.courts.simplified] : [])];
       out.push({
         kind: "p",
-        text: `Хариуцагчийн хаяг ${r.district} дүүрэгт байгаа тул ${lawInstrumental(COURTS_SOURCE.law)} (${COURTS_SOURCE.checked}-нд шалгасан) энэ нутгийг дараах шүүх харьяалдаг: ${names.join("; ")}. ${r.courts.simplified ? "Бага дүнтэй мөнгөн нэхэмжлэлийг хялбар ажиллагааны шүүх хянаж болно. " : ""}Аль шүүхэд өгөхөө шүүхийн бүртгэлээс эсвэл e-court.mn-ээс тодруулаад нэхэмжлэлийн дээд хэсэгт сонгоно уу.`,
+        text: `Хариуцагчийн хаяг ${r.district} дүүрэгт байгаа тул ${lawInstrumental(COURTS_SOURCE.law)} (${COURTS_SOURCE.checked}-нд шалгасан) энэ нутгийг дараах шүүх харьяалдаг: ${names.join("; ")}. ${r.courts.simplified ? `${SIMPLIFIED_NOTE} ` : ""}Аль шүүхэд өгөхөө шүүхийн бүртгэлээс эсвэл e-court.mn-ээс тодруулаад нэхэмжлэлийн дээд хэсэгт сонгоно уу.`,
       });
     } else {
       out.push({ kind: "p", text: `Хариуцагчийн хаягийн аймаг, сумыг харьяалах анхан шатны шүүхийг ${lawGenitive(COURTS_SOURCE.law)} хавсралтаас (legalinfo.mn) хараад нэхэмжлэлийн дээд хэсэгт бичнэ үү.` });

@@ -242,7 +242,7 @@ export function verifyDraftV2(draft: RawDraftV2, input: ComplaintInputV2, articl
   };
 }
 
-function splitList(s: string): string[] {
+export function splitList(s: string): string[] {
   return s
     .split(/[,;\n]+/)
     .map((x) => x.trim())
