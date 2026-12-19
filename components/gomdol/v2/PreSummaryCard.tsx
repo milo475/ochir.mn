@@ -30,7 +30,7 @@ function rows(p: PreSummary): Row[] {
         : [`Аймаг, сумын анхан шатны шүүхийг ${lawGenitive(COURTS_SOURCE.law)} хавсралтаас (legalinfo.mn) харна.`],
     });
   }
-  out.push({ label: "Танд байгаа баримт", lines: [p.evidence.length ? p.evidence.join(", ") : "Жагсаагаагүй"] });
+  out.push({ label: "Танд байгаа баримт", lines: [p.evidence.length ? p.evidence.join("; ") : "Жагсаагаагүй"] });
   out.push({ label: "Төлсний дараа", lines: [`${p.docs.join(", ")} — ихэвчлэн ${p.minutes} минут`] });
   return out;
 }
