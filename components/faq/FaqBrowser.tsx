@@ -48,7 +48,7 @@ export function FaqBrowser() {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Жишээ нь: хүргэлт, домэйн, гэрээ…"
+            placeholder="Жишээ нь: төлбөр, хугацаа, нэхэмжлэл…"
             className="field h-14 pl-12 text-[16px]"
             autoComplete="off"
           />

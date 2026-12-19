@@ -50,7 +50,7 @@ describe("мета", () => {
   });
 
   it("нүүрний OG, layout-ын түлхүүр үг хувь хүнд", () => {
-    for (const p of ["app/opengraph-image.tsx", "app/layout.tsx", "public/manifest.webmanifest"]) {
+    for (const p of ["app/opengraph-image.tsx", "app/layout.tsx", "public/manifest.webmanifest", "lib/og.tsx", "components/faq/FaqBrowser.tsx"]) {
       expect(read(p)).not.toMatch(/хүргэлт|Хүргэлт|автоматжуулалт|онлайн дэлгүүр/);
     }
   });

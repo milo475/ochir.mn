@@ -8,8 +8,8 @@ async function font(file: string) {
   return readFile(join(process.cwd(), "node_modules/@fontsource/inter/files", file));
 }
 
-/** Доод мөрийн алхмууд — анхдагч нь хүргэлтийн урсгал */
-const DEFAULT_STEPS = ["Баталгаажсан захиалга", "Хүргэлт", "Тайлан"];
+/** Доод мөрийн алхмууд — анхдагч нь «Хувь хүнд»-ийн урсгал (12/19-өөс сайт зөвхөн хувь хүнд) */
+const DEFAULT_STEPS = ["Байдлаа сонгоно", "Төлбөр", "Тайлан, бичиг"];
 
 /** «→» тэмдэгт фонтын файлд байхгүй тул SVG-ээр зурна */
 const Arrow = () => (
