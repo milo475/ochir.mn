@@ -469,6 +469,8 @@ export async function runJob(d: GomdolDeps, id: string): Promise<void> {
     }
     const result = finish();
     if (!result.facts.length) throw new AiOutputError("empty_facts", ZERO);
+    // AI хууль иш татсан ч нэг нь ч нягтлалтыг даваагүй бол дахин бичүүлнэ; сүүлийн оролдлогод байгаагаар нь (FAILED биш)
+    if (result.version === 2 && !result.legal.length && result.dropped.legal > 0 && c.attempts < MAX_ATTEMPTS) throw new AiOutputError("legal_unverified", ZERO);
     // «Хуульд нийцэхгүй байж болох заалт» — гэрээ шалгагчийн нягтлалтаар (хоёр дахь AI) шүүнэ
     if (result.version === 2 && result.contract?.conflicts.length && d.contractAi && segments) {
       if (!(await renew())) return;

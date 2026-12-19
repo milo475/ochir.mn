@@ -4,9 +4,9 @@ import type { StoredFile } from "@/lib/geree/store";
 import { memoryStore } from "@/lib/geree/store-memory";
 import type { LawArticleData, LawCode } from "@/lib/geree/types";
 import { fakeWire } from "@/lib/geree/wire";
-import { fakeGomdolAi } from "@/lib/gomdol/ai";
+import { fakeGomdolAi, type GomdolAi } from "@/lib/gomdol/ai";
 import { PROCEDURE_ARTICLES, gomdolRequiredIds } from "@/lib/gomdol/selection";
-import { GomdolError, cleanup, createComplaint, deleteComplaint, gomdolOpen, jobsIdle, reuploadComplaint, revise, startPayment, viewByToken, type GomdolDeps } from "@/lib/gomdol/service";
+import { GomdolError, cleanup, createComplaint, deleteComplaint, gomdolOpen, jobsIdle, reuploadComplaint, revise, runJob, startPayment, viewByToken, type GomdolDeps } from "@/lib/gomdol/service";
 import { memoryGomdolStore } from "@/lib/gomdol/store-memory";
 import { complaintInputV2Z } from "@/lib/gomdol/v2/input";
 import type { ComplaintResultV2 } from "@/lib/gomdol/v2/types";
@@ -19,7 +19,7 @@ function lawArticle(id: string): LawArticleData {
 
 const jpg = (i: number): StoredFile => ({ index: i, mime: "image/jpeg", bytes: new Uint8Array([0xff, 0xd8, 0xff, i]) });
 
-async function setup(o: { contractAi?: Partial<GereeAi>; now?: Date } = {}) {
+async function setup(o: { contractAi?: Partial<GereeAi>; now?: Date; ai?: GomdolAi } = {}) {
   let now = o.now ?? new Date("2026-12-16T02:00:00Z");
   const clock = () => now;
   const laws = memoryStore(clock);
@@ -34,7 +34,7 @@ async function setup(o: { contractAi?: Partial<GereeAi>; now?: Date } = {}) {
   const d: GomdolDeps = {
     store: memoryGomdolStore(clock),
     laws,
-    ai: fakeGomdolAi(),
+    ai: o.ai ?? fakeGomdolAi(),
     wire: fakeWire(),
     now: clock,
     notify: vi.fn(async () => undefined),
@@ -164,6 +164,52 @@ describe("хаалга 2 — үйлчилгээ", () => {
     } finally {
       warn.mockRestore();
     }
+  });
+
+  // 12/19 худалдан авалтын хэрэгт AI 5 хуулийн ишлэл бичсэн ч бүгд нягтлалтад унаж, тайлан хуулийн хэсэггүй гарсан
+  const unverifiedLegal = (calls: { n: number }, failCalls: number): GomdolAi => {
+    const base = fakeGomdolAi();
+    return {
+      ...base,
+      writeV2: async (i) => {
+        calls.n += 1;
+        const w = await base.writeV2(i);
+        if (calls.n > failCalls || !w.draft.ok) return w;
+        return { ...w, draft: { ...w.draft, legal: w.draft.legal.map((l) => ({ ...l, lawRef: { ...l.lawRef, articleId: "IH-9999" } })) } };
+      },
+    };
+  };
+
+  it("AI-ийн бүх хуулийн ишлэл нягтлалтад унавал дахин бичүүлнэ (гэрээг дахин уншихгүй)", async () => {
+    const calls = { n: 0 };
+    const { d, transcribe, advance } = await setup({ ai: unverifiedLegal(calls, 1) });
+    const { id, token } = await createComplaint(d, { input: signed, files: [jpg(0)], pageCount: 1, test: true });
+    await jobsIdle();
+    expect((await d.store.getById(id))!.status).toBe("WRITING");
+    advance(5 * 60_000);
+    await runJob(d, id);
+    const v = (await viewByToken(d, token))!;
+    expect(v.status).toBe("DONE");
+    expect(calls.n).toBe(2);
+    expect(transcribe).toHaveBeenCalledTimes(1);
+    expect((v.result as ComplaintResultV2).legal.length).toBeGreaterThan(0);
+  });
+
+  it("сүүлийн оролдлогод ч унавал FAILED биш — хуулийн хэсэггүйгээр DONE", async () => {
+    const calls = { n: 0 };
+    const { d, advance } = await setup({ ai: unverifiedLegal(calls, 99) });
+    const { id, token } = await createComplaint(d, { input: signed, files: [jpg(0)], pageCount: 1, test: true });
+    await jobsIdle();
+    for (let i = 0; i < 2; i++) {
+      advance(5 * 60_000);
+      await runJob(d, id);
+    }
+    const v = (await viewByToken(d, token))!;
+    expect(v.status).toBe("DONE");
+    expect(calls.n).toBe(3);
+    const r = v.result as ComplaintResultV2;
+    expect(r.legal).toEqual([]);
+    expect(r.dropped.legal).toBeGreaterThan(0);
   });
 
   it("нээлттэй эсэх: хаалга 2 MARGAAN_ENABLED-тэй л; хаалга 3 өөрчлөгдөхгүй", async () => {
