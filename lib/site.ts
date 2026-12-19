@@ -3,6 +3,12 @@ export const SITE_NAME = "Ochir";
 // NEXT_PUBLIC_SITE_URL нь build-ийн үед уншигдана). ochir.mn нь Ochir-ийнх БИШ — тийш холбохгүй.
 // www болон хуучин Railway хаягийг middleware.ts энэ домэйн руу шилжүүлнэ.
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://ochirservice.com").replace(/\/$/, "");
+/**
+ * Хүргэлтийн сайт (2026-12-19-нөөс тусдаа: repo milo475/huuli, Railway project «hurgelt»). Домэйнгүй тул одоохондоо
+ * Railway-ийн хаяг. Домэйн авбал энд, мөн ochir-delivery-ийн `OCHIR_DELIVERY_URL` (AI туслах) ба
+ * frontend/src/lib/site.js-д солино.
+ */
+export const DELIVERY_SITE_URL = "https://web-production-d50ea6e0.up.railway.app";
 export const SITE_DESCRIPTION =
   "Улаанбаатарын онлайн дэлгүүр, жижиг бизнест зориулсан хүргэлт, хүргэлтийн апп, давтан хүргэлт, вэб сайт, AI автоматжуулалтын багц үйлчилгээ.";
 

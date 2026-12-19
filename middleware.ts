@@ -1,11 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { LEGACY_PACKAGE_IDS } from "@/data/packages";
+import { movedTo } from "@/lib/moved";
 
 /**
  * Үндсэн домэйн (12/12): www болон хуучин Railway хаягаар орсон хуудсыг
  * ochirservice.com руу 308-аар шилжүүлнэ — нэг хаяг (SEO, мэндчилгээний
  * CORS нэг origin). Зөвхөн хуудас үзэх GET/HEAD; /api, /_next-ийг хөндөхгүй
  * (нээлттэй байсан хуудасны захиалга, файлууд эвдрэхгүй).
+ * 12/19: хасагдсан хүргэлтийн хуудсууд хүргэлтийн сайт руу, «Танд юу тохиолдов?» нүүр рүү (lib/moved.ts).
  */
 const CANONICAL_HOST = "ochirservice.com";
 const MOVED_HOSTS = new Set(["www.ochirservice.com", "ochir-production.up.railway.app"]);
@@ -16,26 +17,16 @@ function requestHost(req: NextRequest) {
 }
 
 export function middleware(req: NextRequest) {
+  if (req.method !== "GET" && req.method !== "HEAD") return NextResponse.next();
   const { pathname, search } = req.nextUrl;
 
-  if ((req.method === "GET" || req.method === "HEAD") && MOVED_HOSTS.has(requestHost(req))) {
+  if (MOVED_HOSTS.has(requestHost(req))) {
     return NextResponse.redirect(`https://${CANONICAL_HOST}${pathname}${search}`, 308);
   }
 
-  // /order?plan=delivery-growth (эсвэл ?package=) → /order?plan=pro — хуучин хүргэлтийн багцын холбоосыг дэмжинэ
-  if (pathname === "/order") {
-    const url = req.nextUrl.clone();
-    let changed = false;
-    for (const key of ["plan", "package"]) {
-      const v = url.searchParams.get(key);
-      if (v && LEGACY_PACKAGE_IDS[v]) {
-        url.searchParams.delete(key);
-        url.searchParams.set("plan", LEGACY_PACKAGE_IDS[v]);
-        changed = true;
-      }
-    }
-    if (changed) return NextResponse.redirect(url, 308);
-  }
+  // Location-ийг шууд (дотоод зам бол харьцангуй) — proxy-ийн ард req.url-ын host/протокол буруу байж болно
+  const moved = movedTo(pathname, search);
+  if (moved) return new NextResponse(null, { status: moved.status, headers: { location: moved.url } });
   return NextResponse.next();
 }
 
