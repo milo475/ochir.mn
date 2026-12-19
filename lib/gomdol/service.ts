@@ -20,6 +20,7 @@ import {
   type Door,
 } from "@/lib/gomdol/types";
 import { applyConflictReview, conflictsAsFindings } from "@/lib/gomdol/v2/contract";
+import { diagnoseDraft } from "@/lib/gomdol/v2/diagnose";
 import { verifyDraft } from "@/lib/gomdol/verify";
 import { verifyDraftV2 } from "@/lib/gomdol/v2/verify";
 
@@ -446,6 +447,8 @@ export async function runJob(d: GomdolDeps, id: string): Promise<void> {
       // Процессын зүйлс заавал биш — санд байхгүй бол тайлан тэдгээргүй
       const procedure = inForce(await d.laws.articles(PROCEDURE_ARTICLES), d.now());
       const w = await d.ai.writeV2({ input, articles, today: todayUb(d.now()), segments, signal });
+      // Админы туршилт: хуулийн ишлэл бүр яагаад үлдсэн/хасагдсаныг лог-д (хүний хариулт ордоггүй)
+      if (c.test && w.draft.ok) for (const line of diagnoseDraft(w.draft, articles)) console.warn(`[gomdol-test] ${id} ${line}`);
       a = w;
       finish = () => verifyDraftV2(w.draft, input, articles, procedure, segments);
     } else {

@@ -62,4 +62,9 @@ describe("хаалга 2 — AI-ийн даалгавар", () => {
     });
     expect(ok.success).toBe(true);
   });
+
+  it("гэрээ оруулсан бол contract.terms хоосон байж болохгүй (12/19 бодит туршилтад түрээсийн хэрэгт 0 заалт гарсан)", () => {
+    expect(CONTRACT_RULES).toContain("Never leave contract.terms empty");
+    expect(JSON.stringify(DRAFT_V2C_SCHEMA)).toContain("1–6 contract clauses");
+  });
 });

@@ -145,6 +145,27 @@ describe("хаалга 2 — үйлчилгээ", () => {
     expect(await d.store.files(b.id)).toEqual([]);
   });
 
+  it("админы туршилт: хуулийн ишлэл бүрийн шалтгааныг лог-д бичнэ; жинхэнэ (төлсөн) гомдолд бичихгүй", async () => {
+    const { d } = await setup();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      const t = await createComplaint(d, { input: signed, files: [jpg(0)], pageCount: 1, test: true });
+      await jobsIdle();
+      const testLines = warn.mock.calls.map((c) => String(c[0])).filter((l) => l.startsWith(`[gomdol-test] ${t.id} `));
+      expect(testLines.some((l) => l.includes("contract terms"))).toBe(true);
+      warn.mockClear();
+      const real = await createComplaint(d, { input: signed, files: [jpg(0)], pageCount: 1 });
+      await startPayment(d, real.token);
+      (d.wire as ReturnType<typeof fakeWire>).pay((await d.store.getById(real.id))!.wirePaymentId!);
+      await viewByToken(d, real.token);
+      await jobsIdle();
+      expect((await viewByToken(d, real.token))!.status).toBe("DONE");
+      expect(warn.mock.calls.map((c) => String(c[0])).some((l) => l.startsWith("[gomdol-test]"))).toBe(false);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   it("нээлттэй эсэх: хаалга 2 MARGAAN_ENABLED-тэй л; хаалга 3 өөрчлөгдөхгүй", async () => {
     const { d } = await setup();
     expect((await gomdolOpen(d, "signed")).open).toBe(true);
