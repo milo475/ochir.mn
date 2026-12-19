@@ -24,8 +24,7 @@ const COLS: { k: keyof Omit<FunnelRow, "day">; label: string }[] = [
   { k: "done", label: "Бичиг гарсан" },
 ];
 const PAGE_LABEL: Record<string, string> = {
-  "/": "Нүүр",
-  "/services/huvi-hund": "Танд юу тохиолдов?",
+  "/": "Нүүр («Танд юу тохиолдов?»)",
   "/services/geree": "Гэрээ шалгах — танилцуулга",
   "/geree": "Гэрээ шалгах — маягт",
   "/services/gomdol": "Гомдол бичих — танилцуулга",

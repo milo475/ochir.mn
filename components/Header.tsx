@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { isActive, isNavActive, mainNav as nav } from "@/lib/nav";
+import { isActive, mainNav as nav } from "@/lib/nav";
 
 export function Header() {
   const pathname = usePathname();
@@ -29,10 +29,10 @@ export function Header() {
           <span className="text-lg font-semibold uppercase leading-none tracking-[0.12em] text-ink">Service</span>
         </Link>
         <div className="flex items-center gap-6">
-          {/* 12/12-оос 5 цэс (үйлчилгээ 2 бүлэг болсон) — 1024px-д багтана, түүнээс доош гамбургер */}
+          {/* 12/19-өөс 4 цэс (сайт зөвхөн «Хувь хүнд») — 1024px-д багтана, түүнээс доош гамбургер */}
           <nav className="hidden items-center gap-6 text-sm lg:flex" aria-label="Үндсэн цэс">
             {nav.map((n) => {
-              const on = isNavActive(pathname, n);
+              const on = isActive(pathname, n.href);
               return (
                 <Link
                   key={n.href}
@@ -45,9 +45,6 @@ export function Header() {
               );
             })}
           </nav>
-          <Link href="/order" className="btn-primary hidden min-h-[40px] px-4 text-sm sm:inline-flex">
-            Захиалах
-          </Link>
           <button
             type="button"
             className="-mr-2 grid h-11 w-11 place-items-center text-ink lg:hidden"
@@ -69,44 +66,18 @@ export function Header() {
           aria-label="Гар утасны цэс"
         >
           <div className="container-page flex flex-col py-6">
-            {/* Бүлэг бол гарчиг + доор нь 3 үйлчилгээ шууд — утсанд нэг товшилтоор хүрнэ */}
-            {nav.map((n) =>
-              n.group ? (
-                <div key={n.href} className="border-b border-line py-4">
-                  <p className="text-sm font-semibold text-muted">{n.label}</p>
-                  <ul className="mt-2">
-                    {n.group.items.map((it) => {
-                      const on = isActive(pathname, it.href);
-                      return (
-                        <li key={it.href}>
-                          <Link
-                            href={it.href}
-                            aria-current={on ? "page" : undefined}
-                            className={`block py-2 text-xl font-semibold ${on ? "text-ink underline decoration-accent decoration-2 underline-offset-8" : "text-text"}`}
-                          >
-                            {it.label}
-                          </Link>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
-              ) : (
-                <Link
-                  key={n.href}
-                  href={n.href}
-                  aria-current={isActive(pathname, n.href) ? "page" : undefined}
-                  className={`border-b border-line py-4 text-2xl font-semibold ${
-                    isActive(pathname, n.href) ? "text-ink underline decoration-accent decoration-2 underline-offset-8" : "text-text"
-                  }`}
-                >
-                  {n.label}
-                </Link>
-              ),
-            )}
-            <Link href="/order" className="btn-primary mt-8">
-              Захиалга өгөх
-            </Link>
+            {nav.map((n) => (
+              <Link
+                key={n.href}
+                href={n.href}
+                aria-current={isActive(pathname, n.href) ? "page" : undefined}
+                className={`border-b border-line py-4 text-2xl font-semibold ${
+                  isActive(pathname, n.href) ? "text-ink underline decoration-accent decoration-2 underline-offset-8" : "text-text"
+                }`}
+              >
+                {n.label}
+              </Link>
+            ))}
           </div>
         </nav>
       )}

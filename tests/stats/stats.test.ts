@@ -15,6 +15,10 @@ describe("isClientKey — хөтчөөс зөвхөн нээсэн, эхэлсэ
   it("серверийн алхам, бусад хуудас, хуурамч утга", () => {
     for (const k of ["gomdol:paid", "geree:created", "view:/admin", "view:/gomdol?x=1", 42, null]) expect(isClientKey(k)).toBe(false);
   });
+  it("«Танд юу тохиолдов?» нүүр рүү шилжсэн (12/19) — хуучин замаар тоолохгүй", () => {
+    expect(isClientKey("view:/services/huvi-hund")).toBe(false);
+    expect(isClientKey("view:/")).toBe(true);
+  });
 });
 
 describe("memoryStats", () => {

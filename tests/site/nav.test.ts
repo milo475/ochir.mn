@@ -1,0 +1,41 @@
+import { describe, expect, it } from "vitest";
+import { isActive, mainNav, serviceLinks } from "@/lib/nav";
+import sitemap from "@/app/sitemap";
+import { SITE_URL } from "@/lib/site";
+
+const REMOVED = /^\/(pricing|order)(\/|$)|^\/services\/(delivery|fleet|subscription|web|system|automation|huvi-hund)(\/|$)/;
+
+describe("цэс — зөвхөн хувь хүнд (12/19)", () => {
+  it("үндсэн цэс: Нүүр · Гэрээ шалгах · Гомдол бичих · Асуулт", () => {
+    expect(mainNav).toEqual([
+      { href: "/", label: "Нүүр" },
+      { href: "/services/geree", label: "Гэрээ шалгах" },
+      { href: "/services/gomdol", label: "Гомдол бичих" },
+      { href: "/faq", label: "Асуулт" },
+    ]);
+  });
+
+  it("хөлийн үйлчилгээ: «Танд юу тохиолдов?» нь нүүр", () => {
+    expect(serviceLinks.map((l) => l.href)).toEqual(["/", "/services/geree", "/services/gomdol"]);
+    expect(serviceLinks[0]!.label).toBe("Танд юу тохиолдов?");
+  });
+
+  it("хасагдсан хуудас руу холбоос алга", () => {
+    for (const l of [...mainNav, ...serviceLinks]) expect(l.href).not.toMatch(REMOVED);
+  });
+
+  it("isActive хэвээр", () => {
+    expect(isActive("/", "/")).toBe(true);
+    expect(isActive("/faq", "/")).toBe(false);
+    expect(isActive("/services/geree", "/services/geree")).toBe(true);
+    expect(isActive(null, "/")).toBe(false);
+  });
+});
+
+describe("sitemap", () => {
+  it("зөвхөн одоо байгаа хуудсууд", () => {
+    expect(sitemap().map((e) => e.url)).toEqual(
+      ["/", "/services/geree", "/services/gomdol", "/faq", "/privacy", "/terms"].map((p) => `${SITE_URL}${p}`),
+    );
+  });
+});

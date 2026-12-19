@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { InstagramIcon, MessengerIcon } from "./SocialIcons";
-import { isActive, mainNav, serviceGroups } from "@/lib/nav";
+import { isActive, mainNav, serviceLinks } from "@/lib/nav";
 import { instagramDmUrl, instagramHandle, messengerUrl, phone, phoneHref } from "@/lib/site";
 
 export function Footer() {
@@ -11,27 +11,24 @@ export function Footer() {
   if (pathname?.startsWith("/admin")) return null;
   return (
     <footer className="mt-16 border-t border-line bg-bg sm:mt-24">
-      <div className="container-page grid grid-cols-2 gap-6 py-8 sm:gap-10 sm:py-12 lg:grid-cols-5">
-        {/* Үйлчилгээ бүлгээрээ — хуудас бүр шууд */}
-        {serviceGroups.map((g) => (
-          <div key={g.id}>
-            <p className="text-sm font-semibold text-ink">{g.label}</p>
-            <ul className="mt-3 space-y-2 text-sm text-text">
-              {g.items.map((it) => (
-                <li key={it.href}>
-                  <Link className="hover:text-ink hover:underline" href={it.href} aria-current={isActive(pathname, it.href) ? "page" : undefined}>
-                    {it.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
+      <div className="container-page grid grid-cols-2 gap-6 py-8 sm:grid-cols-3 sm:gap-10 sm:py-12">
+        <div>
+          <p className="text-sm font-semibold text-ink">Үйлчилгээ</p>
+          <ul className="mt-3 space-y-2 text-sm text-text">
+            {serviceLinks.map((it) => (
+              <li key={it.href}>
+                <Link className="hover:text-ink hover:underline" href={it.href} aria-current={isActive(pathname, it.href) ? "page" : undefined}>
+                  {it.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
         <div>
           <p className="text-sm font-semibold text-ink">Цэс</p>
           <ul className="mt-3 space-y-2 text-sm text-text">
             {mainNav
-              .filter((n) => !n.group)
+              .filter((n) => !serviceLinks.some((l) => l.href === n.href))
               .map((n) => (
                 <li key={n.href}>
                   <Link className="hover:text-ink hover:underline" href={n.href} aria-current={isActive(pathname, n.href) ? "page" : undefined}>
