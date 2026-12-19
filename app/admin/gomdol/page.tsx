@@ -55,7 +55,7 @@ export default async function GomdolAdminPage() {
             Гэрээ шалгалт
           </Link>
           <Link href="/admin" className="btn-ghost min-h-[40px] text-sm">
-            Захиалгууд
+            Админ
           </Link>
         </div>
       </header>

@@ -15,6 +15,8 @@ enum OrderStatus {
   CLOSED
 }
 
+/// Хуучин захиалгын маягт (/order) — 2026-12-19-нд хасагдсан, хүргэлт тусдаа сайт руу шилжсэн. 12/04-ний туршилтын
+/// мөрүүдийг migration 20261219200000_test_orders_delete устгасан. Хүснэгт, загварыг зориуд үлдээв (DROP хийхгүй).
 model Order {
   id           String      @id @default(cuid())
   services     String[]

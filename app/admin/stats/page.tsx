@@ -56,7 +56,7 @@ export default async function StatsAdminPage() {
             Гомдол
           </Link>
           <Link href="/admin" className="btn-ghost min-h-[40px] text-sm">
-            Захиалгууд
+            Админ
           </Link>
         </div>
       </header>

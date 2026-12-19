@@ -52,7 +52,7 @@ export default async function GereeAdminPage() {
           <h1 className="text-lg font-semibold text-muted">Гэрээ шалгалт</h1>
         </div>
         <Link href="/admin" className="btn-ghost min-h-[40px] text-sm">
-          Захиалгууд
+          Админ
         </Link>
       </header>
 
