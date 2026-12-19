@@ -71,6 +71,9 @@ export default async function AdminPage({ searchParams }: { searchParams: { stat
           <Link href="/admin/gomdol" className="btn-ghost min-h-[40px] text-sm">
             Гомдол
           </Link>
+          <Link href="/admin/stats" className="btn-ghost min-h-[40px] text-sm">
+            Тоо
+          </Link>
           <form action={logout}>
             <button className="btn-ghost min-h-[40px] text-sm">Гарах</button>
           </form>
