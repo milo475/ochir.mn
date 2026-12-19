@@ -8,6 +8,7 @@ import { hashToken, newToken } from "@/lib/geree/token";
 import type { ContractType, LawArticleData, LawCode } from "@/lib/geree/types";
 import { fakeWire, type WirePort } from "@/lib/geree/wire";
 import { DEFAULT_PRICING } from "@/lib/geree/price";
+import { memoryStats, type StatsStore } from "@/lib/stats/stats";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -26,7 +27,7 @@ function libraryArticles(): Map<LawCode, LawArticleData[]> {
   return byLaw;
 }
 
-async function setup(o: { ai?: Partial<FakeAiScript>; wire?: (w: WirePort) => WirePort } = {}) {
+async function setup(o: { ai?: Partial<FakeAiScript>; wire?: (w: WirePort) => WirePort; stats?: StatsStore } = {}) {
   let now = new Date("2026-12-14T03:00:00Z");
   const clock = () => now;
   const store = memoryStore(clock);
@@ -52,6 +53,7 @@ async function setup(o: { ai?: Partial<FakeAiScript>; wire?: (w: WirePort) => Wi
     checklists: CHECKLISTS,
     relevant: RELEVANT_ARTICLES,
     configured: true,
+    stats: o.stats,
   };
   return { d, store, fw, notes, calls, advance: (ms: number) => void (now = new Date(now.getTime() + ms)) };
 }
@@ -97,6 +99,24 @@ describe("бүтэн мөчлөг", () => {
     expect((await confirmById(s.d, id))!.status).not.toBe("AWAITING_PAYMENT");
     await jobsIdle();
     expect((await s.store.getById(id))!.status).toBe("DONE");
+  });
+});
+
+describe("хэмжилт", () => {
+  it("үүссэн, төлсөн, тайлан гарсныг тоолно; админы туршилт тоологдохгүй", async () => {
+    const stats = memoryStats();
+    const s = await setup({ stats });
+    const { id, token } = await createCheck(s.d, { type: "rental", files: [jpeg(0)] });
+    await startPayment(s.d, token);
+    s.fw.pay((await s.store.getById(id))!.wirePaymentId!);
+    s.advance(11_000);
+    await viewByToken(s.d, token);
+    await jobsIdle();
+    expect((await viewByToken(s.d, token))!.status).toBe("DONE");
+    await createCheck(s.d, { type: "rental", files: [jpeg(1)], test: true });
+    await jobsIdle();
+    const counts = Object.fromEntries((await stats.range("2000-01-01", "2100-01-01")).map((r) => [r.key, r.count]));
+    expect(counts).toEqual({ "geree:created": 1, "geree:paid": 1, "geree:done": 1 });
   });
 });
 

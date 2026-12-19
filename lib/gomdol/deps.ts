@@ -9,6 +9,7 @@ import { gomdolConfig } from "@/lib/gomdol/config";
 import type { GomdolDeps } from "@/lib/gomdol/service";
 import { memoryGomdolStore } from "@/lib/gomdol/store-memory";
 import { prismaGomdolStore } from "@/lib/gomdol/store-prisma";
+import { getStats } from "@/lib/stats/deps";
 
 /**
  * Процесс бүрт нэг GomdolDeps (globalThis-д). Хуулийн сан, Wire-ийг гэрээ шалгагчтай хуваалцана;
@@ -42,6 +43,7 @@ export function getGomdolDeps(): GomdolDeps {
     contractAi: geree.ai,
     signedPriceMnt: c.signedPriceMnt,
     margaanEnabled: c.margaanEnabled,
+    stats: getStats(),
   };
   return g.__gomdolDeps;
 }

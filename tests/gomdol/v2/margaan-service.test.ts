@@ -10,6 +10,7 @@ import { GomdolError, cleanup, createComplaint, deleteComplaint, gomdolOpen, job
 import { memoryGomdolStore } from "@/lib/gomdol/store-memory";
 import { complaintInputV2Z } from "@/lib/gomdol/v2/input";
 import type { ComplaintResultV2 } from "@/lib/gomdol/v2/types";
+import { memoryStats, type StatsStore } from "@/lib/stats/stats";
 
 function lawArticle(id: string): LawArticleData {
   const [code, number] = id.split("-") as [LawCode, string];
@@ -19,7 +20,7 @@ function lawArticle(id: string): LawArticleData {
 
 const jpg = (i: number): StoredFile => ({ index: i, mime: "image/jpeg", bytes: new Uint8Array([0xff, 0xd8, 0xff, i]) });
 
-async function setup(o: { contractAi?: Partial<GereeAi>; now?: Date; ai?: GomdolAi } = {}) {
+async function setup(o: { contractAi?: Partial<GereeAi>; now?: Date; ai?: GomdolAi; stats?: StatsStore } = {}) {
   let now = o.now ?? new Date("2026-12-16T02:00:00Z");
   const clock = () => now;
   const laws = memoryStore(clock);
@@ -45,6 +46,7 @@ async function setup(o: { contractAi?: Partial<GereeAi>; now?: Date; ai?: Gomdol
     contractAi: { transcribe, review, ...o.contractAi },
     signedPriceMnt: 25000,
     margaanEnabled: true,
+    stats: o.stats,
   };
   return { d, transcribe, review, advance: (ms: number) => (now = new Date(now.getTime() + ms)) };
 }
@@ -210,6 +212,44 @@ describe("хаалга 2 — үйлчилгээ", () => {
     const r = v.result as ComplaintResultV2;
     expect(r.legal).toEqual([]);
     expect(r.dropped.legal).toBeGreaterThan(0);
+  });
+
+  async function payAndFinish(d: GomdolDeps, c: { id: string; token: string }) {
+    await startPayment(d, c.token);
+    (d.wire as ReturnType<typeof fakeWire>).pay((await d.store.getById(c.id))!.wirePaymentId!);
+    await viewByToken(d, c.token);
+    await jobsIdle();
+    expect((await viewByToken(d, c.token))!.status).toBe("DONE");
+  }
+
+  it("хэмжилт: үүссэн, төлсөн, бичиг гарсан; үнэгүй засвар, туршилт тоологдохгүй; хаалга 3 → gomdol", async () => {
+    const stats = memoryStats();
+    const { d } = await setup({ stats });
+    const real = await createComplaint(d, { input: signed, files: [jpg(0)], pageCount: 1 });
+    await payAndFinish(d, real);
+    await revise(d, real.token, signed);
+    await jobsIdle();
+    expect((await viewByToken(d, real.token))!.status).toBe("DONE");
+    await createComplaint(d, { input: { ...signed, door: "none" } });
+    await createComplaint(d, { input: signed, files: [jpg(1)], pageCount: 1, test: true });
+    await jobsIdle();
+    const counts = Object.fromEntries((await stats.range("2000-01-01", "2100-01-01")).map((r) => [r.key, r.count]));
+    expect(counts).toEqual({ "margaan:created": 1, "margaan:paid": 1, "margaan:done": 1, "gomdol:created": 1 });
+  });
+
+  it("хэмжилт алдвал ч гомдол үүсэж, төлөгдөж, бичиг гарна", async () => {
+    let calls = 0;
+    const broken: StatsStore = {
+      bump: async () => {
+        calls += 1;
+        throw new Error("db down");
+      },
+      range: async () => [],
+    };
+    const { d } = await setup({ stats: broken });
+    const c = await createComplaint(d, { input: signed, files: [jpg(0)], pageCount: 1 });
+    await payAndFinish(d, c);
+    expect(calls).toBe(3);
   });
 
   it("нээлттэй эсэх: хаалга 2 MARGAAN_ENABLED-тэй л; хаалга 3 өөрчлөгдөхгүй", async () => {

@@ -23,6 +23,7 @@ import { applyConflictReview, conflictsAsFindings } from "@/lib/gomdol/v2/contra
 import { diagnoseDraft } from "@/lib/gomdol/v2/diagnose";
 import { verifyDraft } from "@/lib/gomdol/verify";
 import { verifyDraftV2 } from "@/lib/gomdol/v2/verify";
+import { bumpSafe, type StatKey, type StatsStore } from "@/lib/stats/stats";
 
 /**
  * Гомдол бичих үйлчилгээ: үүсгэх, Wire төлбөр (webhook-гүй — API-аас шалгана), AI ажил (lease-тэй),
@@ -52,7 +53,12 @@ export interface GomdolDeps {
   signedPriceMnt?: number;
   /** MARGAAN_ENABLED=1 — /margaan олон нийтэд нээлттэй */
   margaanEnabled?: boolean;
+  /** Хэмжилт: өдрийн нийлбэр тоо (үүссэн, төлсөн, бичиг гарсан) — туршилт, засвар тоолохгүй */
+  stats?: StatsStore;
 }
+
+/** Хэмжилтийн түлхүүр: «Гэрээ хийсэн» хаалга → margaan, бусад → gomdol */
+const statKey = (door: Door, step: "created" | "paid" | "done"): StatKey => `${door === "signed" ? "margaan" : "gomdol"}:${step}`;
 
 export interface ComplaintView {
   id: string;
@@ -216,6 +222,8 @@ export async function createComplaint(
   if (i.test) {
     await d.store.update(id, { paidAt: d.now() });
     kick(d, id);
+  } else {
+    await bumpSafe(d.stats, statKey(door, "created"), d.now());
   }
   maybeCleanup(d);
   return { id, token, priceMnt };
@@ -248,7 +256,10 @@ const piMatches = (pi: WirePaymentIntent, c: ComplaintRecord) =>
 async function markPaid(d: GomdolDeps, c: ComplaintRecord, now: Date): Promise<ComplaintRecord | null> {
   const r = await d.store.updateIf(c.id, ["AWAITING_PAYMENT", "EXPIRED"], { status: "PAID", paidAt: now, wireCheckedAt: now, lockedUntil: null, attempts: 0 });
   if (!r) return null;
-  if (!r.test) await d.notify(`💳 ${serviceName(r.door)}: ${tg(r.priceMnt)} орлоо — ${COMPLAINT_TYPE_LABEL[r.type]}`).catch(() => undefined);
+  if (!r.test) {
+    await d.notify(`💳 ${serviceName(r.door)}: ${tg(r.priceMnt)} орлоо — ${COMPLAINT_TYPE_LABEL[r.type]}`).catch(() => undefined);
+    await bumpSafe(d.stats, statKey(r.door, "paid"), now);
+  }
   kick(d, r.id);
   return r;
 }
@@ -478,7 +489,9 @@ export async function runJob(d: GomdolDeps, id: string): Promise<void> {
       usage = addUsage(usage, r.usage);
       result.contract = applyConflictReview(result.contract, r.decisions);
     }
-    await d.store.updateIf(id, ["WRITING"], { status: "DONE", result, doneAt: d.now(), lockedUntil: null, usage, error: null, message: null });
+    const done = await d.store.updateIf(id, ["WRITING"], { status: "DONE", result, doneAt: d.now(), lockedUntil: null, usage, error: null, message: null });
+    // Үнэгүй засварын дараах DONE-ийг дахин тоолохгүй
+    if (done && !done.test && !c.revisionUsed) await bumpSafe(d.stats, statKey(c.door, "done"), d.now());
   } catch (e) {
     if (signal.aborted) return; // устгагдсан
     if (e instanceof AiOutputError) usage = addUsage(usage, e.usage);

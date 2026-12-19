@@ -10,6 +10,7 @@ import { seedDevLibrary } from "@/lib/geree/dev-seed";
 import { memoryStore } from "@/lib/geree/store-memory";
 import { prismaStore } from "@/lib/geree/store-prisma";
 import { fakeWire, wireClient, type WirePort } from "@/lib/geree/wire";
+import { getStats } from "@/lib/stats/deps";
 
 /**
  * Процесс бүрт нэг GereeDeps (Next.js dev-ийн HMR-д алдагдахгүйн тулд globalThis-д).
@@ -73,6 +74,7 @@ export function getDeps(): GereeDeps {
     relevant: RELEVANT_ARTICLES,
     configured: (c.ai === "fake" || !!c.anthropicKey) && (c.wire === "fake" || !!c.wireKey),
     fetchHtml: c.store === "memory" ? undefined : fetchLegalinfo,
+    stats: getStats(),
   };
   return g.__gereeDeps;
 }

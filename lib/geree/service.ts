@@ -20,6 +20,7 @@ import {
 } from "@/lib/geree/types";
 import { LAW_WORDS, segmentTranscript, verifyReport } from "@/lib/geree/verify";
 import type { WirePaymentIntent, WirePort } from "@/lib/geree/wire";
+import { bumpSafe, type StatsStore } from "@/lib/stats/stats";
 
 /**
  * Гэрээ шалгагчийн үйлчилгээ: шалгалт үүсгэх, Wire төлбөр (webhook-гүй —
@@ -42,6 +43,8 @@ export interface GereeDeps {
   configured: boolean;
   /** Хуулийн санг автоматаар шинэчлэх (production: fetchLegalinfo). Байхгүй бол алгасна. */
   fetchHtml?: (url: string) => Promise<string>;
+  /** Хэмжилт: өдрийн нийлбэр тоо (үүссэн, төлсөн, тайлан гарсан) — туршилт тоолохгүй */
+  stats?: StatsStore;
 }
 
 export interface CheckView {
@@ -178,6 +181,8 @@ export async function createCheck(
   if (i.test) {
     await d.store.update(id, { paidAt: d.now() });
     kick(d, id);
+  } else {
+    await bumpSafe(d.stats, "geree:created", d.now());
   }
   maybeCleanup(d);
   return { id, token, priceMnt, pageCount };
@@ -213,6 +218,7 @@ async function markPaid(d: GereeDeps, c: CheckRecord, now: Date): Promise<CheckR
   if (!r) return null;
   if (!r.test) {
     await d.notify(`💳 Гэрээ шалгалт: ${tg(r.priceMnt)} орлоо — ${CONTRACT_TYPE_LABEL[r.type]}, ${r.pageCount} хуудас`).catch(() => undefined);
+    await bumpSafe(d.stats, "geree:paid", now);
   }
   kick(d, r.id);
   return r;
@@ -448,7 +454,8 @@ export async function runJob(d: GereeDeps, id: string): Promise<void> {
       decisions = r.decisions;
     }
     report = applyReview(report, decisions);
-    await d.store.updateIf(id, ["ANALYZING"], { status: "DONE", report, doneAt: d.now(), lockedUntil: null, usage, error: null, message: null });
+    const done = await d.store.updateIf(id, ["ANALYZING"], { status: "DONE", report, doneAt: d.now(), lockedUntil: null, usage, error: null, message: null });
+    if (done && !done.test) await bumpSafe(d.stats, "geree:done", d.now());
   } catch (e) {
     if (signal.aborted) return; // устгагдсан — дуудлагыг санаатай тасалсан
     if (e instanceof AiOutputError) usage = addUsage(usage, e.usage);
