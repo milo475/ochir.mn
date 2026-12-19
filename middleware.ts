@@ -24,9 +24,10 @@ export function middleware(req: NextRequest) {
     return NextResponse.redirect(`https://${CANONICAL_HOST}${pathname}${search}`, 308);
   }
 
-  // Location-ийг шууд (дотоод зам бол харьцангуй) — proxy-ийн ард req.url-ын host/протокол буруу байж болно
+  // Дотоод зам (нүүр) ч бүтэн URL байх ёстой — Next-ийн adapter Location-ийг `new URL`-ээр уншдаг (харьцангуй бол 500).
+  // Ижил host руу шилжүүлбэл adapter өөрөө харьцангуй болгодог тул proxy-ийн ард ч буруу host/протокол гарахгүй.
   const moved = movedTo(pathname, search);
-  if (moved) return new NextResponse(null, { status: moved.status, headers: { location: moved.url } });
+  if (moved) return NextResponse.redirect(new URL(moved.url, req.url), moved.status);
   return NextResponse.next();
 }
 

@@ -65,10 +65,12 @@ describe("middleware — шилжүүлэлтийн дараалал", async () 
     expect(r.headers.get("location")).toBe("https://ochirservice.com/services/delivery");
   });
 
-  it("/services/huvi-hund → 308, харьцангуй Location «/»", () => {
-    const r = middleware(req("https://ochirservice.com/services/huvi-hund"));
+  it("/services/huvi-hund → 308 нүүр рүү; Location заавал бүтэн URL (Next-ийн middleware adapter харьцангуйг `new URL`-ээр уншиж 500 өгдөг)", () => {
+    const r = middleware(req("https://ochirservice.com/services/huvi-hund?a=1"));
     expect(r.status).toBe(308);
-    expect(r.headers.get("location")).toBe("/");
+    const loc = r.headers.get("location")!;
+    expect(() => new URL(loc)).not.toThrow();
+    expect(loc).toBe("https://ochirservice.com/?a=1");
   });
 
   it("GET/HEAD-ээс бусад хүсэлтийг хөндөхгүй", () => {
