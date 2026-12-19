@@ -4,6 +4,7 @@ import { UploadForm } from "@/components/geree/UploadForm";
 import { gereeConfig } from "@/lib/geree/config";
 import { getDeps } from "@/lib/geree/deps";
 import { gereeOpen } from "@/lib/geree/service";
+import { Hit } from "@/components/stats/Hit";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +13,7 @@ export default async function GereeUploadPage() {
   const { open } = await gereeOpen(d);
   return (
     <div className="mx-auto max-w-3xl space-y-8">
+      <Hit k="view:/geree" />
       <div>
         <h1 className="text-[28px] font-bold leading-tight tracking-tight sm:text-4xl">Гэрээгээ шалгуулах</h1>
         <p className="mt-3 text-[15px] leading-relaxed text-muted sm:text-base">

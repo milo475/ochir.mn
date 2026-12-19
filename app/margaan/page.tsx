@@ -2,6 +2,7 @@ import { SavedComplaints } from "@/components/gomdol/SavedComplaints";
 import { Wizard } from "@/components/gomdol/v2/Wizard";
 import { getGomdolDeps } from "@/lib/gomdol/deps";
 import { gomdolOpen } from "@/lib/gomdol/service";
+import { Hit } from "@/components/stats/Hit";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +15,7 @@ export default async function MargaanPage() {
   const price = d.signedPriceMnt ?? 25000;
   return (
     <div className="mx-auto max-w-3xl space-y-8">
+      <Hit k="view:/margaan" />
       <div>
         <h1 className="text-[28px] font-bold leading-tight tracking-tight sm:text-4xl">Гэрээ хийсэн, асуудал гарсан</h1>
         <p className="mt-3 text-[15px] leading-relaxed text-muted sm:text-base">

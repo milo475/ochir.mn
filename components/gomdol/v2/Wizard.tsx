@@ -9,6 +9,7 @@ import { MONEY_DEMANDS, normalizeAnswer, parseMoney, type ComplaintInputV2, type
 import { clearWizard, loadMe, readWizard, saveMe, wizardKey, writeWizard } from "@/lib/gomdol/v2/local";
 import { LIMITS_V2, UNKNOWN, YES_NO, evidenceFor, visibleQuestions, type Question } from "@/lib/gomdol/v2/questions";
 import { PagePicker, appendPages, pageTotal, type PageItem } from "../../geree/PagePicker";
+import { sendHit } from "@/components/stats/Hit";
 import { saveComplaint } from "../storage";
 
 /**
@@ -158,6 +159,8 @@ export function Wizard({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
+  /** Хэмжилт: эхний алхмыг (төрөл) давахад «эхэлсэн» нэг удаа */
+  const started = useRef(false);
 
   useEffect(() => {
     setMe(loadMe());
@@ -192,6 +195,10 @@ export function Wizard({
   const next = () => {
     const e = stepError(step, s, pageTotal(pages));
     if (e) return setError(e);
+    if (mode === "create" && step.key === "type" && !started.current) {
+      started.current = true;
+      sendHit(door === "signed" ? "margaan:start" : "gomdol:start");
+    }
     go(idx + 1);
   };
   const set = (patch: Partial<WizardState>) => setS((x) => ({ ...x, ...patch }));

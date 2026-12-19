@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { priceForPages, tierLabels, type Pricing } from "@/lib/geree/price";
 import { CONTEXT_LIMITS, CONTRACT_SIDES } from "@/lib/geree/context";
 import { CONTRACT_TYPE_LABEL, CONTRACT_TYPES, type ContractType } from "@/lib/geree/types";
 import { PagePicker, appendPages, pageTotal, type PageItem } from "./PagePicker";
+import { sendHit } from "@/components/stats/Hit";
 import { saveCheck } from "./storage";
 
 const chip = (on: boolean) =>
@@ -15,6 +16,8 @@ const priceText = (n: number) => `${String(n).replace(/\B(?=(\d{3})+(?!\d))/g, "
 /** /geree — төрөл сонгох → (GEREE_V2: 4 асуулт) → хуудас оруулах → зөвшөөрөл → төлөх */
 export function UploadForm({ pricing, ask = false }: { pricing: Pricing; ask?: boolean }) {
   const [type, setType] = useState<ContractType | null>(null);
+  /** Хэмжилт: гэрээний төрөл анх сонгоход «эхэлсэн» нэг удаа */
+  const started = useRef(false);
   const [party, setParty] = useState("");
   const [partyKind, setPartyKind] = useState<"org" | "person" | "">("");
   const [side, setSide] = useState("");
@@ -84,6 +87,10 @@ export function UploadForm({ pricing, ask = false }: { pricing: Pricing; ask?: b
                   className="sr-only"
                   checked={on}
                   onChange={() => {
+                    if (!started.current) {
+                      started.current = true;
+                      sendHit("geree:start");
+                    }
                     setType(t);
                     setSide("");
                   }}

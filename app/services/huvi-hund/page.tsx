@@ -7,6 +7,7 @@ import { DoorChooser } from "@/components/huvi/DoorChooser";
 import { tg } from "@/data/prices";
 import { gereeConfig } from "@/lib/geree/config";
 import { gomdolConfig } from "@/lib/gomdol/config";
+import { Hit } from "@/components/stats/Hit";
 
 const title = "Хувь хүнд — танд юу тохиолдов?";
 const description = "Гэрээ хийх гэж байна, гэрээ хийсэн эсвэл бичгээр гэрээгүй маргаантай байна уу — асуултад хариулахад AI тайлан, бэлэн бичиг баримт бэлдэнэ.";
@@ -57,6 +58,7 @@ export default function HuviHundPage() {
   ];
   return (
     <>
+      <Hit k="view:/services/huvi-hund" />
       <section className="container-page pt-8 sm:pt-14">
         <Breadcrumb jsonLdOnly items={[{ href: "/services/huvi-hund", label: "Хувь хүнд" }]} />
         <h1 className="text-balance text-[38px] font-bold leading-[1.04] tracking-tight sm:text-6xl">Танд юу тохиолдов?</h1>

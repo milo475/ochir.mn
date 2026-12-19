@@ -4,6 +4,7 @@ import { Wizard } from "@/components/gomdol/v2/Wizard";
 import { SavedComplaints } from "@/components/gomdol/SavedComplaints";
 import { getGomdolDeps } from "@/lib/gomdol/deps";
 import { gomdolOpen } from "@/lib/gomdol/service";
+import { Hit } from "@/components/stats/Hit";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +13,7 @@ export default async function GomdolFormPage() {
   const { open } = await gomdolOpen(d);
   return (
     <div className="mx-auto max-w-3xl space-y-8">
+      <Hit k="view:/gomdol" />
       <div>
         <h1 className="text-[28px] font-bold leading-tight tracking-tight sm:text-4xl">{d.v2 ? "Гомдол, нэхэмжлэл бичүүлэх" : "Гомдол бичүүлэх"}</h1>
         <p className="mt-3 text-[15px] leading-relaxed text-muted sm:text-base">

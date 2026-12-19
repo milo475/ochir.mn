@@ -10,6 +10,7 @@ import { SAMPLE_REPORT } from "@/components/geree/landing/sample";
 import { tg } from "@/data/prices";
 import { tierLabels } from "@/lib/geree/price";
 import { gereeConfig } from "@/lib/geree/config";
+import { Hit } from "@/components/stats/Hit";
 
 const title = "Гэрээ шалгах";
 const description =
@@ -48,6 +49,7 @@ export default function GereeServicePage() {
   const tiers = tierLabels(pricing);
   return (
     <>
+      <Hit k="view:/services/geree" />
       <section className="relative overflow-hidden">
         <div className="container-page pt-8 sm:pt-14">
           <Breadcrumb jsonLdOnly items={[{ href: "/services/geree", label: "Гэрээ шалгах" }]} />
