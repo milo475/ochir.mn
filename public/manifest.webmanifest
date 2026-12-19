@@ -1,7 +1,7 @@
 {
   "name": "Ochir",
   "short_name": "Ochir",
-  "description": "Хүргэлт, вэб сайт, AI автоматжуулалт — нэг багцаар",
+  "description": "Гэрээ шалгах, гомдол бичих — AI тайлан, бэлэн бичиг баримт",
   "start_url": "/",
   "display": "standalone",
   "lang": "mn",

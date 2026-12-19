@@ -10,7 +10,7 @@ export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://ochirservi
  */
 export const DELIVERY_SITE_URL = "https://web-production-d50ea6e0.up.railway.app";
 export const SITE_DESCRIPTION =
-  "Улаанбаатарын онлайн дэлгүүр, жижиг бизнест зориулсан хүргэлт, хүргэлтийн апп, давтан хүргэлт, вэб сайт, AI автоматжуулалтын багц үйлчилгээ.";
+  "Хувь хүнд зориулсан AI үйлчилгээ: гэрээгээ гарын үсэг зурахаас өмнө шалгуулах, гэрээ хийсэн эсвэл бичгээр гэрээгүй маргаандаа тайлан, шаардлага, нэхэмжлэл бичүүлэх.";
 
 // Холбоо барих
 export const messengerUrl = "https://m.me/100081803454757";

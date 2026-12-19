@@ -15,18 +15,18 @@ const inter = Inter({
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "Ochir — Хүргэлт, вэб сайт, AI автоматжуулалт",
+    default: "Ochir — Гэрээ шалгах, гомдол бичих",
     template: "%s | Ochir",
   },
   description: SITE_DESCRIPTION,
   applicationName: SITE_NAME,
-  keywords: ["хүргэлт", "онлайн дэлгүүр", "вэб сайт", "чатбот", "Улаанбаатар", "QPay", "автоматжуулалт"],
+  keywords: ["гэрээ шалгах", "гомдол бичих", "нэхэмжлэл", "шаардлага", "хэрэглэгчийн эрх", "хөдөлмөрийн маргаан", "AI"],
   openGraph: {
     type: "website",
     locale: "mn_MN",
     siteName: SITE_NAME,
     url: "/",
-    title: "Ochir — Онлайн бизнесийн бүх хэрэгцээ нэг дор",
+    title: "Ochir — Танд юу тохиолдов?",
     description: SITE_DESCRIPTION,
   },
   twitter: { card: "summary_large_image" },
