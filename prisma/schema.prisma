@@ -146,3 +146,12 @@ model ComplaintFile {
 
   @@unique([complaintId, index])
 }
+
+/// Хэмжилт: өдрийн нийлбэр тоо (Улаанбаатарын өдөр, «view:/gomdol», «gomdol:paid» г.м.) — хэн болохыг хадгалахгүй
+model DailyStat {
+  day   String
+  key   String
+  count Int    @default(0)
+
+  @@id([day, key])
+}
