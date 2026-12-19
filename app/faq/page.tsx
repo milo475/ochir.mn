@@ -5,7 +5,7 @@ import { InstagramIcon, MessengerIcon } from "@/components/SocialIcons";
 import { allFaq } from "@/data/faq";
 import { instagramDmUrl, messengerUrl } from "@/lib/site";
 
-const description = "Хүргэлт, вэб сайт, AI автоматжуулалт, төлбөр, гэрээний талаар түгээмэл асуултууд ба хариултууд.";
+const description = "Гэрээ шалгах, Гомдол бичих — үнэ, хугацаа, нууцлал, хуулийн ишлэлийн талаар түгээмэл асуултууд ба хариултууд.";
 
 export const metadata: Metadata = {
   title: "Асуулт, хариулт",

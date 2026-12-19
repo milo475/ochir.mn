@@ -5,5 +5,5 @@ export const size = OG_SIZE;
 export const contentType = "image/png";
 
 export default function Image() {
-  return renderOg({ title: "Асуулт, хариулт", subtitle: "Хүргэлт, вэб, автоматжуулалт, төлбөр, гэрээний талаар", tag: "Асуулт" });
+  return renderOg({ title: "Асуулт, хариулт", subtitle: "Гэрээ шалгах, гомдол бичих — үнэ, хугацаа, нууцлал", tag: "Асуулт" });
 }
