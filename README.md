@@ -71,6 +71,7 @@ Webhook алдаа гарсан ч захиалга хадгалагдана, а
 4. Вэб service-ийн **Variables** хэсэгт:
    - `DATABASE_URL` = `${{Postgres.DATABASE_URL}}` (reference variable)
    - `ADMIN_PASSWORD` = урт нууц үг (production-ий нууц үг Railway env дээр байгаа — Railway → ochir → Variables)
+   - (Заавал биш) `USD_MNT_RATE` = админд AI зардлыг ₮-өөр харуулах ханш, жишээ нь `3650`. Хоосон бол `lib/geree/usage.ts` дахь ханшаар
    - `ORDER_WEBHOOK_URL` = (заавал биш) Telegram URL
    - `NEXT_PUBLIC_SITE_URL` = `https://ochirservice.com`
 5. Deploy эхэлнэ. Контейнер асахдаа `prisma migrate deploy`-г өөрөө ажиллуулж хүснэгтүүдийг үүсгэнэ, дараа нь `next start`-ыг Railway-ийн `PORT` дээр асаана.

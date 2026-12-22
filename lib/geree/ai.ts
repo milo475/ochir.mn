@@ -28,6 +28,7 @@ import type {
   Usage,
   VerifiedFinding,
 } from "@/lib/geree/types";
+import { addUsage, callCostUsd, ZERO_USAGE as ZERO } from "@/lib/geree/usage";
 
 export interface AiFile {
   mime: StoredMime;
@@ -92,8 +93,6 @@ export const PAGES_PER_CALL = 5;
 const MAX_TOKENS = { transcribe: 32_000, analyze: 32_000, review: 16_000 } as const;
 const MAX_TOKENS_CAP = 64_000;
 
-const ZERO: Usage = { inputTokens: 0, outputTokens: 0 };
-const addUsage = (a: Usage, b: Usage): Usage => ({ inputTokens: a.inputTokens + b.inputTokens, outputTokens: a.outputTokens + b.outputTokens });
 const b64 = (bytes: Uint8Array) => Buffer.from(bytes).toString("base64");
 const countUnreadable = (t: string) => t.split(UNREADABLE).length - 1;
 
@@ -138,9 +137,13 @@ export function jsonCaller(client: AnthropicLike, model: string): JsonCall {
         )
         .finalMessage();
       const u = msg.usage;
+      const cacheWrite = u.cache_creation_input_tokens ?? 0;
+      const cacheRead = u.cache_read_input_tokens ?? 0;
+      const costUsd = callCostUsd(model, { input: u.input_tokens, output: u.output_tokens, cacheWrite, cacheRead });
       usage = addUsage(usage, {
-        inputTokens: u.input_tokens + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0),
+        inputTokens: u.input_tokens + cacheWrite + cacheRead,
         outputTokens: u.output_tokens,
+        ...(costUsd === undefined ? {} : { costUsd }),
       });
       if (msg.stop_reason === "max_tokens") {
         last = "max_tokens";

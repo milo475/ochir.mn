@@ -18,6 +18,7 @@ import {
   type VerifiedFinding,
   type VerifiedReport,
 } from "@/lib/geree/types";
+import { addUsage, ZERO_USAGE as ZERO } from "@/lib/geree/usage";
 import { LAW_WORDS, segmentTranscript, verifyReport } from "@/lib/geree/verify";
 import type { WirePaymentIntent, WirePort } from "@/lib/geree/wire";
 import { bumpSafe, type StatsStore } from "@/lib/stats/stats";
@@ -89,11 +90,9 @@ const CLEANUP_EVERY_MS = HOUR;
 
 const RUNNABLE: CheckStatus[] = ["PAID", "READING", "ANALYZING"];
 const WIRE_DEAD = new Set(["canceled", "cancelled", "failed", "expired"]);
-const ZERO: Usage = { inputTokens: 0, outputTokens: 0 };
 
 const FAILED_TECH = "Техникийн алдааны улмаас шалгалт дуусаагүй. Бид мэдэгдэл авсан — дахин ажиллуулах эсвэл төлбөрийг буцаана.";
 
-const addUsage = (a: Usage, b: Usage): Usage => ({ inputTokens: a.inputTokens + b.inputTokens, outputTokens: a.outputTokens + b.outputTokens });
 const later = (d: GereeDeps, ms: number) => new Date(d.now().getTime() + ms);
 
 /** Алдааны товч нэр — гэрээний агуулгагүй */

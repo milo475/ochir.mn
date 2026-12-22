@@ -9,6 +9,8 @@ import { gomdolConfig } from "@/lib/gomdol/config";
 import { getGomdolDeps } from "@/lib/gomdol/deps";
 import { gomdolOpen, libraryStatus } from "@/lib/gomdol/service";
 import { COMPLAINT_TYPE_LABEL, type ComplaintStatus } from "@/lib/gomdol/types";
+import { usdMntRate } from "@/lib/geree/usage";
+import { AiCostCell, AiCostNote } from "../AiCost";
 import { retryComplaint } from "./actions";
 import { TestForm } from "./TestForm";
 
@@ -39,6 +41,7 @@ export default async function GomdolAdminPage() {
   const gc = gereeConfig();
   const c = gomdolConfig();
   const d = getGomdolDeps();
+  const rate = usdMntRate();
   const [open, lib, rows] = await Promise.all([gomdolOpen(d), libraryStatus(d, true), d.store.listRecent(100)]);
 
   return (
@@ -85,11 +88,12 @@ export default async function GomdolAdminPage() {
 
       <section>
         <h2 className="text-base font-bold">Сүүлийн гомдлууд ({rows.length})</h2>
+        <AiCostNote rate={rate} />
         {rows.length === 0 ? (
           <p className="card mt-3 p-8 text-center text-muted">Гомдол алга.</p>
         ) : (
           <div className="card mt-3 overflow-x-auto">
-            <table className="w-full min-w-[820px] text-left text-sm">
+            <table className="w-full min-w-[960px] text-left text-sm">
               <thead className="border-b border-line text-muted">
                 <tr>
                   <th className="p-3 font-semibold">Үүссэн</th>
@@ -99,6 +103,7 @@ export default async function GomdolAdminPage() {
                   <th className="p-3 font-semibold">Төлсөн</th>
                   <th className="p-3 font-semibold">Засвар</th>
                   <th className="p-3 font-semibold">Токен (оролт/гаралт)</th>
+                  <th className="p-3 font-semibold">AI зардал</th>
                   <th className="p-3 font-semibold">Алдаа</th>
                   <th className="p-3" />
                 </tr>
@@ -116,6 +121,9 @@ export default async function GomdolAdminPage() {
                     <td className="whitespace-nowrap p-3">{when(k.paidAt)}</td>
                     <td className="p-3">{k.revisionUsed ? "ашигласан" : "—"}</td>
                     <td className="whitespace-nowrap p-3">{k.usage ? `${k.usage.inputTokens} / ${k.usage.outputTokens}` : "—"}</td>
+                    <td className="whitespace-nowrap p-3">
+                      <AiCostCell usage={k.usage} model={c.model} rate={rate} />
+                    </td>
                     <td className="max-w-[220px] truncate p-3 text-muted" title={k.error ?? ""}>
                       {k.error ?? "—"}
                     </td>

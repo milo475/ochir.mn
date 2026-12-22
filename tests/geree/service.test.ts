@@ -91,6 +91,23 @@ describe("бүтэн мөчлөг", () => {
     expect(rec.tokenHash).not.toContain(token);
   });
 
+  it("AI зардал: унших + шинжлэх + нягтлахын нийлбэр хадгалагдана, хэрэглэгчид харагдахгүй", async () => {
+    const f = fakeAi();
+    const usage = (costUsd: number) => ({ inputTokens: 1000, outputTokens: 100, costUsd });
+    const s = await setup({
+      ai: {
+        transcribe: async (x, o) => ({ ...(await f.transcribe(x, o)), usage: usage(0.25) }),
+        analyze: async (i) => ({ ...(await f.analyze(i)), usage: usage(0.5) }),
+        review: async (i) => ({ ...(await f.review(i)), usage: usage(0.125) }),
+      },
+    });
+    const token = await paidCheck(s);
+    await runJob(s.d, "chk1");
+    expect(s.calls).toEqual({ transcribe: 1, analyze: 1, review: 1 });
+    expect((await s.store.getById("chk1"))!.usage).toEqual({ inputTokens: 3000, outputTokens: 300, costUsd: 0.875 });
+    expect(JSON.stringify(await viewByToken(s.d, token))).not.toMatch(/costUsd|inputTokens/);
+  });
+
   it("confirmById (Wire-аас буцаж ирэхэд) төлбөрийг баталгаажуулна", async () => {
     const s = await setup();
     const { id, token } = await createCheck(s.d, { type: "loan", files: [jpeg(0)] });

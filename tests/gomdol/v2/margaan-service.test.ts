@@ -82,6 +82,23 @@ describe("хаалга 2 — үйлчилгээ", () => {
     expect((await d.store.getById(id))!.transcript?.length).toBeGreaterThan(0);
   });
 
+  it("AI зардал: гэрээ унших + бичих + зөрчил нягтлахын нийлбэр хадгалагдана, хэрэглэгчид харагдахгүй", async () => {
+    const usage = (costUsd: number) => ({ inputTokens: 1000, outputTokens: 100, costUsd });
+    const g = fakeGomdolAi();
+    const { d } = await setup({
+      contractAi: {
+        transcribe: async (f, x) => ({ ...(await fakeAi().transcribe(f, x)), usage: usage(0.25) }),
+        review: async (i) => ({ ...(await fakeAi().review(i)), usage: usage(0.125) }),
+      },
+      ai: { write: g.write, writeV2: async (i) => ({ ...(await g.writeV2(i)), usage: usage(0.5) }) },
+    });
+    const input = { ...signed, answers: { ...signed.answers, problem: "ТЕСТ_ЗӨРЧИЛ барьцаа" } };
+    const { id, token } = await createComplaint(d, { input, files: [jpg(0)], pageCount: 1, test: true });
+    await jobsIdle();
+    expect((await d.store.getById(id))!.usage).toEqual({ inputTokens: 3000, outputTokens: 300, costUsd: 0.875 });
+    expect(JSON.stringify(await viewByToken(d, token))).not.toMatch(/costUsd|inputTokens/);
+  });
+
   it("«ТЕСТ_ЗӨРЧИЛ» → зөрчлийг нягтална (review), drop бол хасагдана", async () => {
     const { d, review } = await setup({ contractAi: { review: async (i) => ({ decisions: i.findings.map((f) => ({ findingId: f.id, action: "drop" as const })), usage: { inputTokens: 0, outputTokens: 0 } }) } });
     const input = { ...signed, answers: { ...signed.answers, problem: "ТЕСТ_ЗӨРЧИЛ барьцаа" } };

@@ -11,6 +11,8 @@ import { lawLibraryStatus } from "@/lib/geree/laws/sync";
 import { tierLabels } from "@/lib/geree/price";
 import { gereeOpen } from "@/lib/geree/service";
 import { CONTRACT_TYPE_LABEL, type CheckStatus } from "@/lib/geree/types";
+import { usdMntRate } from "@/lib/geree/usage";
+import { AiCostCell, AiCostNote } from "../AiCost";
 import { retryCheck, syncLawsNow } from "./actions";
 import { TestUpload } from "./TestUpload";
 
@@ -40,6 +42,7 @@ export default async function GereeAdminPage() {
   const d = getDeps();
   const [open, lib, checks] = await Promise.all([gereeOpen(d), lawLibraryStatus(d.store), d.store.listRecent(100)]);
   const sources = new Map(lib.sources.map((s) => [s.code, s]));
+  const rate = usdMntRate();
   const fakes = c.store === "memory" || c.ai === "fake" || c.wire === "fake";
 
   return (
@@ -114,11 +117,12 @@ export default async function GereeAdminPage() {
 
       <section>
         <h2 className="text-base font-bold">Сүүлийн шалгалтууд ({checks.length})</h2>
+        <AiCostNote rate={rate} />
         {checks.length === 0 ? (
           <p className="card mt-3 p-8 text-center text-muted">Шалгалт алга.</p>
         ) : (
           <div className="card mt-3 overflow-x-auto">
-            <table className="w-full min-w-[860px] text-left text-sm">
+            <table className="w-full min-w-[1000px] text-left text-sm">
               <thead className="border-b border-line text-muted">
                 <tr>
                   <th className="p-3 font-semibold">Үүссэн</th>
@@ -129,6 +133,7 @@ export default async function GereeAdminPage() {
                   <th className="p-3 font-semibold">Төлсөн</th>
                   <th className="p-3 font-semibold">Оролдлого</th>
                   <th className="p-3 font-semibold">Токен (оролт/гаралт)</th>
+                  <th className="p-3 font-semibold">AI зардал</th>
                   <th className="p-3 font-semibold">Алдаа</th>
                   <th className="p-3" />
                 </tr>
@@ -147,6 +152,9 @@ export default async function GereeAdminPage() {
                     <td className="whitespace-nowrap p-3">{when(k.paidAt)}</td>
                     <td className="p-3">{k.attempts}</td>
                     <td className="whitespace-nowrap p-3">{k.usage ? `${k.usage.inputTokens} / ${k.usage.outputTokens}` : "—"}</td>
+                    <td className="whitespace-nowrap p-3">
+                      <AiCostCell usage={k.usage} model={c.model} rate={rate} />
+                    </td>
                     <td className="max-w-[220px] truncate p-3 text-muted" title={k.error ?? ""}>
                       {k.error ?? "—"}
                     </td>

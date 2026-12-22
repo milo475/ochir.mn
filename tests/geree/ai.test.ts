@@ -104,7 +104,9 @@ describe("anthropicAi.analyze", () => {
     expect(String(lawBlock.text)).toContain("232.6. Алдангийг");
     expect(r.report.findings[0]!.lawRefs[0]).toEqual({ articleId: "IH-232", paragraph: "232.6", quote: "0.5 хувиас илүүгүй" });
     expect(r.report.findings[0]!.suggestedText).toBeUndefined();
-    expect(r.usage).toEqual({ inputTokens: 105, outputTokens: 10 });
+    expect(r.usage).toMatchObject({ inputTokens: 105, outputTokens: 10 });
+    // 100 энгийн оролт × $4 + 5 кэш бичих × $5 + 10 гаралт × $20 (сая токен)
+    expect(r.usage.costUsd).toBeCloseTo(0.000625, 10);
   });
 
   it("буруу хариу → нэг удаа дахин, дараа нь AiOutputError", async () => {

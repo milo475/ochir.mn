@@ -181,6 +181,9 @@ export interface VerifiedReport {
 }
 
 export interface Usage {
+  /** Кэш бичсэн, уншсан токен орсон */
   inputTokens: number;
   outputTokens: number;
+  /** Дуудлага бүрийн үеийн үнээр ($). Энэ талбар нэмэгдэхээс өмнөх бүртгэлд байхгүй (lib/geree/usage.ts) */
+  costUsd?: number;
 }

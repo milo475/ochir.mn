@@ -6,6 +6,7 @@ import { PROBLEM, failedAfterReupload, transcriptProblem, type Problem } from "@
 import { segmentTranscript } from "@/lib/geree/verify";
 import { CHECK_ID_RE, TOKEN_RE, hashToken, newCheckId, newToken } from "@/lib/geree/token";
 import type { LawArticleData, TranscriptPage, Usage } from "@/lib/geree/types";
+import { addUsage, ZERO_USAGE as ZERO } from "@/lib/geree/usage";
 import type { WirePaymentIntent, WirePort } from "@/lib/geree/wire";
 import type { GomdolAi } from "@/lib/gomdol/ai";
 import { GOMDOL_ARTICLES, PROCEDURE_ARTICLES, gomdolRequiredIds } from "@/lib/gomdol/selection";
@@ -106,7 +107,6 @@ const LIBRARY_TTL_MS = 10 * MINUTE;
 const RUNNABLE: ComplaintStatus[] = ["PAID", "WRITING"];
 const ENDED: ComplaintStatus[] = ["DONE", "FAILED", "NEEDS_REVISION", "NEEDS_REUPLOAD"];
 const WIRE_DEAD = new Set(["canceled", "cancelled", "failed", "expired"]);
-const ZERO: Usage = { inputTokens: 0, outputTokens: 0 };
 
 const DEFAULT_REASON = "Юу болсныг тодорхой бичнэ үү: хэзээ, хэнтэй, юу болсон, та юу хүсч байгаа.";
 const FAILED_TECH = "Техникийн алдааны улмаас гомдол бичигдсэнгүй. Бид мэдэгдэл авсан — дахин ажиллуулах эсвэл төлбөрийг буцаана.";
@@ -116,7 +116,6 @@ const DEFAULT_SIGNED_PRICE = 25000;
 const signedPrice = (d: GomdolDeps) => d.signedPriceMnt ?? DEFAULT_SIGNED_PRICE;
 const serviceName = (door: Door) => (door === "signed" ? "Маргаан (гэрээ хийсэн)" : "Гомдол бичих");
 
-const addUsage = (a: Usage, b: Usage): Usage => ({ inputTokens: a.inputTokens + b.inputTokens, outputTokens: a.outputTokens + b.outputTokens });
 const later = (d: GomdolDeps, ms: number) => new Date(d.now().getTime() + ms);
 
 /** Улаанбаатарын өнөөдрийн огноо «2026-12-15» (AI-д) */
