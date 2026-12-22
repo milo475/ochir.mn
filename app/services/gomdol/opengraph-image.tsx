@@ -6,7 +6,7 @@ export const contentType = "image/png";
 
 export default function Image() {
   return renderOg({
-    title: "Гомдлоо хуулийн хэлээр",
+    title: "Гомдол, нэхэмжлэлээ\nбичүүл",
     subtitle: "Дэлгүүр, ажил олгогч, үйлчилгээний байгууллагад — хуулийн үндэслэлтэй албан гомдол",
     tag: "Гомдол бичих",
     steps: ["Юу болсныг бичнэ", "Төлбөр", "Гомдол"],

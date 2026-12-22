@@ -1,12 +1,16 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
+import { BRAND } from "@/lib/site";
 
 export const OG_SIZE = { width: 1200, height: 630 };
 
 async function font(file: string) {
   return readFile(join(process.cwd(), "node_modules/@fontsource/inter/files", file));
 }
+
+/** Гарчгийн мөрүүд: «\n»-ээр хуваасан бол өгүүлбэр дундаа тасрахгүй */
+export const titleLines = (title: string): string[] => title.split("\n");
 
 /** Доод мөрийн алхмууд — анхдагч нь «Хувь хүнд»-ийн урсгал (12/19-өөс сайт зөвхөн хувь хүнд) */
 const DEFAULT_STEPS = ["Байдлаа сонгоно", "Төлбөр", "Тайлан, бичиг"];
@@ -48,7 +52,7 @@ export async function renderOg({ title, subtitle, tag, steps = DEFAULT_STEPS }: 
           {/* public/brand/ochir-logo-128.png */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={logo} width={64} height={64} alt="" style={{ borderRadius: 14 }} />
-          <span style={{ fontSize: 40, fontWeight: 800, color: "#0D0D0D", letterSpacing: 5 }}>SERVICE</span>
+          <span style={{ fontSize: 40, fontWeight: 800, color: "#0D0D0D", letterSpacing: 5 }}>{BRAND}</span>
           {tag && (
             <span
               style={{
@@ -65,7 +69,11 @@ export async function renderOg({ title, subtitle, tag, steps = DEFAULT_STEPS }: 
           )}
         </div>
         <div style={{ display: "flex", flexDirection: "column" }}>
-          <div style={{ fontSize: 68, fontWeight: 800, lineHeight: 1.1, maxWidth: 980 }}>{title}</div>
+          <div style={{ display: "flex", flexDirection: "column", fontSize: 68, fontWeight: 800, lineHeight: 1.1, maxWidth: 1000 }}>
+            {titleLines(title).map((l) => (
+              <span key={l}>{l}</span>
+            ))}
+          </div>
           <div style={{ marginTop: 24, fontSize: 30, color: "#2A2A2A", maxWidth: 940, lineHeight: 1.35 }}>{subtitle}</div>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 18, fontSize: 26, color: "#6B6B6B" }}>

@@ -5,5 +5,5 @@ export const size = OG_SIZE;
 export const contentType = "image/png";
 
 export default function Image() {
-  return renderOg({ title: "Гарын үсэг зурахаас өмнө", subtitle: "Гэрээгээ утсаараа шалгуул — эрсдэл, дутуу зүйл, засах санал", tag: "Гэрээ шалгах", steps: ["Зураг", "Төлбөр", "Тайлан"] });
+  return renderOg({ title: "Гэрээгээ гарын үсэг\nзурахаас өмнө шалгуул", subtitle: "Утсаараа зураг авч оруулна — эрсдэл, дутуу зүйл, засах санал", tag: "Гэрээ шалгах", steps: ["Зураг", "Төлбөр", "Тайлан"] });
 }

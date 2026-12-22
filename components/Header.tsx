@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { isActive, mainNav as nav } from "@/lib/nav";
+import { BRAND } from "@/lib/site";
 
 export function Header() {
   const pathname = usePathname();
@@ -23,10 +24,10 @@ export function Header() {
   return (
     <header className="sticky top-0 z-50 border-b border-line bg-surface">
       <div className="container-page flex h-16 items-center justify-between gap-6">
-        <Link href="/" aria-label="Service нүүр хуудас" className="inline-flex items-center gap-2">
+        <Link href="/" aria-label="Ochir Service нүүр хуудас" className="inline-flex items-center gap-2">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/brand/ochir-logo-128.png" width={40} height={40} alt="" aria-hidden="true" className="rounded-lg" />
-          <span className="text-lg font-semibold uppercase leading-none tracking-[0.12em] text-ink">Service</span>
+          <span className="whitespace-nowrap text-[16px] font-semibold leading-none tracking-[0.08em] text-ink sm:text-lg sm:tracking-[0.12em]">{BRAND}</span>
         </Link>
         <div className="flex items-center gap-6">
           {/* 12/19-өөс 4 цэс (сайт зөвхөн «Хувь хүнд») — 1024px-д багтана, түүнээс доош гамбургер */}

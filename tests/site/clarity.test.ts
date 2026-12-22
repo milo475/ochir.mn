@@ -5,6 +5,8 @@ import HomePage from "@/app/page";
 import GereeServicePage from "@/app/services/geree/page";
 import GomdolServicePage from "@/app/services/gomdol/page";
 import { FormIntro } from "@/components/FormIntro";
+import { Header } from "@/components/Header";
+import { Logo } from "@/components/Logo";
 import { tg } from "@/data/prices";
 import { missingBeforePay } from "@/lib/geree/ready";
 import { gereeConfig } from "@/lib/geree/config";
@@ -12,6 +14,7 @@ import { gomdolConfig } from "@/lib/gomdol/config";
 import { DOOR_TYPES } from "@/lib/gomdol/types";
 import { typeChoices } from "@/lib/gomdol/v2/steps";
 import { mainNav } from "@/lib/nav";
+import { titleLines } from "@/lib/og";
 
 /** Анх орсон хүн юу болохыг нь шууд ойлгох эсэх (2026-12-23) */
 const html = (el: ReactElement) => renderToStaticMarkup(el);
@@ -120,5 +123,22 @@ describe("асуудлын төрлийн жагсаалт", () => {
     const c = typeChoices(door);
     expect(c.at(-1)).toBe("other");
     expect([...c].sort()).toEqual([...DOOR_TYPES[door]].sort());
+  });
+});
+
+describe("брэндийн нэр (2026-12-23: SERVICE → OCHIR SERVICE)", () => {
+  it.each([["толгой", Header], ["админы лого", Logo]] as const)("%s: OCHIR SERVICE", (_n, C) => {
+    expect(text(html(createElement(C)))).toContain("OCHIR SERVICE");
+  });
+
+  it("толгойн холбоосыг дэлгэц уншигч нэрээр нь уншина", () => {
+    expect(html(createElement(Header))).toContain('aria-label="Ochir Service нүүр хуудас"');
+  });
+});
+
+describe("хуваалцах зургийн гарчиг", () => {
+  it("өгүүлбэр мөр дундаа тасрахгүй: мөр бүр тусдаа", () => {
+    expect(titleLines("Гэрээгээ шалгуул.\nГомдлоо бичүүл.")).toEqual(["Гэрээгээ шалгуул.", "Гомдлоо бичүүл."]);
+    expect(titleLines("Асуулт, хариулт")).toEqual(["Асуулт, хариулт"]);
   });
 });
