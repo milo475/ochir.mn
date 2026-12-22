@@ -24,8 +24,8 @@ export function errorResponse(e: unknown, where: string): NextResponse {
   }
   if (e instanceof WireApiError) {
     console.warn(`[gomdol] ${where}: Wire ${e.status} ${e.code}`);
-    return json({ error: "Төлбөрийн систем түр ажиллахгүй байна. Хэсэг хугацааны дараа дахин оролдоно уу." }, 502);
+    return json({ error: "Уучлаарай, төлбөрийн систем түр ажиллахгүй байна. Хэсэг хугацааны дараа дахин оролдоно уу." }, 502);
   }
   console.error(`[gomdol] ${where}: ${e instanceof Error ? e.name : "error"}`);
-  return json({ error: "Алдаа гарлаа. Дахин оролдоно уу." }, 500);
+  return json({ error: "Уучлаарай, алдаа гарлаа. Дахин оролдоно уу." }, 500);
 }

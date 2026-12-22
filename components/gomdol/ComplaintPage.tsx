@@ -88,10 +88,10 @@ export function ComplaintPage({ token, initial }: { token: string; initial: Comp
     try {
       const r = await fetch(`/api/gomdol/${token}/pay`, { method: "POST" });
       const body = (await r.json().catch(() => ({}))) as { url?: string; error?: string };
-      if (!r.ok || !body.url) throw new Error(body.error ?? "Төлбөрийн хуудас нээгдсэнгүй. Дахин оролдоно уу.");
+      if (!r.ok || !body.url) throw new Error(body.error ?? "Уучлаарай, төлбөрийн хуудас нээгдсэнгүй. Дахин оролдоно уу.");
       location.assign(body.url);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Алдаа гарлаа.");
+      setError(e instanceof Error ? e.message : "Уучлаарай, алдаа гарлаа. Дахин оролдоно уу.");
       setBusy(false);
     }
   }
@@ -101,13 +101,13 @@ export function ComplaintPage({ token, initial }: { token: string; initial: Comp
     setError(null);
     try {
       const r = await fetch(`/api/gomdol/${token}`, { method: "DELETE" });
-      if (!r.ok && r.status !== 404) throw new Error("Устгаж чадсангүй. Дахин оролдоно уу.");
+      if (!r.ok && r.status !== 404) throw new Error("Уучлаарай, устгаж чадсангүй. Дахин оролдоно уу.");
       forgetComplaint(v.id);
       clearDraft(localStorage, draftKey(token));
       setConfirmDelete(false);
       await refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Алдаа гарлаа.");
+      setError(e instanceof Error ? e.message : "Уучлаарай, алдаа гарлаа. Дахин оролдоно уу.");
     } finally {
       setBusy(false);
     }
@@ -157,7 +157,7 @@ export function ComplaintPage({ token, initial }: { token: string; initial: Comp
           <button type="button" className="btn-primary w-full sm:w-auto" onClick={pay} disabled={busy}>
             {busy ? "Нээж байна…" : "QPay эсвэл банкны аппаар төлөх"}
           </button>
-          <p className="text-[13px] text-muted">24 цагийн дотор төлөөгүй бол бичсэн мэдээлэл тань устна.</p>
+          <p className="text-[13px] text-muted">Бичсэн мэдээллийг тань 24 цаг хадгална. Энэ хугацаанд төлбөр хийгдээгүй бол автоматаар устна.</p>
         </section>
       )}
 
@@ -166,7 +166,7 @@ export function ComplaintPage({ token, initial }: { token: string; initial: Comp
           <p className="text-[17px] font-semibold">
             {v.reading ? `Гэрээг уншиж байна… (${v.pageCount} хуудас)` : v2Input ? "Тайлан, шаардлага, нэхэмжлэлийг бичиж байна…" : "Гомдлыг тань бичиж байна…"}
           </p>
-          <p className="mt-1 text-[15px] text-muted">Ихэвчлэн {minutes} минут. Хуудсаа хааж болно — энэ линкээр дараа нь орж үзнэ.</p>
+          <p className="mt-1 text-[15px] text-muted">Ихэвчлэн {minutes} минут. Хуудсаа хааж болно. Дараа нь энэ линкээр ороод үзээрэй.</p>
         </section>
       )}
 
@@ -226,14 +226,14 @@ export function ComplaintPage({ token, initial }: { token: string; initial: Comp
                 />
               ) : (
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <p className="text-[15px]">Мэдээлэл дутуу эсвэл буруу байсан уу? Нэг удаа үнэгүй засаад дахин бичүүлж болно.</p>
+                  <p className="text-[15px]">Мэдээллээ нэмэх, засах зүйл байна уу? Нэг удаа үнэгүй засаад дахин бичүүлж болно.</p>
                   <button type="button" className="btn-ghost min-h-[40px] text-sm" onClick={() => setEditing(true)}>
                     Засуулах
                   </button>
                 </div>
               )
             ) : (
-              <p className="text-[14px] text-muted">Үнэгүй засварыг ашигласан.</p>
+              <p className="text-[14px] text-muted">Үнэгүй засвараа ашигласан байна.</p>
             )}
           </section>
         </>
@@ -269,10 +269,10 @@ export function ComplaintPage({ token, initial }: { token: string; initial: Comp
 
       {v.status !== "DELETED" && v.status !== "EXPIRED" && (
         <section className="no-print space-y-2 text-[13px] text-muted">
-          {v.deleteAt && <p>Энэ гомдол {dateText(v.deleteAt)}-нд автоматаар устна. Линк зөвхөн танд — бусдад бүү дамжуулаарай.</p>}
+          {v.deleteAt && <p>Энэ гомдол {dateText(v.deleteAt)}-нд автоматаар устна. Линкээр нь таны бичиг нээгддэг тул бусадтай хуваалцахгүй байхыг хүсье.</p>}
           {confirmDelete ? (
             <p className="flex flex-wrap items-center gap-3">
-              <span className="text-ink">Одоо устгах уу? Буцаах боломжгүй.</span>
+              <span className="text-ink">Одоо устгах уу? Устгасны дараа сэргээх боломжгүй.</span>
               <button type="button" className="link text-[13px]" onClick={remove} disabled={busy}>
                 Тийм, устгах
               </button>
@@ -305,10 +305,10 @@ function Reupload({ token, onDone }: { token: string; onDone: () => void }) {
       appendPages(form, items);
       const r = await fetch(`/api/gomdol/${token}/reupload`, { method: "POST", body: form });
       const res = (await r.json().catch(() => ({}))) as { error?: string };
-      if (!r.ok) throw new Error(res.error ?? "Илгээж чадсангүй. Дахин оролдоно уу.");
+      if (!r.ok) throw new Error(res.error ?? "Уучлаарай, илгээж чадсангүй. Дахин оролдоно уу.");
       onDone();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Алдаа гарлаа.");
+      setError(e instanceof Error ? e.message : "Уучлаарай, алдаа гарлаа. Дахин оролдоно уу.");
     } finally {
       setBusy(false);
     }

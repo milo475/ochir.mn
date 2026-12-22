@@ -56,7 +56,7 @@ export function UploadForm({ pricing, ask = false }: { pricing: Pricing; ask?: b
       appendPages(form, items);
       const r = await fetch("/api/geree", { method: "POST", body: form });
       const body = (await r.json().catch(() => ({}))) as { id?: string; token?: string; error?: string; priceMnt?: number };
-      if (!r.ok || !body.id || !body.token) throw new Error(body.error ?? "Илгээж чадсангүй. Дахин оролдоно уу.");
+      if (!r.ok || !body.id || !body.token) throw new Error(body.error ?? "Уучлаарай, илгээж чадсангүй. Дахин оролдоно уу.");
       saveCheck({ id: body.id, token: body.token, type: CONTRACT_TYPE_LABEL[type], createdAt: new Date().toISOString() });
       // Үнийг сервер тогтооно. Товчин дээрхээс өөр бол төлбөр рүү шууд оруулахгүй — шалгалтын хуудас бодит үнийг харуулна.
       if (body.priceMnt !== price) return location.assign(`/geree/${body.token}`);
@@ -65,7 +65,7 @@ export function UploadForm({ pricing, ask = false }: { pricing: Pricing; ask?: b
       // Төлбөрийн хуудас үүсэхгүй бол шалгалтын хуудсанд «Төлөх» товч бий
       location.assign(p.ok && pay.url ? pay.url : `/geree/${body.token}`);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Алдаа гарлаа. Дахин оролдоно уу.");
+      setError(e instanceof Error ? e.message : "Уучлаарай, алдаа гарлаа. Дахин оролдоно уу.");
       setBusy(false);
     }
   }
@@ -109,7 +109,7 @@ export function UploadForm({ pricing, ask = false }: { pricing: Pricing; ask?: b
       {ask && type && (
         <fieldset className="space-y-4">
           <legend className="text-lg font-bold text-ink">2. Таны байдал</legend>
-          <p className="text-[14px] leading-relaxed text-muted">Заавал биш. Хариулбал AI гэрээг таны талаас, таны санаа зовсон зүйл рүү төвлөрч шалгана.</p>
+          <p className="text-[14px] leading-relaxed text-muted">Хүсвэл хариулаарай. Хариулбал AI гэрээг таны талаас, таны санаа зовсон зүйл рүү төвлөрч шалгана.</p>
           <label className="block">
             <span className="text-[15px] font-semibold">Хэнтэй гэрээ байгуулах гэж байна вэ?</span>
             <input className="field mt-1" value={party} maxLength={CONTEXT_LIMITS.party} placeholder="Компани эсвэл хүний нэр" onChange={(e) => setParty(e.target.value)} />

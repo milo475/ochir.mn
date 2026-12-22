@@ -83,23 +83,23 @@ function toRaw(s: WizardState, door: Door, followUps: { q: string; a: string }[]
 function stepError(step: Step, s: WizardState, pages = 0): string | null {
   switch (step.key) {
     case "contract":
-      return pages > 0 ? null : "Гэрээнийхээ хуудсыг (зураг эсвэл PDF) оруулна уу.";
+      return pages > 0 ? null : "Гэрээнийхээ хуудсыг (зураг эсвэл PDF) оруулаад үргэлжлүүлээрэй.";
     case "type":
-      return s.type ? null : "Асуудлын төрлөө сонгоно уу.";
+      return s.type ? null : "Асуудлынхаа төрлийг сонгоорой.";
     case "party":
-      if (s.party.name.trim().length < 2) return "Хэнтэй маргаантай байгааг (нэр) бичнэ үү.";
-      if (!s.party.district) return "Хаана байрладгийг сонгоно уу.";
+      if (s.party.name.trim().length < 2) return "Хэнтэй маргаантай байгаагаа (нэр) бичээрэй.";
+      if (!s.party.district) return "Хаана байрладгийг сонгоорой.";
       return null;
     case "q": {
       const v = (s.answers[step.q.id] ?? "").trim();
-      if (!v) return step.q.required ? (step.q.unknownAllowed ? "Хариулна уу эсвэл «Мэдэхгүй»-г дарна уу." : "Хариулна уу.") : null;
-      return normalizeAnswer(step.q, v) === null ? (step.q.kind === "money" ? "Дүнг тоогоор бичнэ үү (ж: 450 000)." : "Хариултаа шалгана уу.") : null;
+      if (!v) return step.q.required ? (step.q.unknownAllowed ? "Хариултаа бичээрэй. Мэдэхгүй бол «Мэдэхгүй» гэж дараарай." : "Энэ асуултад хариулаад үргэлжлүүлээрэй.") : null;
+      return normalizeAnswer(step.q, v) === null ? (step.q.kind === "money" ? "Дүнгээ тоогоор бичээрэй (ж: 450 000)." : "Хариултаа нэг шалгаарай.") : null;
     }
     case "demands": {
-      if (!s.demands.length) return "Юу хүсч байгаагаа сонгоно уу.";
-      if (s.demands.includes("other") && !s.demandOther.trim()) return "«Бусад» шаардлагаа бичнэ үү.";
+      if (!s.demands.length) return "Юу хүсч байгаагаа сонгоорой.";
+      if (s.demands.includes("other") && !s.demandOther.trim()) return "«Бусад» шаардлагаа бичээрэй.";
       const bad = s.demands.find((d) => MONEY_DEMANDS.includes(d) && (s.amounts[d] ?? "").trim() && parseMoney(s.amounts[d] ?? "") === null);
-      return bad ? "Дүнг тоогоор бичнэ үү (ж: 450 000)." : null;
+      return bad ? "Дүнгээ тоогоор бичээрэй (ж: 450 000)." : null;
     }
     default:
       return null;
@@ -262,7 +262,7 @@ export function Wizard({
         });
       }
       const res = (await r.json().catch(() => ({}))) as { id?: string; token?: string; error?: string };
-      if (!r.ok) throw new Error(res.error ?? "Илгээж чадсангүй. Дахин оролдоно уу.");
+      if (!r.ok) throw new Error(res.error ?? "Уучлаарай, илгээж чадсангүй. Дахин оролдоно уу.");
       clearWizard(key);
       if (mode === "create" && res.id && res.token) {
         const label = COMPLAINT_TYPE_LABEL[s.type!];
@@ -272,7 +272,7 @@ export function Wizard({
       }
       onDone?.();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Алдаа гарлаа.");
+      setError(e instanceof Error ? e.message : "Уучлаарай, алдаа гарлаа. Дахин оролдоно уу.");
     } finally {
       setBusy(false);
     }
@@ -311,7 +311,7 @@ export function Wizard({
           </button>
           {contractLost && (
             <span className="basis-full">
-              Гэрээний файл хадгалагддаггүй тул дахин оруулна уу.{" "}
+              Гэрээний файл ноорогт хадгалагддаггүй тул дахин оруулаарай.{" "}
               <button type="button" className="link text-[14px]" onClick={() => jump(contractAt)}>
                 Гэрээгээ оруулах
               </button>
@@ -322,7 +322,7 @@ export function Wizard({
 
       <div>
         <div className="flex items-center justify-between text-[13px] font-semibold text-muted">
-          <span>{s.type ? `${progress.at} / ${progress.total}` : "Эхлэхдээ асуудлаа сонгоно"}</span>
+          <span>{s.type ? `${progress.at} / ${progress.total}` : "Асуудлаа сонгоод эхлээрэй"}</span>
           {s.type && <span>{COMPLAINT_TYPE_LABEL[s.type]}</span>}
         </div>
         <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-line" aria-hidden>
@@ -404,7 +404,7 @@ export function Wizard({
                 placeholder="Дүүрэг, хороо, гудамж, байр"
                 onChange={(e) => set({ party: { ...s.party, address: e.target.value } })}
               />
-              <span className="mt-1 block text-[13px] text-muted">Хаяг тодорхойгүй бол шүүх нэхэмжлэлийг хүлээн авахгүй. Мэдэхгүй бол хоосон үлдээж, дараа нь нөхөж болно.</span>
+              <span className="mt-1 block text-[13px] text-muted">Шүүх нэхэмжлэлийг хаягтай нь хүлээж авдаг. Одоо мэдэхгүй байвал хоосон үлдээгээд, дараа нь нөхөж болно.</span>
             </label>
             <div className="grid gap-4 sm:grid-cols-2">
               {s.party.kind === "org" && (
@@ -425,7 +425,7 @@ export function Wizard({
 
         {step.key === "evidence" && s.type && (
           <div className="space-y-4">
-            <p className="text-[14px] text-muted">Сонгосон баримтууд нэхэмжлэлийн хавсралтад жагсагдана. Байхгүй бол алгасаж болно.</p>
+            <p className="text-[14px] text-muted">Сонгосон баримтууд нэхэмжлэлийн хавсралтад жагсагдана. Байхгүй бол алгасахад зүгээр.</p>
             <div className="flex flex-wrap gap-2">
               {evidenceFor(s.type, door).map((e) => (
                 <Chip key={e} on={s.evidence.includes(e)} onClick={() => set({ evidence: s.evidence.includes(e) ? s.evidence.filter((x) => x !== e) : [...s.evidence, e] })}>
@@ -472,7 +472,7 @@ export function Wizard({
             className="field min-h-[140px] py-3"
             value={s.extra}
             maxLength={LIMITS_V2.long}
-            placeholder="Заавал биш. Дээрх асуултад багтаагүй чухал зүйл"
+            placeholder="Хүсвэл өмнөх асуултад багтаагүй чухал зүйлээ бичээрэй"
             onChange={(e) => set({ extra: e.target.value })}
           />
         )}
@@ -480,7 +480,7 @@ export function Wizard({
         {step.key === "contract" && (
           <div className="space-y-3">
             <p className="text-[14px] leading-relaxed text-muted">
-              Гэрээний бүх хуудсыг дарааллаар нь зургаар авах эсвэл нэг PDF оруулна (20 хүртэл хуудас). AI гэрээг уншиж, маргаанд холбогдох заалтыг
+              Гэрээнийхээ бүх хуудсыг дарааллаар нь зураг авч, эсвэл нэг PDF-ээр оруулаарай (20 хүртэл хуудас). AI гэрээг уншиж, маргаанд холбогдох заалтыг
               иш татна. Файл уншиж дуусмагц устна.
             </p>
             <PagePicker
@@ -497,7 +497,7 @@ export function Wizard({
         {step.key === "me" && (
           <div className="space-y-3">
             <p className="text-[14px] leading-relaxed text-muted">
-              Шаардлага, нэхэмжлэлд таны нэр, хаяг заавал байна. Энэ мэдээлэл зөвхөн энэ төхөөрөмжид хадгалагдаж бичигт орно — бидэн рүү, AI руу илгээгдэхгүй. Одоо
+              Шаардлага, нэхэмжлэлд таны нэр, хаяг хэрэгтэй. Энэ мэдээлэл зөвхөн энэ төхөөрөмжид хадгалагдаж бичигт орно — бидэн рүү, AI руу илгээгдэхгүй. Одоо
               бөглөхгүй бол дараа нь бичгийн хуудсан дээр нөхөж болно.
             </p>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -588,7 +588,7 @@ function QuestionInput({ q, value, onChange }: { q: Question; value: string; onC
           {UNKNOWN}
         </Chip>
       )}
-      {!q.required && !q.unknownAllowed && q.kind !== "choice" && q.kind !== "yesno" && <p className="text-[13px] text-muted">Заавал биш.</p>}
+      {!q.required && !q.unknownAllowed && q.kind !== "choice" && q.kind !== "yesno" && <p className="text-[13px] text-muted">Хүсвэл хариулаарай.</p>}
     </div>
   );
 }

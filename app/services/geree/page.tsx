@@ -13,7 +13,7 @@ import { Hit } from "@/components/stats/Hit";
 
 const title = "Гэрээ шалгах";
 const description =
-  "Гэрээгээ гарын үсэг зурахаас өмнө утсаараа шалгуул: AI заалт бүрийг уншиж эрсдэлтэй заалт, дутуу зүйл, засах саналыг хуулийн албан ёсны тексттэй нь гаргана.";
+  "Гэрээгээ гарын үсэг зурахаас өмнө утсаараа шалгуулаарай: AI заалт бүрийг уншиж эрсдэлтэй заалт, дутуу зүйл, засах саналыг хуулийн албан ёсны тексттэй нь гаргана.";
 
 export const metadata: Metadata = {
   title,
@@ -23,9 +23,9 @@ export const metadata: Metadata = {
 };
 
 const STEPS = [
-  { t: "Хуудас бүрийн зургийг ав", d: "Утасны камераар 1–20 хуудас, эсвэл нэг PDF. Гэрэлтэй газар, бүтнээр нь." },
-  { t: "Төлбөрөө төл", d: "QPay эсвэл банкны аппаар. Төлмөгц шалгалт өөрөө эхэлнэ." },
-  { t: "Тайлангаа ав", d: "Эрсдэлтэй заалт, хуулийн албан ёсны текст, санал болгох найруулга — нууц линкээр." },
+  { t: "Хуудас бүрийнхээ зургийг аваарай", d: "Утасны камераар 1–20 хуудас, эсвэл нэг PDF. Гэрэлтэй газар, бүтнээр нь." },
+  { t: "Төлбөрөө төлөөрэй", d: "QPay эсвэл банкны аппаар. Төлмөгц шалгалт өөрөө эхэлнэ." },
+  { t: "Тайлангаа аваарай", d: "Эрсдэлтэй заалт, хуулийн албан ёсны текст, санал болгох найруулга — нууц линкээр." },
 ];
 
 const TRUST = [
@@ -54,9 +54,9 @@ export default function GereeServicePage() {
           <Breadcrumb jsonLdOnly items={[{ href: "/services/geree", label: "Гэрээ шалгах" }]} />
           <div className="grid items-center gap-12 lg:grid-cols-[1.05fr_1fr]">
             <div>
-              <h1 className="text-balance text-[38px] font-bold leading-[1.04] tracking-tight sm:text-6xl">Гэрээгээ гарын үсэг зурахаас өмнө шалгуул</h1>
+              <h1 className="text-balance text-[clamp(27px,8.8vw,38px)] font-bold leading-[1.08] tracking-tight sm:text-5xl xl:text-[52px]">Гарын үсэг зурахаасаа өмнө гэрээгээ шалгуулаарай</h1>
               <p className="mt-5 max-w-xl text-[17px] leading-relaxed text-text sm:text-lg">
-                Гэрээнийхээ хуудсыг утсаараа зураг авч оруулна. AI ихэвчлэн хэдэн минутад эрсдэлтэй заалт, дутуу зүйлийг олж, яаж засуулахыг хуулийн албан ёсны тексттэй нь хэлнэ.
+                Гэрээнийхээ хуудсыг утсаараа зураг авч оруулаарай. AI ихэвчлэн хэдэн минутад эрсдэлтэй заалт, дутуу зүйлийг олж, яаж засуулахыг хуулийн албан ёсны тексттэй нь хэлнэ.
               </p>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row">
                 <Link href="/geree" className="btn-primary">
@@ -66,7 +66,7 @@ export default function GereeServicePage() {
                   Жишээ тайлан
                 </a>
               </div>
-              <p className="mt-4 text-[13px] text-muted">Хуулийн зөвлөгөө биш — мэдээлэл. Бүртгэл шаардахгүй.</p>
+              <p className="mt-4 text-[13px] text-muted">Мэдээлэл өгөх зорилготой, хуулийн зөвлөгөө биш. Бүртгэл хэрэггүй.</p>
             </div>
             <FinePrint />
           </div>
@@ -127,16 +127,16 @@ export default function GereeServicePage() {
             </p>
             <ul className="mt-6 space-y-2.5 text-[15px] leading-snug">
               <li>PDF, зургийг хуудасны тоогоор адил тооцно</li>
-              <li>Уншигдахгүй бол нэг удаа үнэгүй дахин оруулна</li>
+              <li>Уншигдахгүй бол нэг удаа үнэгүй дахин оруулж болно</li>
               <li>Тайлан 30 хоног нээлттэй, PDF болгож хадгална</li>
-              <li>Бүртгэлгүй — нууц линкээр</li>
+              <li>Бүртгэл хэрэггүй, нууц линкээр нээгдэнэ</li>
             </ul>
             <Link href="/geree" className="btn-primary mt-8">
               Гэрээгээ шалгуулах
             </Link>
           </div>
           <div className="p-1 sm:p-2">
-            <h2 className="text-xl font-bold">Юу хийдэггүй</h2>
+            <h2 className="text-xl font-bold">Бидний хийж чадахгүй зүйл</h2>
             <ul className="mt-4 space-y-2.5 text-[15px] leading-snug text-text">
               {NOT_DO.map((n) => (
                 <li key={n} className="flex gap-2.5">
@@ -160,7 +160,7 @@ export default function GereeServicePage() {
       </section>
 
       <ServiceFaq category="geree" title="Гэрээ шалгагчийн асуулт" />
-      <TalkEnd text="Гэрээ шалгуулах талаар ойлгомжгүй зүйл байвал бичээрэй." href="/geree" cta="Шалгуулах" />
+      <TalkEnd text="Гэрээ шалгуулах талаар ойлгомжгүй зүйл байвал бидэнд бичээрэй." href="/geree" cta="Шалгуулах" />
     </>
   );
 }

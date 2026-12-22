@@ -18,7 +18,7 @@ export async function POST(req: Request) {
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
   const now = Date.now();
   if (recent(ip, now).length >= MAX_PER_HOUR) {
-    return json({ error: "Хэт олон шалгалт үүсгэлээ. Түр хүлээгээд дахин оролдоно уу." }, 429);
+    return json({ error: "Богино хугацаанд олон шалгалт эхлүүлсэн байна. Түр хүлээгээд дахин оролдоно уу." }, 429);
   }
   const d = getDeps();
   if (!(await gereeOpen(d)).open) return json({ error: CLOSED }, 503);

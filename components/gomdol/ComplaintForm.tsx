@@ -124,7 +124,7 @@ export function ComplaintForm({
         body: JSON.stringify(body),
       });
       const res = (await r.json().catch(() => ({}))) as { id?: string; token?: string; error?: string };
-      if (!r.ok) throw new Error(res.error ?? "Илгээж чадсангүй. Дахин оролдоно уу.");
+      if (!r.ok) throw new Error(res.error ?? "Уучлаарай, илгээж чадсангүй. Дахин оролдоно уу.");
       clearDraft(localStorage, key);
       if (mode === "create" && res.id && res.token) {
         saveComplaint({ id: res.id, token: res.token, type: COMPLAINT_TYPE_LABEL[type], createdAt: new Date().toISOString() });
@@ -133,7 +133,7 @@ export function ComplaintForm({
       }
       onDone?.();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Алдаа гарлаа.");
+      setError(err instanceof Error ? err.message : "Уучлаарай, алдаа гарлаа. Дахин оролдоно уу.");
     }
     setBusy(false);
   }
@@ -193,7 +193,7 @@ export function ComplaintForm({
 
       <fieldset>
         <legend className="text-[17px] font-bold text-ink">Юу хүсч байна?</legend>
-        <span className="mt-1 block text-[14px] text-muted">Нэг эсвэл хэд хэдийг сонгоно уу.</span>
+        <span className="mt-1 block text-[14px] text-muted">Нэг эсвэл хэд хэдийг сонгоорой.</span>
         <div className="mt-3 flex flex-wrap gap-2">
           {allowed.map((d) => (
             <Chip key={d} on={demands.includes(d)} onClick={() => toggle(d)}>

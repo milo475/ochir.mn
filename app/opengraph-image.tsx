@@ -6,7 +6,7 @@ export const contentType = "image/png";
 
 export default function Image() {
   return renderOg({
-    title: "Гэрээгээ шалгуул.\nГомдлоо бичүүл.",
+    title: "Гэрээг тань шалгаж,\nгомдол бичиж өгье",
     subtitle: "Гэрээ шалгах, гомдол бичих — AI тайлан, бэлэн бичиг баримт",
   });
 }

@@ -25,7 +25,7 @@ export const metadata: Metadata = {
     locale: "mn_MN",
     siteName: SITE_NAME,
     url: "/",
-    title: "Гэрээгээ шалгуул. Гомдлоо бичүүл. | Ochir",
+    title: "Гэрээг тань шалгаж, гомдол бичиж өгье | Ochir",
     description: SITE_DESCRIPTION,
   },
   twitter: { card: "summary_large_image" },

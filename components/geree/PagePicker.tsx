@@ -18,13 +18,13 @@ const MAX_PAGES = 20;
 const MAX_PDF_BYTES = 15 * 1024 * 1024;
 
 export const PICK_ERRORS = {
-  decode: "Энэ зургийг уншиж чадсангүй (жишээ нь HEIC). Зөвхөн JPEG, PNG зураг эсвэл PDF оруулна уу.",
-  mixed: "Нэг PDF эсвэл зургууд оруулна уу — хольж болохгүй.",
-  onePdf: "Нэг л PDF оруулна уу.",
-  tooMany: `${MAX_PAGES}-оос ихгүй хуудас оруулна уу.`,
+  decode: "Уучлаарай, энэ зургийг уншиж чадсангүй (жишээ нь HEIC). JPEG, PNG зураг эсвэл PDF оруулаарай.",
+  mixed: "Нэг PDF, эсвэл зөвхөн зургууд оруулаарай. Хоёуланг нь хамт оруулах боломжгүй.",
+  onePdf: "Нэг удаад нэг PDF оруулаарай.",
+  tooMany: `${MAX_PAGES} хүртэл хуудас оруулах боломжтой.`,
   pdfBig: "PDF хэт том байна (15 МБ хүртэл).",
-  pdfPages: `PDF ${MAX_PAGES}-оос ихгүй хуудастай байх ёстой.`,
-  pdfBroken: "PDF-ийг нээж чадсангүй — нууц үггүй, бүтэн файл оруулна уу.",
+  pdfPages: `PDF ${MAX_PAGES} хүртэл хуудастай байвал болно.`,
+  pdfBroken: "Уучлаарай, PDF-ийг нээж чадсангүй. Нууц үггүй, бүтэн файл оруулаарай.",
 } as const;
 
 /** Сонгосон хуудсуудын нийт тоо */
@@ -122,7 +122,7 @@ export function PagePicker({ items, onChange, disabled }: { items: PageItem[]; o
       <input ref={camera} type="file" accept="image/*" capture="environment" multiple className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => add(e.target.files)} />
       <input ref={picker} type="file" accept="image/*,application/pdf" multiple className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => add(e.target.files)} />
       <p className="mt-2 text-[13px] leading-relaxed text-muted">
-        Хуудас бүрийг тус тусад нь, гэрэлтэй газар бүтнээр нь авна уу. 20 хүртэл зураг эсвэл 20 хүртэл хуудастай нэг PDF.
+        Хуудас бүрийг тус тусад нь, гэрэлтэй газар бүтнээр нь аваарай. 20 хүртэл зураг эсвэл 20 хүртэл хуудастай нэг PDF.
       </p>
 
       {busy && (

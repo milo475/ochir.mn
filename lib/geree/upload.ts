@@ -16,13 +16,13 @@ const MAX_DIM = 8000;
 export const UPLOAD_ERRORS = {
   none: "Гэрээний хуудсаа оруулна уу",
   type: "Зөвхөн JPEG, PNG зураг эсвэл PDF оруулна уу",
-  mixed: "Нэг PDF эсвэл зургууд оруулна уу — хольж болохгүй",
-  tooMany: `${MAX_IMAGES}-оос ихгүй хуудас оруулна уу`,
+  mixed: "Нэг PDF, эсвэл зөвхөн зургууд оруулаарай. Хоёуланг нь хамт оруулах боломжгүй",
+  tooMany: `${MAX_IMAGES} хүртэл хуудас оруулах боломжтой`,
   imageBig: "Зураг хэт том байна (3 МБ хүртэл)",
-  imageDims: "Зургийг уншиж чадсангүй эсвэл хэмжээ нь хэт том байна — дахин авна уу",
+  imageDims: "Уучлаарай, зургийг уншиж чадсангүй эсвэл хэмжээ нь хэт том байна — дахин авна уу",
   pdfBig: "PDF хэт том байна (15 МБ хүртэл)",
-  pdfPages: `PDF ${MAX_PDF_PAGES}-оос ихгүй хуудастай байх ёстой`,
-  pdfBroken: "PDF-ийг нээж чадсангүй — нууц үггүй, бүтэн файл оруулна уу",
+  pdfPages: `PDF ${MAX_PDF_PAGES} хүртэл хуудастай байвал болно`,
+  pdfBroken: "Уучлаарай, PDF-ийг нээж чадсангүй. Нууц үггүй, бүтэн файл оруулаарай",
 } as const;
 
 export type UploadResult = { ok: true; files: StoredFile[]; pageCount: number } | { ok: false; status: number; error: string };

@@ -18,7 +18,7 @@ export default async function GereeUploadPage() {
       <Hit k="view:/geree" />
       <FormIntro
         title="Гэрээгээ шалгуулах"
-        lead="Гарын үсэг зурахаас өмнө гэрээнийхээ хуудсуудыг зураг авч оруулна. AI заалт бүрийг уншиж, юунд анхаарах, юуг яаж засуулахыг хэлнэ."
+        lead="Гарын үсэг зурахаас өмнө гэрээнийхээ хуудсуудыг зураг авч оруулаарай. AI заалт бүрийг уншиж, юунд анхаарах, юуг яаж засуулахыг хэлж өгнө."
         price={`${tg(d.pricing.baseMnt)} (${tierLabels(d.pricing).large} бол ${tg(d.pricing.largeMnt)})`}
         time="Төлсний дараа ихэвчлэн хэдэн минут"
         get={gereeConfig().v2 ? "Тайлан, гэрээг засуулах санал" : "Тайлан"}
@@ -32,7 +32,7 @@ export default async function GereeUploadPage() {
       ) : (
         <div className="card p-5 sm:p-8" role="status">
           <h2 className="text-xl font-bold">Түр хаалттай</h2>
-          <p className="mt-2 text-[15px] leading-relaxed">Гэрээ шалгагч түр ажиллахгүй байна. Хэсэг хугацааны дараа дахин оролдоно уу.</p>
+          <p className="mt-2 text-[15px] leading-relaxed">Уучлаарай, гэрээ шалгагч түр ажиллахгүй байна. Хэсэг хугацааны дараа дахин оролдоно уу.</p>
         </div>
       )}
       <SavedChecks />

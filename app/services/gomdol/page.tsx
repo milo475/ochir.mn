@@ -23,9 +23,9 @@ export const metadata: Metadata = {
 };
 
 const STEPS = [
-  { t: "Асуултад хариул", d: "Нэг дэлгэцэнд нэг асуулт — хэзээ, юу, хэдэн төгрөг, ямар баримттай. Мэдэхгүй бол «Мэдэхгүй» гэж дарна." },
-  { t: "Төлбөрөө төл", d: "QPay эсвэл банкны аппаар. Төлмөгц AI ихэвчлэн 2–4 минутад бичнэ." },
-  { t: "Гурван бичгээ ав", d: "Тайлан, эсрэг талд өгөх шаардлага, шүүхэд өгөх нэхэмжлэл — хэвлэж, PDF болгоод өөрөө өгнө." },
+  { t: "Асуултад хариулаарай", d: "Нэг дэлгэцэнд нэг асуулт — хэзээ, юу, хэдэн төгрөг, ямар баримттай. Мэдэхгүй зүйл байвал «Мэдэхгүй» гэж дараарай." },
+  { t: "Төлбөрөө төлөөрэй", d: "QPay эсвэл банкны аппаар. Төлмөгц AI ихэвчлэн 2–4 минутад бичнэ." },
+  { t: "Гурван бичгээ аваарай", d: "Тайлан, эсрэг талд өгөх шаардлага, шүүхэд өгөх нэхэмжлэл — хэвлэж эсвэл PDF болгоод өөрөө өгөөрэй." },
 ];
 
 const TRUST = [
@@ -67,10 +67,10 @@ export default function GomdolServicePage() {
           <Breadcrumb jsonLdOnly items={[{ href: "/services/gomdol", label: "Гомдол бичих" }]} />
           <div className="grid items-center gap-12 lg:grid-cols-[1.05fr_1fr]">
             <div>
-              <h1 className="text-balance text-[38px] font-bold leading-[1.04] tracking-tight sm:text-6xl">Гомдол, нэхэмжлэлээ бичүүл</h1>
+              <h1 className="text-balance text-[clamp(27px,8.8vw,38px)] font-bold leading-[1.08] tracking-tight sm:text-5xl xl:text-[52px]">Гомдол, нэхэмжлэлийг тань бичиж өгье</h1>
               <p className="mt-5 max-w-xl text-[17px] leading-relaxed text-text sm:text-lg">
                 Дэлгүүр барааг буцааж авахгүй, ажил олгогч цалин өгөхгүй, засвар чанаргүй байна уу? Асуултад хариулахад AI таны байдлыг тайлбарласан
-                тайлан, нөгөө талд өгөх шаардлага, шүүхэд өгөх нэхэмжлэл бэлдэнэ. Та уншиж шалгаад, өөрөө өгнө.
+                тайлан, нөгөө талд өгөх шаардлага, шүүхэд өгөх нэхэмжлэл бэлдэнэ. Та уншиж шалгаад, өөрөө өгөөрэй.
               </p>
               {margaanEnabled ? (
                 <>
@@ -94,7 +94,7 @@ export default function GomdolServicePage() {
               <a href="#sample" className="link mt-5 inline-block text-[15px]">
                 Жишээ нэхэмжлэл үзэх
               </a>
-              <p className="mt-3 text-[14px] text-muted">Хуулийн зөвлөгөө биш, AI-ийн бэлдсэн загвар. Бүртгэл шаардахгүй.</p>
+              <p className="mt-3 text-[14px] text-muted">AI-ийн бэлдсэн загвар, хуулийн зөвлөгөө биш. Бүртгэл хэрэггүй.</p>
             </div>
             <div className="relative max-h-[460px] overflow-hidden" aria-hidden="true">
               <div className="mx-auto max-w-[520px] rotate-[-1deg]">
@@ -135,7 +135,7 @@ export default function GomdolServicePage() {
         </ul>
         {margaanEnabled && (
           <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-text">
-            Орон сууц, машин, газар худалдан авсан эсвэл бичгээр гэрээ байгуулсан бол гэрээгээ оруулж эхэлнэ —{" "}
+            Орон сууц, машин, газар худалдан авсан эсвэл бичгээр гэрээ байгуулсан бол гэрээгээ оруулж эхлээрэй —{" "}
             <Link href="/margaan" className="link">
               «Гэрээ хийсэн» хэсэг, {tg(signedPriceMnt)}
             </Link>
@@ -182,17 +182,17 @@ export default function GomdolServicePage() {
             </h2>
             <p className="mt-2 text-5xl font-bold tracking-tight text-ink">{tg(priceMnt)}</p>
             <ul className="mt-6 space-y-2.5 text-[15px] leading-snug">
-              <li>Нэмэлт асуултад хариулж эсвэл засаад нэг удаа үнэгүй дахин бичүүлнэ</li>
-              <li>Бичиж чадаагүй бол холбогдоход төлбөрийг буцаана</li>
+              <li>Нэмэлт асуултад хариулж эсвэл засаад нэг удаа үнэгүй дахин бичүүлж болно</li>
+              <li>Бичиж чадаагүй бол бидэнд хэлээрэй, төлбөрийг тань буцаана</li>
               <li>Бичгүүд 30 хоног нээлттэй — хуулж, хэвлэж, PDF болгоно</li>
-              <li>Бүртгэлгүй — нууц линкээр</li>
+              <li>Бүртгэл хэрэггүй, нууц линкээр нээгдэнэ</li>
             </ul>
             <Link href="/gomdol" className="btn-primary mt-8">
               Гомдол бичүүлэх
             </Link>
           </div>
           <div className="p-1 sm:p-2">
-            <h2 className="text-xl font-bold">Юу хийдэггүй</h2>
+            <h2 className="text-xl font-bold">Бидний хийж чадахгүй зүйл</h2>
             <ul className="mt-4 space-y-2.5 text-[15px] leading-snug text-text">
               {NOT_DO.map((n) => (
                 <li key={n} className="flex gap-2.5">
@@ -216,7 +216,7 @@ export default function GomdolServicePage() {
       </section>
 
       <ServiceFaq category="gomdol" title="Гомдол бичихийн асуулт" />
-      <TalkEnd text="Гомдол бичүүлэх талаар ойлгомжгүй зүйл байвал бичээрэй." href="/gomdol" cta="Гомдол бичүүлэх" />
+      <TalkEnd text="Гомдол бичүүлэх талаар ойлгомжгүй зүйл байвал бидэнд бичээрэй." href="/gomdol" cta="Гомдол бичүүлэх" />
     </>
   );
 }

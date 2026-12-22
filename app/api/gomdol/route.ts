@@ -66,7 +66,7 @@ export async function POST(req: Request) {
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
   const now = Date.now();
   if (recent(ip, now).length >= MAX_PER_HOUR) {
-    return json({ error: "Хэт олон гомдол үүсгэлээ. Түр хүлээгээд дахин оролдоно уу." }, 429);
+    return json({ error: "Богино хугацаанд олон гомдол эхлүүлсэн байна. Түр хүлээгээд дахин оролдоно уу." }, 429);
   }
   const d = getGomdolDeps();
   if ((req.headers.get("content-type") ?? "").startsWith("multipart/form-data")) return createSigned(req, d, ip, now);

@@ -89,10 +89,10 @@ export function CheckPage({ token, initial, proposal = false }: { token: string;
     try {
       const r = await fetch(`/api/geree/${token}/pay`, { method: "POST" });
       const body = (await r.json().catch(() => ({}))) as { url?: string; error?: string };
-      if (!r.ok || !body.url) throw new Error(body.error ?? "Төлбөрийн хуудас нээгдсэнгүй. Дахин оролдоно уу.");
+      if (!r.ok || !body.url) throw new Error(body.error ?? "Уучлаарай, төлбөрийн хуудас нээгдсэнгүй. Дахин оролдоно уу.");
       location.assign(body.url);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Алдаа гарлаа.");
+      setError(e instanceof Error ? e.message : "Уучлаарай, алдаа гарлаа. Дахин оролдоно уу.");
       setBusy(false);
     }
   }
@@ -104,11 +104,11 @@ export function CheckPage({ token, initial, proposal = false }: { token: string;
       const form = new FormData();
       appendPages(form, pages);
       const r = await fetch(`/api/geree/${token}/files`, { method: "POST", body: form });
-      if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { error?: string }).error ?? "Илгээж чадсангүй.");
+      if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { error?: string }).error ?? "Уучлаарай, илгээж чадсангүй. Дахин оролдоно уу.");
       setPages([]);
       await refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Алдаа гарлаа.");
+      setError(e instanceof Error ? e.message : "Уучлаарай, алдаа гарлаа. Дахин оролдоно уу.");
     } finally {
       setBusy(false);
     }
@@ -119,12 +119,12 @@ export function CheckPage({ token, initial, proposal = false }: { token: string;
     setError(null);
     try {
       const r = await fetch(`/api/geree/${token}`, { method: "DELETE" });
-      if (!r.ok && r.status !== 404) throw new Error("Устгаж чадсангүй. Дахин оролдоно уу.");
+      if (!r.ok && r.status !== 404) throw new Error("Уучлаарай, устгаж чадсангүй. Дахин оролдоно уу.");
       forgetCheck(v.id);
       setConfirmDelete(false);
       await refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Алдаа гарлаа.");
+      setError(e instanceof Error ? e.message : "Уучлаарай, алдаа гарлаа. Дахин оролдоно уу.");
     } finally {
       setBusy(false);
     }
@@ -145,7 +145,7 @@ export function CheckPage({ token, initial, proposal = false }: { token: string;
 
       {v.status !== "DELETED" && v.status !== "EXPIRED" && (
         <div className="no-print flex flex-wrap items-center gap-3 rounded-lg border border-line bg-surface p-3.5 text-[14px] leading-snug text-ink">
-          <span className="min-w-0 flex-1">Энэ линкийг хадгална уу — тайлан зөвхөн энэ линкээр нээгдэнэ.</span>
+          <span className="min-w-0 flex-1">Энэ линкээ хадгалаарай. Тайлан тань зөвхөн энэ линкээр нээгдэнэ.</span>
           <CopyButton text={typeof window === "undefined" ? "" : location.href} label="Линк хуулах" />
         </div>
       )}
@@ -155,12 +155,12 @@ export function CheckPage({ token, initial, proposal = false }: { token: string;
           <Progress status={v.status} />
           <h2 className="text-xl font-bold">Төлбөр хүлээгдэж байна</h2>
           <p className="text-[15px] leading-relaxed">
-            Төлбөр ормогц шалгалт автоматаар эхэлнэ. Төлсөн бол хэдэн секунд хүлээнэ үү — хуудас өөрөө шинэчлэгдэнэ.
+            Төлбөр ормогц шалгалт автоматаар эхэлнэ. Төлсөн бол хэдэн секунд хүлээгээрэй, хуудас өөрөө шинэчлэгдэнэ.
           </p>
           <button type="button" className="btn-primary w-full sm:w-auto" disabled={busy} onClick={pay}>
             {busy ? "Нээж байна…" : `${priceText(v.priceMnt)} төлөх`}
           </button>
-          {v.deleteAt && <p className="text-[13px] text-muted">Төлөхгүй бол оруулсан хуудсууд {dateText(v.deleteAt)}-нд автоматаар устна.</p>}
+          {v.deleteAt && <p className="text-[13px] text-muted">Төлбөр хийгдээгүй бол оруулсан хуудсуудыг тань {dateText(v.deleteAt)}-нд автоматаар устгана.</p>}
         </section>
       )}
 
@@ -173,7 +173,7 @@ export function CheckPage({ token, initial, proposal = false }: { token: string;
               ? "Заалт бүрийг хуулийн албан ёсны тексттэй тулгаж, ишлэл бүрийг нягталж байна. Ихэвчлэн хэдэн минут."
               : "Хуудсуудыг уншиж текст болгож байна. Уншиж дуусмагц зургуудыг устгана."}
           </p>
-          <p className="text-[13px] text-muted">Энэ хуудсыг хааж болно — линкээрээ дараа нь орж үзнэ.</p>
+          <p className="text-[13px] text-muted">Энэ хуудсыг хааж болно. Дараа нь линкээрээ ороод үзээрэй.</p>
         </section>
       )}
 
@@ -191,7 +191,7 @@ export function CheckPage({ token, initial, proposal = false }: { token: string;
             </>
           ) : (
             <>
-              <p className="text-[15px]">Дахин оруулах боломж ашиглагдсан. Бидэнтэй холбогдоно уу:</p>
+              <p className="text-[15px]">Үнэгүй дахин оруулах боломжоо ашигласан байна. Бидэнтэй холбогдоорой:</p>
               <Contact />
             </>
           )}
@@ -201,7 +201,7 @@ export function CheckPage({ token, initial, proposal = false }: { token: string;
       {v.status === "FAILED" && (
         <section className="card space-y-3 p-5 sm:p-6">
           <h2 className="text-xl font-bold">Шалгалт дуусаагүй</h2>
-          <p className="text-[15px] leading-relaxed text-ink">{v.message ?? "Алдаа гарлаа."}</p>
+          <p className="text-[15px] leading-relaxed text-ink">{v.message ?? "Уучлаарай, алдаа гарлаа. Дахин оролдоно уу."}</p>
           <Contact />
         </section>
       )}
@@ -272,7 +272,7 @@ export function CheckPage({ token, initial, proposal = false }: { token: string;
             Бүрмөсөн устгах уу?
           </h2>
           <p id="del-d" className="mt-1 text-[15px]">
-            Тайлан болон уншсан текстийг сэргээх боломжгүй устгана.
+            Устгасны дараа тайлан, уншсан текстийг сэргээх боломжгүй.
           </p>
           <div className="mt-4 flex flex-wrap gap-3">
             <button type="button" className="btn-dark" onClick={remove} disabled={busy}>

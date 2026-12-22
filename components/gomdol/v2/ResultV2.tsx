@@ -82,17 +82,17 @@ export function ResultV2({
     setError(null);
     try {
       const followUps = r.followUps.map((q, i) => ({ q, a: answers[i]?.trim() ?? "" })).filter((f) => f.a);
-      if (!followUps.length) throw new Error("Дор хаяж нэг асуултад хариулна уу.");
+      if (!followUps.length) throw new Error("Аль нэг асуултад нь хариулаарай.");
       const res = await fetch(`/api/gomdol/${token}/revise`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...input, followUps }),
       });
       const body = (await res.json().catch(() => ({}))) as { error?: string };
-      if (!res.ok) throw new Error(body.error ?? "Илгээж чадсангүй. Дахин оролдоно уу.");
+      if (!res.ok) throw new Error(body.error ?? "Уучлаарай, илгээж чадсангүй. Дахин оролдоно уу.");
       onRevised();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Алдаа гарлаа.");
+      setError(e instanceof Error ? e.message : "Уучлаарай, алдаа гарлаа. Дахин оролдоно уу.");
     } finally {
       setBusy(false);
     }
@@ -187,7 +187,7 @@ export function ResultV2({
           <h2 id="fu-h" className="text-base font-bold">
             Нэмэлт мэдээлэл өгвөл бичгийг сайжруулна
           </h2>
-          <p className="mt-1 text-[13px] text-muted">Нэг удаа үнэгүй. Мэдэх асуултдаа л хариулаарай.</p>
+          <p className="mt-1 text-[13px] text-muted">Нэг удаа үнэгүй. Мэдэж байгаа асуултдаа л хариулаарай.</p>
           <div className="mt-3 space-y-3">
             {r.followUps.map((q, i) => (
               <label key={q} className="block">
@@ -218,7 +218,7 @@ export function ResultV2({
             <Wizard priceMnt={priceMnt} door={input.door} mode="revise" token={token} initial={input} onDone={onRevised} />
           ) : (
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-[15px]">Хариулт буруу эсвэл дутуу байсан уу? Нэг удаа үнэгүй засаад дахин бичүүлж болно.</p>
+              <p className="text-[15px]">Хариултаа нэмэх, засах зүйл байна уу? Нэг удаа үнэгүй засаад дахин бичүүлж болно.</p>
               <button type="button" className="btn-ghost" onClick={() => setEditing(true)}>
                 Хариултаа засах
               </button>
