@@ -1,4 +1,4 @@
-import type { ComplaintType, Door } from "@/lib/gomdol/types";
+import { DOOR_TYPES, type ComplaintType, type Door } from "@/lib/gomdol/types";
 import { allQuestions, visibleQuestions, type Question } from "@/lib/gomdol/v2/questions";
 
 /** Гомдол v2 — маягтын алхмууд ба явцын тоо (components/gomdol/v2/Wizard.tsx) */
@@ -50,4 +50,10 @@ export function wizardProgress(step: Step, o: StepsInput): { at: number; total: 
   const full = build(o, allQuestions(o.type, o.door));
   const n = full.findIndex((x) => (x.key === "q" && step.key === "q" ? x.q.id === step.q.id : x.key === step.key));
   return { at: n + 1, total: full.length };
+}
+
+/** Асуудлын төрлийн жагсаалт: «Орон сууц, машин, газар» (гэрээтэй хаалганд хамгийн түгээмэл) эхэнд, «Бусад» сүүлд */
+export function typeChoices(door: Door): ComplaintType[] {
+  const rank = (t: ComplaintType) => (t === "purchase" ? 0 : t === "other" ? 2 : 1);
+  return [...DOOR_TYPES[door]].sort((a, b) => rank(a) - rank(b));
 }

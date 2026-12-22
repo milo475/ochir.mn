@@ -1,12 +1,12 @@
+import { FormIntro } from "@/components/FormIntro";
 import { SavedComplaints } from "@/components/gomdol/SavedComplaints";
 import { Wizard } from "@/components/gomdol/v2/Wizard";
+import { tg } from "@/data/prices";
 import { getGomdolDeps } from "@/lib/gomdol/deps";
 import { gomdolOpen } from "@/lib/gomdol/service";
 import { Hit } from "@/components/stats/Hit";
 
 export const dynamic = "force-dynamic";
-
-const priceText = (n: number) => `${String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ")}₮`;
 
 /** «Гэрээ хийсэн» хаалга (2-р шат): гэрээгээ оруулж асуултад хариулахад тайлан, шаардлага, нэхэмжлэл */
 export default async function MargaanPage() {
@@ -16,13 +16,15 @@ export default async function MargaanPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-8">
       <Hit k="view:/margaan" />
-      <div>
-        <h1 className="text-[28px] font-bold leading-tight tracking-tight sm:text-4xl">Гэрээ хийсэн, асуудал гарсан</h1>
-        <p className="mt-3 text-[15px] leading-relaxed text-muted sm:text-base">
-          Гэрээгээ зургаар эсвэл PDF-ээр оруулаад асуултад хариулна. Төлбөрөө ({priceText(price)}) төлөхөд AI гэрээг уншиж, холбогдох заалтыг иш татсан тайлан,
-          эсрэг талд өгөх шаардлага, шүүхэд өгөх нэхэмжлэлийг бэлдэнэ. Та уншаад, нөхөөд өөрөө өгнө.
-        </p>
-      </div>
+      <FormIntro
+        title="Гэрээ хийсэн, асуудал гарсан"
+        lead="Гэрээгээ зураг эсвэл PDF-ээр оруулаад асуултад хариулна. AI гэрээг уншиж, холбогдох заалтыг иш татсан бичгүүдийг бэлдэнэ. Та уншиж шалгаад, өөрөө өгнө."
+        price={tg(price)}
+        time="Асуултад 10 орчим минут, бичихэд 2–5 минут"
+        get="Тайлан, нөгөө талд өгөх шаардлага, шүүхэд өгөх нэхэмжлэл"
+        wrong={{ q: "Бичгээр хийсэн гэрээ байхгүй юу?", href: "/gomdol", label: "«Гэрээ хийгээгүй» хэсэг рүү" }}
+        more="/services/gomdol"
+      />
       {open ? (
         <div className="card p-5 sm:p-8">
           <Wizard priceMnt={price} door="signed" />

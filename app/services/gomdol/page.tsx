@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Breadcrumb } from "@/components/Breadcrumb";
-import { Reveal } from "@/components/Reveal";
 import { ServiceFaq } from "@/components/ServiceFaq";
 import { TalkEnd } from "@/components/TalkEnd";
 import { SAMPLE_V2_COURT, SAMPLE_V2_INPUT, SAMPLE_V2_ME, SAMPLE_V2_RESULT } from "@/components/gomdol/landing/sample-v2";
@@ -68,20 +67,34 @@ export default function GomdolServicePage() {
           <Breadcrumb jsonLdOnly items={[{ href: "/services/gomdol", label: "Гомдол бичих" }]} />
           <div className="grid items-center gap-12 lg:grid-cols-[1.05fr_1fr]">
             <div>
-              <h1 className="text-balance text-[38px] font-bold leading-[1.04] tracking-tight sm:text-6xl">Гомдлоо хуулийн хэлээр</h1>
+              <h1 className="text-balance text-[38px] font-bold leading-[1.04] tracking-tight sm:text-6xl">Гомдол, нэхэмжлэлээ бичүүл</h1>
               <p className="mt-5 max-w-xl text-[17px] leading-relaxed text-text sm:text-lg">
-                Дэлгүүр барааг буцааж авахгүй, ажил олгогч цалин өгөхгүй, засвар чанаргүй байна уу? Асуултад алхам алхмаар хариулахад AI таны байдлыг
-                тайлбарласан тайлан, эсрэг талд өгөх шаардлага, шүүхэд өгөх нэхэмжлэл бэлдэнэ — та уншаад, нөхөөд өөрөө өгнө.
+                Дэлгүүр барааг буцааж авахгүй, ажил олгогч цалин өгөхгүй, засвар чанаргүй байна уу? Асуултад хариулахад AI таны байдлыг тайлбарласан
+                тайлан, нөгөө талд өгөх шаардлага, шүүхэд өгөх нэхэмжлэл бэлдэнэ. Та уншиж шалгаад, өөрөө өгнө.
               </p>
-              <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-                <Link href="/gomdol" className="btn-primary">
-                  Гомдол бичүүлэх · {tg(priceMnt)}
-                </Link>
-                <a href="#sample" className="btn-ghost">
-                  Жишээ нэхэмжлэл
-                </a>
-              </div>
-              <p className="mt-4 text-[13px] text-muted">Хуулийн зөвлөгөө биш — загвар. Бүртгэл шаардахгүй.</p>
+              {margaanEnabled ? (
+                <>
+                  <p className="mt-7 text-[16px] font-bold text-ink">Нөгөө талтайгаа бичгээр гэрээ хийсэн үү?</p>
+                  <div className="mt-3 flex flex-col gap-3 sm:flex-row">
+                    <Link href="/gomdol" className="btn-primary">
+                      Гэрээ хийгээгүй · {tg(priceMnt)}
+                    </Link>
+                    <Link href="/margaan" className="btn-primary">
+                      Гэрээ хийсэн · {tg(signedPriceMnt)}
+                    </Link>
+                  </div>
+                </>
+              ) : (
+                <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+                  <Link href="/gomdol" className="btn-primary">
+                    Гомдол бичүүлэх · {tg(priceMnt)}
+                  </Link>
+                </div>
+              )}
+              <a href="#sample" className="link mt-5 inline-block text-[15px]">
+                Жишээ нэхэмжлэл үзэх
+              </a>
+              <p className="mt-3 text-[14px] text-muted">Хуулийн зөвлөгөө биш, AI-ийн бэлдсэн загвар. Бүртгэл шаардахгүй.</p>
             </div>
             <div className="relative max-h-[460px] overflow-hidden" aria-hidden="true">
               <div className="mx-auto max-w-[520px] rotate-[-1deg]">
@@ -93,12 +106,10 @@ export default function GomdolServicePage() {
         </div>
       </section>
 
-      <section aria-labelledby="steps-h" className="container-page mt-20 sm:mt-28">
-        <Reveal>
-          <h2 id="steps-h" className="text-[28px] font-bold leading-tight tracking-tight sm:text-4xl">
-            Гурван алхам
-          </h2>
-        </Reveal>
+      <section aria-labelledby="steps-h" className="container-page mt-16 sm:mt-24">
+        <h2 id="steps-h" className="text-[28px] font-bold leading-tight tracking-tight sm:text-4xl">
+          Гурван алхам
+        </h2>
         <ol className="mt-8 grid gap-4 sm:grid-cols-3">
           {STEPS.map((s, i) => (
             <li key={s.t} className="card p-5 sm:p-6">
@@ -110,12 +121,10 @@ export default function GomdolServicePage() {
         </ol>
       </section>
 
-      <section aria-labelledby="types-h" className="container-page mt-20 sm:mt-28">
-        <Reveal>
-          <h2 id="types-h" className="text-[28px] font-bold leading-tight tracking-tight sm:text-4xl">
-            Хэнд гомдол гаргах вэ?
-          </h2>
-        </Reveal>
+      <section aria-labelledby="types-h" className="container-page mt-16 sm:mt-24">
+        <h2 id="types-h" className="text-[28px] font-bold leading-tight tracking-tight sm:text-4xl">
+          Хэнд гомдол гаргах вэ?
+        </h2>
         <ul className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {DOOR_TYPES.none.filter((t) => t !== "other").map((t) => (
             <li key={t} className="card p-4">
@@ -135,14 +144,12 @@ export default function GomdolServicePage() {
         )}
       </section>
 
-      <section id="sample" aria-labelledby="sample-h" className="container-page mt-20 scroll-mt-24 sm:mt-28">
+      <section id="sample" aria-labelledby="sample-h" className="container-page mt-16 scroll-mt-24 sm:mt-24">
         <div className="mx-auto max-w-3xl">
-          <Reveal>
-            <h2 id="sample-h" className="text-[28px] font-bold leading-tight tracking-tight sm:text-4xl">
-              Нэхэмжлэл ийм байна
-            </h2>
-            <p className="mt-3 inline-flex rounded-full border border-ink px-3 py-1 text-[13px] font-semibold text-ink">Жишээ — зохиомол хүн, дэлгүүр</p>
-          </Reveal>
+          <h2 id="sample-h" className="text-[28px] font-bold leading-tight tracking-tight sm:text-4xl">
+            Нэхэмжлэл ийм байна
+          </h2>
+          <p className="mt-3 inline-flex rounded-full border border-ink px-3 py-1 text-[13px] font-semibold text-ink">Жишээ — зохиомол хүн, дэлгүүр</p>
           <div className="mt-8">
             <ClaimDocument m={sample} />
           </div>
@@ -153,12 +160,10 @@ export default function GomdolServicePage() {
         </div>
       </section>
 
-      <section aria-labelledby="trust-h" className="container-page mt-20 sm:mt-28">
-        <Reveal>
-          <h2 id="trust-h" className="max-w-2xl text-[28px] font-bold leading-tight tracking-tight sm:text-4xl">
-            Хуулийн заалт бүрийг шалгаж байж оруулна
-          </h2>
-        </Reveal>
+      <section aria-labelledby="trust-h" className="container-page mt-16 sm:mt-24">
+        <h2 id="trust-h" className="max-w-2xl text-[28px] font-bold leading-tight tracking-tight sm:text-4xl">
+          Хуулийн заалт бүрийг шалгаж байж оруулна
+        </h2>
         <div className="mt-8 grid gap-4 sm:grid-cols-2">
           {TRUST.map((x) => (
             <div key={x.t} className="card p-5 sm:p-6">
@@ -169,7 +174,7 @@ export default function GomdolServicePage() {
         </div>
       </section>
 
-      <section aria-labelledby="price-h" className="container-page mt-20 sm:mt-28">
+      <section aria-labelledby="price-h" className="container-page mt-16 sm:mt-24">
         <div className="grid gap-6 lg:grid-cols-2">
           <div className="card flex flex-col p-6 sm:p-8">
             <h2 id="price-h" className="text-[15px] font-semibold text-muted">
@@ -211,7 +216,7 @@ export default function GomdolServicePage() {
       </section>
 
       <ServiceFaq category="gomdol" title="Гомдол бичихийн асуулт" />
-      <TalkEnd text="Шаардлагаа хуулийн хэлээр илэрхийл. Асуулт байвал бичээрэй." href="/gomdol" cta="Гомдол бичүүлэх" />
+      <TalkEnd text="Гомдол бичүүлэх талаар ойлгомжгүй зүйл байвал бичээрэй." href="/gomdol" cta="Гомдол бичүүлэх" />
     </>
   );
 }

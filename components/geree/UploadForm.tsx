@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { priceForPages, tierLabels, type Pricing } from "@/lib/geree/price";
+import { missingBeforePay } from "@/lib/geree/ready";
 import { CONTEXT_LIMITS, CONTRACT_SIDES } from "@/lib/geree/context";
 import { CONTRACT_TYPE_LABEL, CONTRACT_TYPES, type ContractType } from "@/lib/geree/types";
 import { PagePicker, appendPages, pageTotal, type PageItem } from "./PagePicker";
@@ -29,7 +30,8 @@ export function UploadForm({ pricing, ask = false }: { pricing: Pricing; ask?: b
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const ready = !!type && items.length > 0 && infoOk && termsOk && !busy;
+  const missing = missingBeforePay({ type: !!type, pages: items.length, infoOk, termsOk });
+  const ready = missing.length === 0 && !busy;
   // 1–10 хуудас 15 000₮, 11–20 хуудас 20 000₮ — PDF, зургийг хуудасны тоогоор адил
   const price = priceForPages(pageTotal(items), pricing);
   const tiers = tierLabels(pricing);
@@ -190,6 +192,11 @@ export function UploadForm({ pricing, ask = false }: { pricing: Pricing; ask?: b
         <button type="button" className="btn-primary w-full sm:w-auto" disabled={!ready} onClick={submit}>
           {busy ? "Илгээж байна…" : `${priceText(price)} төлөх`}
         </button>
+        {missing.length > 0 && (
+          <p className="mt-3 text-[15px] text-ink" role="status">
+            Төлөхийн өмнө: {missing.join(", ")}.
+          </p>
+        )}
         <p className="mt-2 text-[13px] text-muted">
           Үнэ: {tiers.base} {priceText(pricing.baseMnt)}, {tiers.large} {priceText(pricing.largeMnt)}. QPay эсвэл банкны аппаар төлнө. Төлбөрийн дараа
           шалгалт автоматаар эхэлнэ (ихэвчлэн хэдэн минут).

@@ -76,6 +76,7 @@ export function Header() {
                 }`}
               >
                 {n.label}
+                {n.hint && <span className="mt-0.5 block text-[15px] font-normal text-muted">{n.hint}</span>}
               </Link>
             ))}
           </div>

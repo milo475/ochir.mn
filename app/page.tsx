@@ -1,22 +1,77 @@
 import Link from "next/link";
-import { Reveal } from "@/components/Reveal";
+import { FinePrint } from "@/components/geree/landing/FinePrint";
+import { DocSamples } from "@/components/home/DocSamples";
 import { DoorChooser } from "@/components/huvi/DoorChooser";
+import { Hit } from "@/components/stats/Hit";
+import { TalkEnd } from "@/components/TalkEnd";
 import { tg } from "@/data/prices";
 import { gereeConfig } from "@/lib/geree/config";
+import { tierLabels } from "@/lib/geree/price";
 import { gomdolConfig } from "@/lib/gomdol/config";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
-import { Hit } from "@/components/stats/Hit";
 
 // Үнэ env-ээс (gereeConfig, gomdolConfig) ажиллах үед уншигдана
 export const dynamic = "force-dynamic";
 
 /**
- * Нүүр = «Танд юу тохиолдов?» (2026-12-19): сайт зөвхөн «Хувь хүнд». Хүний байдлаар 3 хаалга + «Мэдэхгүй байна».
- * Өмнө нь /services/huvi-hund (GEREE_V2 хүртэл нуугдмал) байсан — тэр хаяг энд 308-аар шилжинэ (lib/moved.ts).
+ * Нүүр (2026-12-23): анх орсон хүн эхлээд сайт юу хийдгийг (гарчиг), дараа нь өөрт тохирохыг («Танд юу
+ * тохиолдов?»), хэрхэн явагдах, юу авахаа харна. Гурван байдлыг цэсний хоёр үйлчилгээний нэрээр бүлэглэсэн —
+ * цэс, нүүр хоёрт нэг зүйл хоёр өөр нэртэй байхгүй.
  * GEREE_V2=0 (яаралтай буцаалт) үед ч нүүр нээлттэй.
  */
+interface Door {
+  href: string;
+  name: string;
+  does: string;
+  examples: string[];
+  get: string[];
+  price: string;
+  priceNote?: string;
+  cta: string;
+}
+
+const STEPS = [
+  { t: "Зураг оруулна эсвэл асуултад хариулна", d: "Утсаараа хийж болно. Асуултад хариулахад ихэвчлэн 10 минут хүрэхгүй." },
+  { t: "Төлбөрөө төлнө", d: "QPay эсвэл банкны аппаар нэг удаа төлнө. Бүртгүүлэх шаардлагагүй." },
+  { t: "Бэлэн бичгээ авна", d: "AI ихэвчлэн хэдэн минутад бичнэ. Та уншиж шалгаад, хэвлэж эсвэл PDF болгоод өөрөө өгнө." },
+];
+
+const FACTS = [
+  { t: "AI бичдэг, хуульч биш", d: "Энэ бол загвар, мэдээлэл бөгөөд хуулийн зөвлөгөөг орлохгүй. Чухал шийдвэрийн өмнө хуульчаас асуугаарай." },
+  { t: "Хуулийн заалт албан эхээс", d: "Хуулийн ишлэл бүрийг legalinfo.mn-ийн албан ёсны тексттэй програм тулгана. Таарахгүй бол бичигт оруулахгүй." },
+  { t: "Бичгүүд тань 30 хоногийн дараа устна", d: "Зөвхөн танд өгсөн нууц линкээр нээгдэнэ. Хүссэн үедээ «Одоо устгах» дарж болно." },
+  { t: "Бичиж чадахгүй бол мөнгийг буцаана", d: "Зураг уншигдахгүй бол нэг удаа үнэгүй дахин оруулна. Дахин болохгүй бол бидэнтэй холбогдоход төлбөрийг буцаана." },
+];
+
+const H2 = "text-[28px] font-bold leading-tight tracking-tight sm:text-4xl";
+
+function DoorCard({ d }: { d: Door }) {
+  return (
+    <li className="card flex min-w-0 flex-col p-5 sm:p-6">
+      <h4 className="text-[22px] font-bold leading-tight tracking-tight text-ink">{d.name}</h4>
+      <p className="mt-2 text-[15px] leading-relaxed">{d.does}</p>
+      <ul aria-label="Жишээ нь" className="mt-4 flex-1 space-y-1.5 border-l-2 border-line pl-3.5 text-[15px] leading-snug text-muted">
+        {d.examples.map((x) => (
+          <li key={x}>{x}</li>
+        ))}
+      </ul>
+      <p className="mt-4 text-[15px] leading-snug">
+        <span className="font-semibold text-ink">Та авна: </span>
+        {d.get.join(", ")}
+      </p>
+      <p className="mt-4 flex flex-wrap items-baseline gap-x-2 text-2xl font-bold text-ink">
+        {d.price}
+        {d.priceNote && <span className="text-[14px] font-normal text-muted">{d.priceNote}</span>}
+      </p>
+      <Link href={d.href} className="btn-primary mt-4 w-full">
+        {d.cta}
+      </Link>
+    </li>
+  );
+}
+
 export default function HomePage() {
-  const g = gereeConfig();
+  const { pricing } = gereeConfig();
   const c = gomdolConfig();
   const jsonLd = {
     "@context": "https://schema.org",
@@ -27,87 +82,149 @@ export default function HomePage() {
     description:
       "Хувь хүнд зориулсан AI үйлчилгээ: гарын үсэг зурахаас өмнө гэрээ шалгах; гэрээ хийсэн эсвэл бичгээр гэрээгүй маргаанд тайлан, шаардлага, нэхэмжлэл бичих.",
   };
-  const doors = [
+  // Бүгд нэг хэрэгт гардаг бичгүүд — нэрсийг доорх «Та юу авах вэ?» хэсэг тайлбарлана
+  const three = ["тайлан", "шаардлага", "нэхэмжлэл"];
+  const groups: { service: string; when: string; doors: Door[] }[] = [
     {
-      href: "/geree",
-      name: "Гэрээ хийх гэж байна",
+      service: "Гэрээ шалгах",
       when: "Гарын үсэг зурахаас өмнө",
-      examples: ["Байр түрээслэх гэрээ", "Зээлийн гэрээ", "Захиалгат орон сууцны гэрээ", "Хөдөлмөрийн гэрээ"],
-      get: "Эрсдэлтэй заалт, дутуу зүйлийн тайлан, нөгөө талд өгөх «Гэрээнд нэмэлт, өөрчлөлт оруулах санал»",
-      price: tg(g.pricing.baseMnt),
-      priceNote: `11–20 хуудас ${tg(g.pricing.largeMnt)}`,
-      cta: "Гэрээгээ шалгуулах",
+      doors: [
+        {
+          href: "/geree",
+          name: "Гэрээ хийх гэж байна",
+          does: "Гэрээнийхээ зургийг оруулна. Эрсдэлтэй заалт, дутуу зүйлийг олж, яаж засуулахыг хэлнэ.",
+          examples: ["Байр түрээслэх гэрээ", "Зээлийн гэрээ", "Орон сууц захиалах гэрээ", "Хөдөлмөрийн гэрээ"],
+          get: ["тайлан", "гэрээг засуулах санал"],
+          price: tg(pricing.baseMnt),
+          priceNote: `${tierLabels(pricing).large} бол ${tg(pricing.largeMnt)}`,
+          cta: "Гэрээгээ шалгуулах",
+        },
+      ],
     },
     {
-      href: "/margaan",
-      name: "Гэрээ хийсэн",
-      when: "Гарын үсэг зурсан, одоо асуудал гарсан",
-      examples: ["Захиалгат байраа хугацаандаа аваагүй", "Түрээслүүлэгч барьцаа буцаахгүй", "Гэрээнд заасан цалинг өгөхгүй", "Засварчин ажлаа дуусгаагүй"],
-      get: "Гэрээний заалтыг иш татсан тайлан, эсрэг талд өгөх шаардлага, шүүхэд өгөх нэхэмжлэл",
-      price: tg(c.signedPriceMnt),
-      cta: "Гэрээгээ оруулаад эхлэх",
-    },
-    {
-      href: "/gomdol",
-      name: "Гэрээ хийгээгүй",
-      when: "Бичгээр гэрээ байгуулаагүй",
-      examples: ["Гэмтэлтэй бараа солихгүй", "Үйлчилгээний мөнгөө буцааж авахгүй", "Амаар тохирсон ажлын хөлс өгөхгүй", "Интернэт тасарсаар"],
-      get: "Тайлан, эсрэг талд өгөх шаардлага, шүүхэд өгөх нэхэмжлэл",
-      price: tg(c.priceMnt),
-      cta: "Асуултад хариулж эхлэх",
+      service: "Гомдол бичих",
+      when: "Асуудал гарсны дараа",
+      doors: [
+        {
+          href: "/margaan",
+          name: "Гэрээ хийсэн, асуудал гарсан",
+          does: "Гэрээгээ оруулаад асуултад хариулна. Гэрээний заалтыг тань иш татсан бичиг бэлдэнэ.",
+          examples: ["Захиалсан байраа хугацаандаа аваагүй", "Түрээслүүлэгч барьцаа буцаахгүй", "Гэрээнд заасан цалинг өгөхгүй", "Засварчин ажлаа дуусгаагүй"],
+          get: three,
+          price: tg(c.signedPriceMnt),
+          cta: "Гэрээгээ оруулж эхлэх",
+        },
+        {
+          href: "/gomdol",
+          name: "Гэрээ хийгээгүй, асуудал гарсан",
+          does: "Юу болсныг асуултад хариулж хэлнэ. Бичгээр хийсэн гэрээ байхгүй ч болно.",
+          examples: ["Гэмтэлтэй бараа солихгүй", "Үйлчилгээний мөнгийг буцаахгүй", "Амаар тохирсон ажлын хөлс өгөхгүй", "Интернэт байнга тасардаг"],
+          get: three,
+          price: tg(c.priceMnt),
+          cta: "Асуултад хариулж эхлэх",
+        },
+      ],
     },
   ];
   return (
     <>
       <Hit k="view:/" />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
-      <section className="container-page pt-8 sm:pt-14">
-        <h1 className="text-balance text-[38px] font-bold leading-[1.04] tracking-tight sm:text-6xl">Танд юу тохиолдов?</h1>
-        <p className="mt-5 max-w-2xl text-[17px] leading-relaxed text-text sm:text-lg">
-          Өөрийн байдлаа сонгоод асуултад хариулна уу. Төлбөрөө төлөхөд AI таны байдлыг тайлбарласан тайлан, бэлэн бичиг баримтыг бэлдэнэ. Та
-          уншаад, нөхөөд өөрөө өгнө.
-        </p>
+      <section className="overflow-hidden">
+        <div className="container-page grid items-center gap-12 pt-8 sm:pt-14 lg:grid-cols-[1.1fr_1fr]">
+          <div>
+            <h1 className="text-[38px] font-bold leading-[1.06] tracking-tight sm:text-6xl">
+              <span className="block">Гэрээгээ шалгуул.</span> <span className="block">Гомдлоо бичүүл.</span>
+            </h1>
+            <p className="mt-5 max-w-xl text-[17px] leading-relaxed text-text sm:text-lg">
+              Гэрээнийхээ зургийг оруулах эсвэл хэдэн асуултад хариулахад AI хуулийн үндэслэлтэй тайлан, нөгөө талд болон шүүхэд өгөх бичгийг бэлдэж
+              өгнө.
+            </p>
+            <div className="mt-8 hidden gap-3 sm:flex">
+              <a href="#songolt" className="btn-primary">
+                Өөрт тохирохыг сонгох
+              </a>
+              <a href="#jishee" className="btn-ghost">
+                Жишээ бичиг үзэх
+              </a>
+            </div>
+            <p className="mt-4 text-[14px] text-muted">{tg(Math.min(pricing.baseMnt, c.priceMnt))}-с. Бүртгэлгүй. Хуулийн зөвлөгөө биш, AI-ийн бэлдсэн загвар.</p>
+          </div>
+          <div className="hidden lg:block">
+            <FinePrint />
+          </div>
+        </div>
       </section>
 
-      <section aria-label="Гурван байдал" className="container-page mt-10 sm:mt-14">
-        <ol className="grid gap-4 md:grid-cols-3">
-          {doors.map((d) => (
-            <Reveal key={d.href} as="li" className="min-w-0">
-              <div className="card flex h-full flex-col p-6">
-                <h2 className="text-2xl font-bold leading-snug tracking-tight text-ink">{d.name}</h2>
-                <p className="mt-1 text-[15px] text-muted">{d.when}</p>
-                <ul className="mt-4 space-y-1.5 text-[15px] leading-relaxed">
-                  {d.examples.map((x) => (
-                    <li key={x} className="flex gap-2">
-                      <span aria-hidden="true" className="text-muted">
-                        —
-                      </span>
-                      {x}
-                    </li>
-                  ))}
-                </ul>
-                <p className="mt-4 flex-1 text-[15px] leading-relaxed">
-                  <span className="font-semibold">Та авна: </span>
-                  {d.get}
-                </p>
-                <p className="mt-4 text-xl font-bold">
-                  {d.price}
-                  {"priceNote" in d && d.priceNote && <span className="ml-2 text-[14px] font-normal text-muted">{d.priceNote}</span>}
-                </p>
-                <Link href={d.href} className="btn-primary mt-4 self-start">
-                  {d.cta}
-                </Link>
-              </div>
-            </Reveal>
+      <section id="songolt" aria-labelledby="songolt-h" className="container-page mt-10 scroll-mt-20 sm:mt-16">
+        <h2 id="songolt-h" className={H2}>
+          Танд юу тохиолдов?
+        </h2>
+        <p className="mt-2 text-[16px] text-text">Өөрт тохирохыг сонгоход шууд эхэлнэ.</p>
+        <div className="mt-6 grid gap-8 lg:grid-cols-3 lg:gap-4">
+          {groups.map((g) => (
+            <div key={g.service} data-service={g.service} className={`flex flex-col ${g.doors.length > 1 ? "lg:col-span-2" : ""}`}>
+              <h3 className="flex flex-wrap items-baseline gap-x-2.5 border-t-2 border-ink pt-3 text-[17px] font-bold">
+                {g.service}
+                <span className="text-[15px] font-semibold text-accent-strong">{g.when}</span>
+              </h3>
+              <ul className={`mt-4 grid flex-1 gap-4 ${g.doors.length > 1 ? "sm:grid-cols-2" : ""}`}>
+                {g.doors.map((d) => (
+                  <DoorCard key={d.href} d={d} />
+                ))}
+              </ul>
+            </div>
           ))}
-        </ol>
-        <div className="mt-8">
+        </div>
+        <div className="mt-6">
           <DoorChooser />
         </div>
-        <p className="mt-8 max-w-2xl text-[13px] leading-relaxed text-muted">
-          AI загвар — хуулийн зөвлөгөө биш. Хуулийн ишлэл бүр legalinfo.mn-ийн албан ёсны тексттэй тулгагдана. Бүртгэл шаардахгүй, нууц линкээр.
-        </p>
       </section>
+
+      <section aria-labelledby="steps-h" className="container-page mt-16 sm:mt-24">
+        <h2 id="steps-h" className={H2}>
+          Хэрхэн явагддаг вэ?
+        </h2>
+        <ol className="card mt-6 grid divide-y divide-line md:grid-cols-3 md:divide-x md:divide-y-0">
+          {STEPS.map((s, i) => (
+            <li key={s.t} className="flex gap-4 p-5 sm:p-6">
+              <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-ink text-[15px] font-bold text-surface">
+                {i + 1}
+              </span>
+              <div>
+                <h3 className="text-[17px] font-bold leading-snug">{s.t}</h3>
+                <p className="mt-1.5 text-[15px] leading-relaxed">{s.d}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section id="jishee" aria-labelledby="jishee-h" className="container-page mt-16 scroll-mt-20 sm:mt-24">
+        <h2 id="jishee-h" className={H2}>
+          Та юу авах вэ?
+        </h2>
+        <DocSamples />
+      </section>
+
+      <section aria-labelledby="facts-h" className="container-page mt-16 sm:mt-24">
+        <h2 id="facts-h" className={H2}>
+          Эхлэхээс өмнө мэдэх зүйл
+        </h2>
+        <dl className="mt-6 grid gap-x-10 gap-y-6 sm:grid-cols-2">
+          {FACTS.map((f) => (
+            <div key={f.t} className="border-t border-line pt-4">
+              <dt className="text-[17px] font-bold text-ink">{f.t}</dt>
+              <dd className="mt-1.5 text-[15px] leading-relaxed">{f.d}</dd>
+            </div>
+          ))}
+        </dl>
+        <Link href="/faq" className="link mt-6 inline-block text-[15px]">
+          Бусад асуулт, хариулт
+        </Link>
+      </section>
+
+      <TalkEnd text="Аль нь тохирохоо мэдэхгүй байвал бичээрэй. Чат 24/7 хариулна." href="/#songolt" cta="Өөрт тохирохыг сонгох" />
     </>
   );
 }

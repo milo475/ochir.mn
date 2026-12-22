@@ -72,7 +72,7 @@ export const SAMPLE_V2_RESULT: ComplaintResultV2 = {
     },
   ],
   procedure: [],
-  letter: { docTitle: "ШААРДЛАГА", addressee: "Гэрэлт Электроникс ХХК-д", subject: "Угаалгын машины төлсөн үнийг буцаан олгох тухай", demands: [], deadlineDays: 10 },
+  letter: { docTitle: "ШААРДЛАГА", addressee: "Гэрэлт Электроникс ХХК-д", subject: "Угаалгын машины төлсөн үнийг буцаан олгох тухай", demands: ["Угаалгын машины үнэ 450 000 төгрөгийг буцаан олгох"], deadlineDays: 10 },
   claim: {
     subject: "Барааны үнэ гаргуулах тухай",
     demands: ["Хариуцагч «Гэрэлт Электроникс ХХК»-аас угаалгын машины үнэ 450 000 төгрөг гаргуулах"],

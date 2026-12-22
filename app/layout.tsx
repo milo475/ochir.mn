@@ -2,7 +2,6 @@ import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
-import { MotionProvider } from "@/components/MotionProvider";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 import "./globals.css";
 
@@ -26,7 +25,7 @@ export const metadata: Metadata = {
     locale: "mn_MN",
     siteName: SITE_NAME,
     url: "/",
-    title: "Ochir — Танд юу тохиолдов?",
+    title: "Гэрээгээ шалгуул. Гомдлоо бичүүл. | Ochir",
     description: SITE_DESCRIPTION,
   },
   twitter: { card: "summary_large_image" },
@@ -57,11 +56,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         >
           Үндсэн агуулга руу шилжих
         </a>
-        <MotionProvider>
-          <Header />
-          <main id="main">{children}</main>
-          <Footer />
-        </MotionProvider>
+        <Header />
+        <main id="main">{children}</main>
+        <Footer />
       </body>
     </html>
   );

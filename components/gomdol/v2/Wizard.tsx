@@ -2,14 +2,14 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { COMPLAINT_TYPE_HINT, COMPLAINT_TYPE_LABEL, DEMANDS_FOR, DOOR_TYPES, demandLabel, type ComplaintType, type Demand, type Door } from "@/lib/gomdol/types";
+import { COMPLAINT_TYPE_HINT, COMPLAINT_TYPE_LABEL, DEMANDS_FOR, demandLabel, type ComplaintType, type Demand, type Door } from "@/lib/gomdol/types";
 import { UB_DISTRICTS, type District } from "@/lib/gomdol/v2/courts";
 import { EMPTY_ME, type Me } from "@/lib/gomdol/v2/docs";
 import { MONEY_DEMANDS, complaintInputV2Z, normalizeAnswer, parseMoney, type ComplaintInputV2, type ComplaintInputV2Raw } from "@/lib/gomdol/v2/input";
 import { preSummary } from "@/lib/gomdol/v2/presummary";
 import { clearWizard, loadMe, readWizard, saveMe, saveWizard, wizardKey } from "@/lib/gomdol/v2/local";
 import { LIMITS_V2, UNKNOWN, YES_NO, evidenceFor, type Question } from "@/lib/gomdol/v2/questions";
-import { needsContract, wizardProgress, wizardSteps, type Step, type StepsInput } from "@/lib/gomdol/v2/steps";
+import { needsContract, typeChoices, wizardProgress, wizardSteps, type Step, type StepsInput } from "@/lib/gomdol/v2/steps";
 import { PagePicker, appendPages, pageTotal, type PageItem } from "../../geree/PagePicker";
 import { PreSummaryCard } from "./PreSummaryCard";
 import { sendHit } from "@/components/stats/Hit";
@@ -199,11 +199,22 @@ export function Wizard({
   const next = () => {
     const e = stepError(step, s, pageTotal(pages));
     if (e) return setError(e);
-    if (mode === "create" && step.key === "type" && !started.current) {
-      started.current = true;
-      sendHit(door === "signed" ? "margaan:start" : "gomdol:start");
-    }
+    if (step.key === "type") hitStart();
     go(step.key === "contract" && resume !== null ? resume : idx + 1);
+  };
+  const hitStart = () => {
+    if (mode !== "create" || started.current) return;
+    started.current = true;
+    sendHit(door === "signed" ? "margaan:start" : "gomdol:start");
+  };
+  /** Төрлөө дармагц шууд дараагийн алхам — утсанд «Цааш» товч урт жагсаалтын доор харагдахгүй байсан */
+  const pickType = (t: ComplaintType) => {
+    setS((x) => ({ ...x, type: t, demands: x.demands.filter((d) => DEMANDS_FOR[t].includes(d)), evidence: x.evidence.filter((e) => evidenceFor(t, door).includes(e)) }));
+    hitStart();
+    setError(null);
+    setResume(null);
+    setI(1);
+    requestAnimationFrame(() => heading.current?.focus());
   };
   const set = (patch: Partial<WizardState>) => setS((x) => ({ ...x, ...patch }));
   const answer = (id: string, v: string) => setS((x) => ({ ...x, answers: { ...x.answers, [id]: v } }));
@@ -311,7 +322,7 @@ export function Wizard({
 
       <div>
         <div className="flex items-center justify-between text-[13px] font-semibold text-muted">
-          <span>{s.type ? `${progress.at} / ${progress.total}` : "Эхний алхам"}</span>
+          <span>{s.type ? `${progress.at} / ${progress.total}` : "Эхлэхдээ асуудлаа сонгоно"}</span>
           {s.type && <span>{COMPLAINT_TYPE_LABEL[s.type]}</span>}
         </div>
         <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-line" aria-hidden>
@@ -328,7 +339,7 @@ export function Wizard({
         }}
       >
         <div>
-          <h2 ref={heading} tabIndex={-1} className="text-[22px] font-bold leading-snug tracking-tight outline-none sm:text-2xl">
+          <h2 ref={heading} tabIndex={-1} className="scroll-mt-24 text-[22px] font-bold leading-snug tracking-tight outline-none sm:text-2xl">
             {label}
           </h2>
           {step.key === "q" && step.q.help && <p className="mt-1.5 text-[14px] leading-relaxed text-muted">{step.q.help}</p>}
@@ -336,15 +347,12 @@ export function Wizard({
 
         {step.key === "type" && (
           <div className="grid gap-2 sm:grid-cols-2">
-            {DOOR_TYPES[door].map((t) => (
+            {typeChoices(door).map((t) => (
               <button
                 key={t}
                 type="button"
                 aria-pressed={s.type === t}
-                onClick={() => {
-                  setS((x) => ({ ...x, type: t, demands: x.demands.filter((d) => DEMANDS_FOR[t].includes(d)), evidence: x.evidence.filter((e) => evidenceFor(t, door).includes(e)) }));
-                  setError(null);
-                }}
+                onClick={() => pickType(t)}
                 className={`rounded-xl border p-4 text-left transition-colors ${s.type === t ? "border-ink bg-ink text-surface" : "border-line bg-surface hover:border-ink"}`}
               >
                 <span className="block text-[16px] font-semibold">{COMPLAINT_TYPE_LABEL[t]}</span>
@@ -541,9 +549,11 @@ export function Wizard({
               {busy ? "Илгээж байна…" : mode === "create" ? `Үргэлжлүүлэх — ${priceText(priceMnt)}` : "Засаад дахин бичүүлэх — үнэгүй"}
             </button>
           ) : (
-            <button type="submit" className="btn-dark">
-              Цааш
-            </button>
+            (step.key !== "type" || s.type) && (
+              <button type="submit" className="btn-primary min-w-[8rem]">
+                Цааш
+              </button>
+            )
           )}
         </div>
       </form>

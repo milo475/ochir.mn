@@ -1,7 +1,9 @@
-import Link from "next/link";
+import { FormIntro } from "@/components/FormIntro";
 import { ComplaintForm } from "@/components/gomdol/ComplaintForm";
 import { Wizard } from "@/components/gomdol/v2/Wizard";
 import { SavedComplaints } from "@/components/gomdol/SavedComplaints";
+import { tg } from "@/data/prices";
+import { gomdolConfig } from "@/lib/gomdol/config";
 import { getGomdolDeps } from "@/lib/gomdol/deps";
 import { gomdolOpen } from "@/lib/gomdol/service";
 import { Hit } from "@/components/stats/Hit";
@@ -14,17 +16,19 @@ export default async function GomdolFormPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-8">
       <Hit k="view:/gomdol" />
-      <div>
-        <h1 className="text-[28px] font-bold leading-tight tracking-tight sm:text-4xl">{d.v2 ? "Гомдол, нэхэмжлэл бичүүлэх" : "Гомдол бичүүлэх"}</h1>
-        <p className="mt-3 text-[15px] leading-relaxed text-muted sm:text-base">
-          {d.v2
-            ? "Асуултад алхам алхмаар хариулаад төлбөрөө төлөхөд AI таны байдлыг тайлбарласан тайлан, эсрэг талд өгөх шаардлага, шүүхэд өгөх нэхэмжлэлийг бэлдэнэ. Та уншаад, нөхөөд өөрөө өгнө."
-            : "Юу болсноо энгийнээр бичээд төлбөрөө төлөхөд AI хуулийн үндэслэлтэй албан гомдол бэлдэнэ. Та уншаад, засаад өөрөө илгээнэ."}{" "}
-          <Link href="/services/gomdol" className="link">
-            Дэлгэрэнгүй
-          </Link>
-        </p>
-      </div>
+      <FormIntro
+        title={d.v2 ? "Гэрээ хийгээгүй, асуудал гарсан" : "Гомдол бичүүлэх"}
+        lead={
+          d.v2
+            ? "Юу болсныг асуултад нэг нэгээр нь хариулж хэлнэ. AI хуулийн үндэслэлтэй бичгүүдийг бэлдэнэ. Та уншиж шалгаад, өөрөө өгнө."
+            : "Юу болсноо энгийнээр бичээд төлбөрөө төлөхөд AI хуулийн үндэслэлтэй албан гомдол бэлдэнэ. Та уншаад, засаад өөрөө илгээнэ."
+        }
+        price={tg(d.priceMnt)}
+        time={d.v2 ? "Асуултад 10 орчим минут, бичихэд 2–4 минут" : "Төлсний дараа хэдэн минут"}
+        get={d.v2 ? "Тайлан, нөгөө талд өгөх шаардлага, шүүхэд өгөх нэхэмжлэл" : "Албан гомдол"}
+        wrong={d.v2 && gomdolConfig().margaanEnabled ? { q: "Бичгээр хийсэн гэрээтэй юу?", href: "/margaan", label: "«Гэрээ хийсэн» хэсэг рүү" } : undefined}
+        more="/services/gomdol"
+      />
       {open ? (
         <div className="card p-5 sm:p-8">
           {d.v2 ? <Wizard priceMnt={d.priceMnt} /> : <ComplaintForm priceMnt={d.priceMnt} />}

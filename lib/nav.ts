@@ -3,6 +3,8 @@
 export interface NavLink {
   href: string;
   label: string;
+  /** Утасны цэсэнд нэрийн доорх нэг мөр: хэзээ хэрэгтэй */
+  hint?: string;
 }
 
 /**
@@ -11,8 +13,8 @@ export interface NavLink {
  */
 export const mainNav: NavLink[] = [
   { href: "/", label: "Нүүр" },
-  { href: "/services/geree", label: "Гэрээ шалгах" },
-  { href: "/services/gomdol", label: "Гомдол бичих" },
+  { href: "/services/geree", label: "Гэрээ шалгах", hint: "Гарын үсэг зурахаас өмнө" },
+  { href: "/services/gomdol", label: "Гомдол бичих", hint: "Асуудал гарсны дараа" },
   { href: "/faq", label: "Асуулт" },
 ];
 

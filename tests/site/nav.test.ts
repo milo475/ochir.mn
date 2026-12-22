@@ -7,12 +7,16 @@ const REMOVED = /^\/(pricing|order)(\/|$)|^\/services\/(delivery|fleet|subscript
 
 describe("цэс — зөвхөн хувь хүнд (12/19)", () => {
   it("үндсэн цэс: Нүүр · Гэрээ шалгах · Гомдол бичих · Асуулт", () => {
-    expect(mainNav).toEqual([
+    expect(mainNav.map(({ href, label }) => ({ href, label }))).toEqual([
       { href: "/", label: "Нүүр" },
       { href: "/services/geree", label: "Гэрээ шалгах" },
       { href: "/services/gomdol", label: "Гомдол бичих" },
       { href: "/faq", label: "Асуулт" },
     ]);
+  });
+
+  it("үйлчилгээ бүр хэзээ хэрэгтэйг нэг мөрөөр хэлнэ (утасны цэс)", () => {
+    for (const n of mainNav.filter((x) => x.href.startsWith("/services/"))) expect(n.hint?.length ?? 0).toBeGreaterThan(5);
   });
 
   it("хөлийн үйлчилгээ: «Танд юу тохиолдов?» нь нүүр", () => {

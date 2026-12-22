@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Breadcrumb } from "@/components/Breadcrumb";
-import { Reveal } from "@/components/Reveal";
 import { ServiceFaq } from "@/components/ServiceFaq";
 import { TalkEnd } from "@/components/TalkEnd";
 import { ReportView } from "@/components/geree/ReportView";
@@ -55,9 +54,9 @@ export default function GereeServicePage() {
           <Breadcrumb jsonLdOnly items={[{ href: "/services/geree", label: "Гэрээ шалгах" }]} />
           <div className="grid items-center gap-12 lg:grid-cols-[1.05fr_1fr]">
             <div>
-              <h1 className="text-balance text-[38px] font-bold leading-[1.04] tracking-tight sm:text-6xl">Гарын үсэг зурахаас өмнө</h1>
+              <h1 className="text-balance text-[38px] font-bold leading-[1.04] tracking-tight sm:text-6xl">Гэрээгээ гарын үсэг зурахаас өмнө шалгуул</h1>
               <p className="mt-5 max-w-xl text-[17px] leading-relaxed text-text sm:text-lg">
-                Гэрээгээ утсаараа оруул — эрсдэлтэй заалт, дутуу зүйл, засах саналыг хэдэн минутад гаргана. Хууль дурдсан бол албан ёсны текстийг нь хамт.
+                Гэрээнийхээ хуудсыг утсаараа зураг авч оруулна. AI ихэвчлэн хэдэн минутад эрсдэлтэй заалт, дутуу зүйлийг олж, яаж засуулахыг хуулийн албан ёсны тексттэй нь хэлнэ.
               </p>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row">
                 <Link href="/geree" className="btn-primary">
@@ -74,12 +73,10 @@ export default function GereeServicePage() {
         </div>
       </section>
 
-      <section aria-labelledby="steps-h" className="container-page mt-20 sm:mt-28">
-        <Reveal>
-          <h2 id="steps-h" className="text-[28px] font-bold leading-tight tracking-tight sm:text-4xl">
-            Гурван алхам
-          </h2>
-        </Reveal>
+      <section aria-labelledby="steps-h" className="container-page mt-16 sm:mt-24">
+        <h2 id="steps-h" className="text-[28px] font-bold leading-tight tracking-tight sm:text-4xl">
+          Гурван алхам
+        </h2>
         <ol className="mt-8 grid gap-4 sm:grid-cols-3">
           {STEPS.map((s, i) => (
             <li key={s.t} className="card p-5 sm:p-6">
@@ -91,26 +88,22 @@ export default function GereeServicePage() {
         </ol>
       </section>
 
-      <section id="sample" aria-labelledby="sample-h" className="container-page mt-20 scroll-mt-24 sm:mt-28">
+      <section id="sample" aria-labelledby="sample-h" className="container-page mt-16 scroll-mt-24 sm:mt-24">
         <div className="mx-auto max-w-3xl">
-          <Reveal>
-            <h2 id="sample-h" className="text-[28px] font-bold leading-tight tracking-tight sm:text-4xl">
-              Тайлан ийм байна
-            </h2>
-            <p className="mt-3 inline-flex rounded-full border border-ink px-3 py-1 text-[13px] font-semibold text-ink">Жишээ — зохиомол гэрээ</p>
-          </Reveal>
+          <h2 id="sample-h" className="text-[28px] font-bold leading-tight tracking-tight sm:text-4xl">
+            Тайлан ийм байна
+          </h2>
+          <p className="mt-3 inline-flex rounded-full border border-ink px-3 py-1 text-[13px] font-semibold text-ink">Жишээ — зохиомол гэрээ</p>
           <div className="mt-8">
             <ReportView report={SAMPLE_REPORT} transcript={null} typeLabel="Байр түрээс" date="2026-12-14T03:00:00Z" pages={2} />
           </div>
         </div>
       </section>
 
-      <section aria-labelledby="trust-h" className="container-page mt-20 sm:mt-28">
-        <Reveal>
-          <h2 id="trust-h" className="max-w-2xl text-[28px] font-bold leading-tight tracking-tight sm:text-4xl">
-            Ишлэл бүрийг шалгаж байж тайланд оруулна
-          </h2>
-        </Reveal>
+      <section aria-labelledby="trust-h" className="container-page mt-16 sm:mt-24">
+        <h2 id="trust-h" className="max-w-2xl text-[28px] font-bold leading-tight tracking-tight sm:text-4xl">
+          Ишлэл бүрийг шалгаж байж тайланд оруулна
+        </h2>
         <div className="mt-8 grid gap-4 sm:grid-cols-2">
           {TRUST.map((x) => (
             <div key={x.t} className="card p-5 sm:p-6">
@@ -121,7 +114,7 @@ export default function GereeServicePage() {
         </div>
       </section>
 
-      <section aria-labelledby="price-h" className="container-page mt-20 sm:mt-28">
+      <section aria-labelledby="price-h" className="container-page mt-16 sm:mt-24">
         <div className="grid gap-6 lg:grid-cols-2">
           <div className="card flex flex-col p-6 sm:p-8">
             <h2 id="price-h" className="text-[15px] font-semibold text-muted">
@@ -167,7 +160,7 @@ export default function GereeServicePage() {
       </section>
 
       <ServiceFaq category="geree" title="Гэрээ шалгагчийн асуулт" />
-      <TalkEnd text="Гарын үсэг зурахаас өмнө гэрээгээ шалгуул. Асуулт байвал бичээрэй." href="/geree" cta="Шалгуулах" />
+      <TalkEnd text="Гэрээ шалгуулах талаар ойлгомжгүй зүйл байвал бичээрэй." href="/geree" cta="Шалгуулах" />
     </>
   );
 }

@@ -1,8 +1,10 @@
-import Link from "next/link";
+import { FormIntro } from "@/components/FormIntro";
 import { SavedChecks } from "@/components/geree/SavedChecks";
 import { UploadForm } from "@/components/geree/UploadForm";
+import { tg } from "@/data/prices";
 import { gereeConfig } from "@/lib/geree/config";
 import { getDeps } from "@/lib/geree/deps";
+import { tierLabels } from "@/lib/geree/price";
 import { gereeOpen } from "@/lib/geree/service";
 import { Hit } from "@/components/stats/Hit";
 
@@ -14,15 +16,15 @@ export default async function GereeUploadPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-8">
       <Hit k="view:/geree" />
-      <div>
-        <h1 className="text-[28px] font-bold leading-tight tracking-tight sm:text-4xl">Гэрээгээ шалгуулах</h1>
-        <p className="mt-3 text-[15px] leading-relaxed text-muted sm:text-base">
-          Гэрээний хуудсуудын зургийг оруулаад төлбөрөө төлөхөд AI заалт бүрийг уншиж, эрсдэл, дутуу зүйл, засах саналыг гаргана.{" "}
-          <Link href="/services/geree" className="link">
-            Дэлгэрэнгүй
-          </Link>
-        </p>
-      </div>
+      <FormIntro
+        title="Гэрээгээ шалгуулах"
+        lead="Гарын үсэг зурахаас өмнө гэрээнийхээ хуудсуудыг зураг авч оруулна. AI заалт бүрийг уншиж, юунд анхаарах, юуг яаж засуулахыг хэлнэ."
+        price={`${tg(d.pricing.baseMnt)} (${tierLabels(d.pricing).large} бол ${tg(d.pricing.largeMnt)})`}
+        time="Төлсний дараа ихэвчлэн хэдэн минут"
+        get={gereeConfig().v2 ? "Тайлан, гэрээг засуулах санал" : "Тайлан"}
+        wrong={{ q: "Гарын үсэг зурчихсан, асуудал гарсан уу?", href: "/margaan", label: "«Гэрээ хийсэн» хэсэг рүү" }}
+        more="/services/geree"
+      />
       {open ? (
         <div className="card p-5 sm:p-8">
           <UploadForm pricing={d.pricing} ask={gereeConfig().v2} />
