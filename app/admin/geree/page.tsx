@@ -12,8 +12,10 @@ import { tierLabels } from "@/lib/geree/price";
 import { gereeOpen } from "@/lib/geree/service";
 import { CONTRACT_TYPE_LABEL, type CheckStatus } from "@/lib/geree/types";
 import { usdMntRate } from "@/lib/geree/usage";
+import { orderNo } from "@/lib/order-no";
 import { AiCostCell, AiCostNote } from "../AiCost";
-import { retryCheck, syncLawsNow } from "./actions";
+import { OrderActions } from "../OrderActions";
+import { syncLawsNow } from "./actions";
 import { TestUpload } from "./TestUpload";
 
 export const dynamic = "force-dynamic";
@@ -122,9 +124,10 @@ export default async function GereeAdminPage() {
           <p className="card mt-3 p-8 text-center text-muted">Шалгалт алга.</p>
         ) : (
           <div className="card mt-3 overflow-x-auto">
-            <table className="w-full min-w-[1000px] text-left text-sm">
+            <table className="w-full min-w-[1120px] text-left text-sm">
               <thead className="border-b border-line text-muted">
                 <tr>
+                  <th className="p-3 font-semibold">Дугаар</th>
                   <th className="p-3 font-semibold">Үүссэн</th>
                   <th className="p-3 font-semibold">Төрөл</th>
                   <th className="p-3 font-semibold">Төлөв</th>
@@ -141,12 +144,13 @@ export default async function GereeAdminPage() {
               <tbody className="divide-y divide-line">
                 {checks.map((k) => (
                   <tr key={k.id}>
+                    <td className="whitespace-nowrap p-3 font-semibold text-ink">{orderNo(k.id)}</td>
                     <td className="whitespace-nowrap p-3">
                       {when(k.createdAt)}
                       {k.test && <span className="ml-2 rounded-full border border-line px-2 py-0.5 text-[11px] font-bold">туршилт</span>}
                     </td>
                     <td className="p-3">{CONTRACT_TYPE_LABEL[k.type]}</td>
-                    <td className="p-3 font-semibold text-ink">{STATUS[k.status]}</td>
+                    <td className="p-3 font-semibold text-ink">{k.refundedAt ? "Буцаасан" : STATUS[k.status]}</td>
                     <td className="p-3">{k.pageCount}</td>
                     <td className="whitespace-nowrap p-3">{tg(k.priceMnt)}</td>
                     <td className="whitespace-nowrap p-3">{when(k.paidAt)}</td>
@@ -159,12 +163,7 @@ export default async function GereeAdminPage() {
                       {k.error ?? "—"}
                     </td>
                     <td className="p-3">
-                      {k.status === "FAILED" && k.error && (
-                        <form action={retryCheck}>
-                          <input type="hidden" name="id" value={k.id} />
-                          <button className="btn-ghost min-h-[36px] whitespace-nowrap text-sm">Дахин ажиллуулах</button>
-                        </form>
-                      )}
+                      <OrderActions svc="geree" row={k} />
                     </td>
                   </tr>
                 ))}

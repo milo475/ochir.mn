@@ -18,7 +18,7 @@ const pages = (readdirSync("app", { recursive: true }) as string[])
   .map((f) => ({ file: `app/${f}`, path: `/${f.replace(/\/?page\.tsx$/, "").replace(/\[[^\]]+\]/g, "abc")}` }));
 
 describe("CSP — хувийн мэдээлэлтэй хуудас", () => {
-  it.each(["/", "/geree", "/gomdol", "/margaan", "/admin", "/gomdol/abc", "/geree/abc/print", "/admin/stats"])("%s: nonce-гүй дотоод скрипт ажиллахгүй", (path) => {
+  it.each(["/", "/geree", "/gomdol", "/margaan", "/admin", "/gomdol/abc", "/geree/abc/print", "/admin/stats", "/admin/orlogo"])("%s: nonce-гүй дотоод скрипт ажиллахгүй", (path) => {
     const script = directives(get(path).headers.get("content-security-policy"))["script-src"]!;
     expect(script.some((s) => s.startsWith("'nonce-"))).toBe(true);
     expect(script).not.toContain("'unsafe-inline'");

@@ -1,6 +1,7 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { AiOutputError } from "@/lib/geree/ai";
-import { errLabel, isAccountProblem, isRefundable, jobError, payCheckDue, retryDelayMs } from "@/lib/geree/delivery";
+import { errLabel, isAccountProblem, isRefundable, jobError, missingKeyError, onFailure, payCheckDue, retryDelayMs } from "@/lib/geree/delivery";
 import { orderNo } from "@/lib/order-no";
 
 const MIN = 60_000;
@@ -11,6 +12,21 @@ const apiError = (status: number, message = "x") => Object.assign(new Error(mess
 describe("дахин оролдох хуваарь", () => {
   it("эхлээд ойрхон, дараа нь сийрэг, 30 минутаас хэзээ ч холгүй", () => {
     expect([1, 2, 3, 4, 5, 6, 7, 500].map((n) => retryDelayMs(n) / MIN)).toEqual([1, 2, 5, 10, 20, 30, 30, 30]);
+  });
+
+  it("түлхүүр алга, үлдэгдэл дууссан үед захиалга зогсохгүй — засмагц үргэлжилнэ, эзэнд хэлнэ", () => {
+    for (const e of [missingKeyError(), apiError(400, "Your credit balance is too low")]) {
+      const f = onFailure({ id: "a", attempts: 50, aiFailures: 4 }, "Гэрээ шалгах", e, t0);
+      expect(f).toMatchObject({ stop: false, aiFailures: 4 });
+      expect(f.error).toMatch(/^AnthropicAccount 4\d\d$/);
+      expect(onFailure({ id: "a", attempts: 1, aiFailures: 0 }, "Гэрээ шалгах", e, t0).notice).toMatch(/үлдэгдл/);
+    }
+    // Түлхүүргүй ажиллах adapter хоёул энэ алдааг хэрэглэнэ
+    for (const p of ["lib/geree/deps.ts", "lib/gomdol/deps.ts"]) {
+      const src = readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
+      expect(src).toContain("missingKeyError()");
+      expect(src).not.toContain("ANTHROPIC_API_KEY missing");
+    }
   });
 
   it("түлхүүр, үлдэгдлийн алдааг таньна — эзэн өөрөө шийдэх ёстой", () => {

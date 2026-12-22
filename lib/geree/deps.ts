@@ -1,8 +1,9 @@
 import "server-only";
 import { notifyText } from "@/lib/notify";
 import { SITE_URL } from "@/lib/site";
-import { anthropicAi, AiOutputError, fakeAi, type GereeAi } from "@/lib/geree/ai";
+import { anthropicAi, fakeAi, type GereeAi } from "@/lib/geree/ai";
 import { gereeConfig } from "@/lib/geree/config";
+import { missingKeyError } from "@/lib/geree/delivery";
 import { CHECKLISTS, RELEVANT_ARTICLES } from "@/lib/geree/laws/selection";
 import { fetchLegalinfo } from "@/lib/geree/laws/sync";
 import type { GereeDeps } from "@/lib/geree/service";
@@ -17,12 +18,11 @@ import { getStats } from "@/lib/stats/deps";
  * Fake adapter-ууд зөвхөн GEREE_DEV_FAKES=1 үед (config.ts).
  */
 
-const ZERO = { inputTokens: 0, outputTokens: 0 };
 /** Түлхүүргүй үед — шалгалт хүлээж авахгүй (configured=false) тул дуудагдах ёсгүй */
 const unconfiguredAi: GereeAi = {
-  transcribe: () => Promise.reject(new AiOutputError("ANTHROPIC_API_KEY missing", ZERO)),
-  analyze: () => Promise.reject(new AiOutputError("ANTHROPIC_API_KEY missing", ZERO)),
-  review: () => Promise.reject(new AiOutputError("ANTHROPIC_API_KEY missing", ZERO)),
+  transcribe: () => Promise.reject(missingKeyError()),
+  analyze: () => Promise.reject(missingKeyError()),
+  review: () => Promise.reject(missingKeyError()),
 };
 
 const g = globalThis as unknown as { __gereeDeps?: GereeDeps; __gereeFakeWire?: ReturnType<typeof fakeWire> };

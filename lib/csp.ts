@@ -11,7 +11,7 @@ const CF_REPORT = "https://cloudflareinsights.com";
  * Хувийн мэдээлэлтэй, хүсэлт бүрт шинээр үүсдэг (force-dynamic) хуудсууд. Яг таарах ёстой: байхгүй зам
  * (/geree/a/b/c) нь урьдчилан бэлтгэсэн 404 тул nonce-той бодлого түүний скриптийг хаана.
  */
-const NONCE_PAGES = /^\/(?:(?:geree|gomdol)(?:\/(?:r\/)?[^/]+)?|geree\/[^/]+\/print|margaan|admin(?:\/(?:geree|gomdol|stats))?)?$/;
+const NONCE_PAGES = /^\/(?:(?:geree|gomdol)(?:\/(?:r\/)?[^/]+)?|geree\/[^/]+\/print|margaan|admin(?:\/(?:geree|gomdol|stats|orlogo))?)?$/;
 
 export const usesNonce = (pathname: string): boolean => NONCE_PAGES.test(pathname);
 

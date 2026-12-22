@@ -3,6 +3,7 @@ import Link from "next/link";
 import { adminConfigured, isAdmin } from "@/lib/auth";
 import { Logo } from "@/components/Logo";
 import { logout } from "./actions";
+import { Attention } from "./Attention";
 import { LoginForm } from "./LoginForm";
 import { LOGO_SRC } from "@/lib/site";
 
@@ -11,11 +12,12 @@ export const metadata: Metadata = { title: "Админ", robots: { index: false,
 
 /**
  * Админы нүүр (2026-12-19): сайт зөвхөн «Хувь хүнд» болсон тул захиалгын жагсаалт хасагдсан
- * (хүргэлтийн захиалга хүргэлтийн сайтын админд). Энд нэвтрэх, хэсгүүд рүү орох.
+ * (хүргэлтийн захиалга хүргэлтийн сайтын админд). Энд нэвтрэх, хэсгүүд рүү орох, анхаарах захиалгууд.
  */
 const SECTIONS = [
+  { href: "/admin/orlogo", title: "Орлого, ашиг", text: "Өнөөдөр, 7 хоног, сараар — графикаар" },
   { href: "/admin/geree", title: "Гэрээ шалгалт", text: "Шалгалтууд, хуулийн сан, туршилт" },
-  { href: "/admin/gomdol", title: "Гомдол", text: "Гомдол, «Гэрээ хийсэн», туршилт" },
+  { href: "/admin/gomdol", title: "Гомдол", text: "«Гэрээ хийсэн», «Гэрээ хийгээгүй», туршилт" },
   { href: "/admin/stats", title: "Тоо", text: "Сүүлийн 14 хоногийн нээсэн, эхэлсэн, төлсөн тоо" },
 ];
 
@@ -58,7 +60,7 @@ export default function AdminPage() {
         </form>
       </header>
 
-      <ul className="mt-8 grid gap-3 sm:grid-cols-3">
+      <ul className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {SECTIONS.map((s) => (
           <li key={s.href}>
             <Link href={s.href} className="card block h-full p-5 transition-colors hover:border-ink">
@@ -68,6 +70,8 @@ export default function AdminPage() {
           </li>
         ))}
       </ul>
+
+      <Attention />
     </Shell>
   );
 }

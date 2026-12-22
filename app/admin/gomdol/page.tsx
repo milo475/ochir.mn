@@ -10,8 +10,9 @@ import { getGomdolDeps } from "@/lib/gomdol/deps";
 import { gomdolOpen, libraryStatus } from "@/lib/gomdol/service";
 import { COMPLAINT_TYPE_LABEL, type ComplaintStatus } from "@/lib/gomdol/types";
 import { usdMntRate } from "@/lib/geree/usage";
+import { orderNo } from "@/lib/order-no";
 import { AiCostCell, AiCostNote } from "../AiCost";
-import { retryComplaint } from "./actions";
+import { OrderActions } from "../OrderActions";
 import { TestForm } from "./TestForm";
 
 export const dynamic = "force-dynamic";
@@ -93,10 +94,12 @@ export default async function GomdolAdminPage() {
           <p className="card mt-3 p-8 text-center text-muted">Гомдол алга.</p>
         ) : (
           <div className="card mt-3 overflow-x-auto">
-            <table className="w-full min-w-[960px] text-left text-sm">
+            <table className="w-full min-w-[1160px] text-left text-sm">
               <thead className="border-b border-line text-muted">
                 <tr>
+                  <th className="p-3 font-semibold">Дугаар</th>
                   <th className="p-3 font-semibold">Үүссэн</th>
+                  <th className="p-3 font-semibold">Гэрээ</th>
                   <th className="p-3 font-semibold">Төрөл</th>
                   <th className="p-3 font-semibold">Төлөв</th>
                   <th className="p-3 font-semibold">Дүн</th>
@@ -111,12 +114,14 @@ export default async function GomdolAdminPage() {
               <tbody className="divide-y divide-line">
                 {rows.map((k) => (
                   <tr key={k.id}>
+                    <td className="whitespace-nowrap p-3 font-semibold text-ink">{orderNo(k.id)}</td>
                     <td className="whitespace-nowrap p-3">
                       {when(k.createdAt)}
                       {k.test && <span className="ml-2 rounded-full border border-line px-2 py-0.5 text-[11px] font-bold">туршилт</span>}
                     </td>
+                    <td className="whitespace-nowrap p-3">{k.door === "signed" ? "Хийсэн" : "Хийгээгүй"}</td>
                     <td className="p-3">{COMPLAINT_TYPE_LABEL[k.type]}</td>
-                    <td className="p-3 font-semibold text-ink">{STATUS[k.status]}</td>
+                    <td className="p-3 font-semibold text-ink">{k.refundedAt ? "Буцаасан" : STATUS[k.status]}</td>
                     <td className="whitespace-nowrap p-3">{tg(k.priceMnt)}</td>
                     <td className="whitespace-nowrap p-3">{when(k.paidAt)}</td>
                     <td className="p-3">{k.revisionUsed ? "ашигласан" : "—"}</td>
@@ -128,12 +133,7 @@ export default async function GomdolAdminPage() {
                       {k.error ?? "—"}
                     </td>
                     <td className="p-3">
-                      {k.status === "FAILED" && (
-                        <form action={retryComplaint}>
-                          <input type="hidden" name="id" value={k.id} />
-                          <button className="btn-ghost min-h-[36px] whitespace-nowrap text-sm">Дахин ажиллуулах</button>
-                        </form>
-                      )}
+                      <OrderActions svc="gomdol" row={k} />
                     </td>
                   </tr>
                 ))}

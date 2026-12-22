@@ -45,6 +45,12 @@ export function isAccountProblem(e: unknown): boolean {
   return s === 400 && e instanceof Error && /credit balance|usage limit|spend limit/i.test(e.message);
 }
 
+/** `error`: Anthropic-ийн данстай холбоотой (админд юу хийхийг хэлнэ — lib/admin/attention.ts) */
+export const ACCOUNT_ERROR = "AnthropicAccount";
+
+/** Түлхүүргүй үед: AI-ийн буруу хариу биш тул захиалгыг зогсоохгүй, түлхүүр ормогц үргэлжилнэ */
+export const missingKeyError = (): Error => Object.assign(new Error("ANTHROPIC_API_KEY"), { name: ACCOUNT_ERROR, status: 401 });
+
 /** Файл өөрөө уншигдахааргүй (эвдэрсэн зураг, хэт том PDF) — хүлээгээд нэмэргүй, хэрэглэгч дахин оруулна */
 export function isFileProblem(e: unknown): boolean {
   const s = statusOf(e);
@@ -63,7 +69,7 @@ export interface Failure {
 
 /** Ажил амжилтгүй болоход юу хийх: хэзээ дахин оролдох, хэзээ зогсоох, эзэнд хэзээ мэдэгдэх */
 export function onFailure(c: { id: string; attempts: number; aiFailures: number }, service: string, e: unknown, now: Date): Failure {
-  const error = errLabel(e);
+  const error = isAccountProblem(e) ? `${ACCOUNT_ERROR} ${statusOf(e)}` : errLabel(e);
   const aiFailures = c.aiFailures + (e instanceof AiOutputError ? 1 : 0);
   const stop = aiFailures >= MAX_AI_FAILURES;
   const what = `${service} ${orderNo(c.id)}`;

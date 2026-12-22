@@ -6,15 +6,7 @@ import { isAdmin } from "@/lib/auth";
 import { getDeps } from "@/lib/geree/deps";
 import { LAW_SOURCES } from "@/lib/geree/laws/sources";
 import { fetchLegalinfo, syncLaws } from "@/lib/geree/laws/sync";
-import { adminRetry } from "@/lib/geree/service";
 import type { LawCode } from "@/lib/geree/types";
-
-export async function retryCheck(formData: FormData) {
-  if (!isAdmin()) redirect("/admin");
-  const id = String(formData.get("id") ?? "");
-  if (id) await adminRetry(getDeps(), id);
-  revalidatePath("/admin/geree");
-}
 
 /** legalinfo.mn-ээс хуулийн санг одоо шинэчлэх (нэг эсвэл бүгд) */
 export async function syncLawsNow(formData: FormData) {

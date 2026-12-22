@@ -1,7 +1,7 @@
 import "server-only";
 import { notifyText } from "@/lib/notify";
 import { SITE_URL } from "@/lib/site";
-import { AiOutputError } from "@/lib/geree/ai";
+import { missingKeyError } from "@/lib/geree/delivery";
 import { gereeConfig } from "@/lib/geree/config";
 import { getDeps as getGereeDeps } from "@/lib/geree/deps";
 import { anthropicGomdolAi, fakeGomdolAi, type GomdolAi } from "@/lib/gomdol/ai";
@@ -16,7 +16,7 @@ import { getStats } from "@/lib/stats/deps";
  * fake adapter-ууд зөвхөн GEREE_DEV_FAKES=1 үед (lib/geree/config.ts).
  */
 
-const missingKey = () => Promise.reject(new AiOutputError("ANTHROPIC_API_KEY missing", { inputTokens: 0, outputTokens: 0 }));
+const missingKey = () => Promise.reject(missingKeyError());
 const unconfiguredAi: GomdolAi = { write: missingKey, writeV2: missingKey };
 
 const g = globalThis as unknown as { __gomdolDeps?: GomdolDeps };
