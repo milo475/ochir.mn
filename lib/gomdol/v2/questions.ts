@@ -212,7 +212,12 @@ export function evidenceFor(type: ComplaintType, door: Door = "none"): string[] 
   return door === "signed" ? EVIDENCE[type].filter((e) => !/гэрээ/iu.test(e)) : EVIDENCE[type];
 }
 
-export function visibleQuestions(type: ComplaintType, answers: Record<string, string>, door: Door = "none"): Question[] {
+/** Хаалганд хамаарах бүх асуулт — нөхцөлтийг (showIf) оруулаад */
+export function allQuestions(type: ComplaintType, door: Door = "none"): Question[] {
   const all = door === "signed" ? [...CONTRACT_QUESTIONS, ...QUESTIONS[type]] : QUESTIONS[type];
-  return all.filter((x) => x.hideIn !== door && (!x.showIf || x.showIf.is.includes(answers[x.showIf.id] ?? "")));
+  return all.filter((x) => x.hideIn !== door);
+}
+
+export function visibleQuestions(type: ComplaintType, answers: Record<string, string>, door: Door = "none"): Question[] {
+  return allQuestions(type, door).filter((x) => !x.showIf || x.showIf.is.includes(answers[x.showIf.id] ?? ""));
 }

@@ -7,8 +7,9 @@ import { UB_DISTRICTS, type District } from "@/lib/gomdol/v2/courts";
 import { EMPTY_ME, type Me } from "@/lib/gomdol/v2/docs";
 import { MONEY_DEMANDS, complaintInputV2Z, normalizeAnswer, parseMoney, type ComplaintInputV2, type ComplaintInputV2Raw } from "@/lib/gomdol/v2/input";
 import { preSummary } from "@/lib/gomdol/v2/presummary";
-import { clearWizard, loadMe, readWizard, saveMe, wizardKey, writeWizard } from "@/lib/gomdol/v2/local";
-import { LIMITS_V2, UNKNOWN, YES_NO, evidenceFor, visibleQuestions, type Question } from "@/lib/gomdol/v2/questions";
+import { clearWizard, loadMe, readWizard, saveMe, saveWizard, wizardKey } from "@/lib/gomdol/v2/local";
+import { LIMITS_V2, UNKNOWN, YES_NO, evidenceFor, type Question } from "@/lib/gomdol/v2/questions";
+import { needsContract, wizardProgress, wizardSteps, type Step, type StepsInput } from "@/lib/gomdol/v2/steps";
 import { PagePicker, appendPages, pageTotal, type PageItem } from "../../geree/PagePicker";
 import { PreSummaryCard } from "./PreSummaryCard";
 import { sendHit } from "@/components/stats/Hit";
@@ -42,17 +43,6 @@ const EMPTY: WizardState = {
   demandOther: "",
   extra: "",
 };
-
-type Step =
-  | { key: "type" }
-  | { key: "party" }
-  | { key: "q"; q: Question }
-  | { key: "evidence" }
-  | { key: "demands" }
-  | { key: "extra" }
-  | { key: "contract" }
-  | { key: "me" }
-  | { key: "review" };
 
 const priceText = (n: number) => `${String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ")}₮`;
 const moneyText = (s: string) => {
@@ -151,9 +141,13 @@ export function Wizard({
   const key = wizardKey(mode === "revise" ? token : undefined, door);
   // Гэрээний файл ноорогт хадгалагдахгүй (хэмжээ) — хуудас сэргээвэл дахин сонгоно
   const [pages, setPages] = useState<PageItem[]>([]);
-  const withContract = door === "signed" && mode === "create";
-  const [s, setS] = useState<WizardState>(initial ? fromInput(initial) : EMPTY);
+  const withContract = needsContract({ door, mode });
+  /** Маягтын анхны байдал — үүнээс өөрчлөгдсөн үед л ноорог хадгална */
+  const [base] = useState<WizardState>(() => (initial ? fromInput(initial) : EMPTY));
+  const [s, setS] = useState<WizardState>(base);
   const [i, setI] = useState(0);
+  /** Гэрээгээ дахин оруулаад буцаж очих алхам */
+  const [resume, setResume] = useState<number | null>(null);
   const [me, setMe] = useState<Me>(EMPTY_ME);
   const [restored, setRestored] = useState(false);
   const [hydrated, setHydrated] = useState(false);
@@ -166,24 +160,23 @@ export function Wizard({
 
   useEffect(() => {
     setMe(loadMe());
-    const d = readWizard<WizardState>(key);
+    const d = readWizard<WizardState>(key, base);
     if (d) {
       setS({ ...EMPTY, ...d.state, party: { ...EMPTY.party, ...d.state.party } });
       setI(d.step);
       setRestored(true);
     }
     setHydrated(true);
-  }, [key]);
+  }, [key, base]);
 
-  const steps: Step[] = useMemo(() => {
-    if (!s.type) return [{ key: "type" }];
-    const qs = visibleQuestions(s.type, s.answers, door).map((q) => ({ key: "q" as const, q }));
-    const head: Step[] = mode === "revise" ? [] : [{ key: "type" }];
-    const contract: Step[] = withContract ? [{ key: "contract" }] : [];
-    return [...head, { key: "party" }, ...qs, { key: "evidence" }, { key: "demands" }, { key: "extra" }, ...contract, { key: "me" }, { key: "review" }];
-  }, [s.type, s.answers, mode, door, withContract]);
+  const flow: StepsInput = useMemo(() => ({ type: s.type, answers: s.answers, door, mode }), [s.type, s.answers, door, mode]);
+  const steps = useMemo(() => wizardSteps(flow), [flow]);
   const idx = Math.min(i, steps.length - 1);
   const step = steps[idx]!;
+  const progress = wizardProgress(step, flow);
+  const contractAt = steps.findIndex((x) => x.key === "contract");
+  /** Ноорог сэргээсэн ч файл нь хадгалагддаггүй — гэрээний алхмыг өнгөрсөн бол сануулна */
+  const contractLost = restored && contractAt >= 0 && idx > contractAt && pages.length === 0;
   // «Хянах» алхам: төлөхөөс өмнөх үнэгүй товч дүн (кодоор); хариулт бүрэн бус бол харуулахгүй
   const pre = useMemo(() => {
     if (step.key !== "review" || mode !== "create" || !s.type) return null;
@@ -192,14 +185,17 @@ export function Wizard({
   }, [step.key, mode, s, door]);
 
   useEffect(() => {
-    if (hydrated) writeWizard(key, idx, s);
-  }, [hydrated, key, idx, s]);
+    if (hydrated) saveWizard(key, idx, s, base);
+  }, [hydrated, key, idx, s, base]);
 
-  const go = (n: number) => {
+  const go = (n: number, back: number | null = null) => {
     setError(null);
+    setResume(back);
     setI(Math.max(0, Math.min(n, steps.length - 1)));
     requestAnimationFrame(() => heading.current?.focus());
   };
+  /** Алхам руу үсрэх; гэрээ рүү бол оруулаад одоогийн алхамдаа буцна (дундах асуултуудыг дахин дамжихгүй) */
+  const jump = (n: number) => go(n, steps[n]?.key === "contract" ? idx : null);
   const next = () => {
     const e = stepError(step, s, pageTotal(pages));
     if (e) return setError(e);
@@ -207,7 +203,7 @@ export function Wizard({
       started.current = true;
       sendHit(door === "signed" ? "margaan:start" : "gomdol:start");
     }
-    go(idx + 1);
+    go(step.key === "contract" && resume !== null ? resume : idx + 1);
   };
   const set = (patch: Partial<WizardState>) => setS((x) => ({ ...x, ...patch }));
   const answer = (id: string, v: string) => setS((x) => ({ ...x, answers: { ...x.answers, [id]: v } }));
@@ -220,8 +216,9 @@ export function Wizard({
 
   function discard() {
     clearWizard(key);
-    setS(initial ? fromInput(initial) : EMPTY);
+    setS(base);
     setI(0);
+    setResume(null);
     setRestored(false);
   }
 
@@ -229,7 +226,7 @@ export function Wizard({
     for (const [n, st] of steps.entries()) {
       const e = stepError(st, s, pageTotal(pages));
       if (e) {
-        go(n);
+        jump(n);
         setError(e);
         return;
       }
@@ -301,16 +298,24 @@ export function Wizard({
           <button type="button" className="link text-[14px]" onClick={discard}>
             Арилгах
           </button>
+          {contractLost && (
+            <span className="basis-full">
+              Гэрээний файл хадгалагддаггүй тул дахин оруулна уу.{" "}
+              <button type="button" className="link text-[14px]" onClick={() => jump(contractAt)}>
+                Гэрээгээ оруулах
+              </button>
+            </span>
+          )}
         </p>
       )}
 
       <div>
         <div className="flex items-center justify-between text-[13px] font-semibold text-muted">
-          <span>{s.type ? `${idx + 1} / ${steps.length}` : "Эхний алхам"}</span>
+          <span>{s.type ? `${progress.at} / ${progress.total}` : "Эхний алхам"}</span>
           {s.type && <span>{COMPLAINT_TYPE_LABEL[s.type]}</span>}
         </div>
         <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-line" aria-hidden>
-          <div className="h-full rounded-full bg-ink transition-[width] duration-300" style={{ width: s.type ? `${((idx + 1) / steps.length) * 100}%` : "6%" }} />
+          <div className="h-full rounded-full bg-ink transition-[width] duration-300" style={{ width: s.type ? `${(progress.at / progress.total) * 100}%` : "6%" }} />
         </div>
       </div>
 
@@ -499,7 +504,7 @@ export function Wizard({
           </div>
         )}
 
-        {step.key === "review" && s.type && <Review s={s} me={me} steps={steps} go={go} pages={withContract ? pageTotal(pages) : null} />}
+        {step.key === "review" && s.type && <Review s={s} me={me} steps={steps} go={jump} pages={withContract ? pageTotal(pages) : null} />}
 
         {pre && <PreSummaryCard p={pre} />}
 

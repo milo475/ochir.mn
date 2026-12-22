@@ -1,3 +1,5 @@
+import { CONTRACT_TYPE_LABEL, isContractType } from "@/lib/geree/types";
+
 /** Хөтөч дэх «Миний шалгалтууд» — нууц линкүүдийг зөвхөн энэ төхөөрөмжид санана */
 export interface SavedCheck {
   id: string;
@@ -12,7 +14,11 @@ const MAX = 20;
 export function loadSaved(): SavedCheck[] {
   try {
     const v: unknown = JSON.parse(localStorage.getItem(KEY) ?? "[]");
-    return Array.isArray(v) ? v.filter((x): x is SavedCheck => !!x && typeof x.id === "string" && typeof x.token === "string") : [];
+    if (!Array.isArray(v)) return [];
+    return v
+      .filter((x): x is SavedCheck => !!x && typeof x.id === "string" && typeof x.token === "string")
+      // Хуучин бичлэгт төрөл нь түлхүүрээрээ («rental») хадгалагдсан байж болно
+      .map((x) => (isContractType(x.type) ? { ...x, type: CONTRACT_TYPE_LABEL[x.type] } : x));
   } catch {
     return [];
   }

@@ -33,10 +33,28 @@ export function saveMe(me: Me): void {
   }
 }
 
-export function readWizard<T>(key: string, now = Date.now()): { step: number; state: T } | null {
+/** Түлхүүрийн дараалал, undefined-ээс үл хамаарсан харьцуулалт */
+const canon = (v: unknown): unknown =>
+  Array.isArray(v)
+    ? v.map(canon)
+    : v && typeof v === "object"
+      ? Object.fromEntries(
+          Object.entries(v)
+            .filter(([, x]) => x !== undefined)
+            .sort(([a], [b]) => (a < b ? -1 : 1))
+            .map(([k, x]) => [k, canon(x)]),
+        )
+      : v;
+const same = (a: unknown, b: unknown) => JSON.stringify(canon(a)) === JSON.stringify(canon(b));
+
+/**
+ * `initial` — маягтын анхны байдал. Түүнээс ялгаагүй ноорог нь хүний бичсэн зүйл биш тул сэргээхгүй, устгана
+ * (зүгээр нээгээд гарсан хүнд «Өмнө бичсэн хариултуудыг тань сэргээлээ» гэж гарахгүй).
+ */
+export function readWizard<T>(key: string, initial: T, now = Date.now()): { step: number; state: T } | null {
   try {
     const v = JSON.parse(localStorage.getItem(key) ?? "null") as { at?: number; step?: number; state?: T } | null;
-    if (!v || typeof v.at !== "number" || now - v.at > DRAFT_TTL_MS || !v.state) {
+    if (!v || typeof v.at !== "number" || now - v.at > DRAFT_TTL_MS || !v.state || same(v.state, initial)) {
       if (v) localStorage.removeItem(key);
       return null;
     }
@@ -52,6 +70,12 @@ export function writeWizard<T>(key: string, step: number, state: T): void {
   } catch {
     /* */
   }
+}
+
+/** Анхны байдлаасаа өөрчлөгдсөн бол хадгална, үгүй бол ноорогийг арилгана */
+export function saveWizard<T>(key: string, step: number, state: T, initial: T): void {
+  if (same(state, initial)) clearWizard(key);
+  else writeWizard(key, step, state);
 }
 
 export function clearWizard(key: string): void {

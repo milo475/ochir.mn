@@ -8,7 +8,7 @@ import { SAMPLE_V2_COURT, SAMPLE_V2_INPUT, SAMPLE_V2_ME, SAMPLE_V2_RESULT } from
 import { ClaimDocument } from "@/components/gomdol/v2/ClaimDocument";
 import { tg } from "@/data/prices";
 import { gomdolConfig } from "@/lib/gomdol/config";
-import { COMPLAINT_TYPE_HINT, COMPLAINT_TYPE_LABEL, COMPLAINT_TYPES } from "@/lib/gomdol/types";
+import { COMPLAINT_TYPE_HINT, COMPLAINT_TYPE_LABEL, DOOR_TYPES } from "@/lib/gomdol/types";
 import { claimModel } from "@/lib/gomdol/v2/docs";
 import { Hit } from "@/components/stats/Hit";
 
@@ -57,7 +57,7 @@ const NOT_DO = [
 ];
 
 export default function GomdolServicePage() {
-  const { priceMnt } = gomdolConfig();
+  const { priceMnt, signedPriceMnt, margaanEnabled } = gomdolConfig();
   // Жишээ нэхэмжлэл — зохиомол хүн, дэлгүүр (утсыг нууцалсан хэлбэрээр)
   const sample = claimModel(SAMPLE_V2_RESULT, SAMPLE_V2_INPUT, SAMPLE_V2_ME, new Date("2026-12-16T03:00:00Z"), SAMPLE_V2_COURT);
   return (
@@ -117,13 +117,22 @@ export default function GomdolServicePage() {
           </h2>
         </Reveal>
         <ul className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {COMPLAINT_TYPES.filter((t) => t !== "other").map((t) => (
+          {DOOR_TYPES.none.filter((t) => t !== "other").map((t) => (
             <li key={t} className="card p-4">
               <p className="font-bold text-ink">{COMPLAINT_TYPE_LABEL[t]}</p>
               <p className="mt-1 text-[14px] leading-relaxed text-muted">{COMPLAINT_TYPE_HINT[t]}</p>
             </li>
           ))}
         </ul>
+        {margaanEnabled && (
+          <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-text">
+            Орон сууц, машин, газар худалдан авсан эсвэл бичгээр гэрээ байгуулсан бол гэрээгээ оруулж эхэлнэ —{" "}
+            <Link href="/margaan" className="link">
+              «Гэрээ хийсэн» хэсэг, {tg(signedPriceMnt)}
+            </Link>
+            .
+          </p>
+        )}
       </section>
 
       <section id="sample" aria-labelledby="sample-h" className="container-page mt-20 scroll-mt-24 sm:mt-28">

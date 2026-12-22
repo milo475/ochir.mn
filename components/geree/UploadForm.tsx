@@ -33,6 +33,8 @@ export function UploadForm({ pricing, ask = false }: { pricing: Pricing; ask?: b
   // 1–10 хуудас 15 000₮, 11–20 хуудас 20 000₮ — PDF, зургийг хуудасны тоогоор адил
   const price = priceForPages(pageTotal(items), pricing);
   const tiers = tierLabels(pricing);
+  /** «Таны байдал» хэсэг төрлөө сонгосны дараа л гарна — дугаар алгасахгүй */
+  const asking = ask && !!type;
 
   async function submit() {
     if (!ready || !type) return;
@@ -53,7 +55,7 @@ export function UploadForm({ pricing, ask = false }: { pricing: Pricing; ask?: b
       const r = await fetch("/api/geree", { method: "POST", body: form });
       const body = (await r.json().catch(() => ({}))) as { id?: string; token?: string; error?: string; priceMnt?: number };
       if (!r.ok || !body.id || !body.token) throw new Error(body.error ?? "Илгээж чадсангүй. Дахин оролдоно уу.");
-      saveCheck({ id: body.id, token: body.token, type, createdAt: new Date().toISOString() });
+      saveCheck({ id: body.id, token: body.token, type: CONTRACT_TYPE_LABEL[type], createdAt: new Date().toISOString() });
       // Үнийг сервер тогтооно. Товчин дээрхээс өөр бол төлбөр рүү шууд оруулахгүй — шалгалтын хуудас бодит үнийг харуулна.
       if (body.priceMnt !== price) return location.assign(`/geree/${body.token}`);
       const p = await fetch(`/api/geree/${body.token}/pay`, { method: "POST" });
@@ -150,7 +152,7 @@ export function UploadForm({ pricing, ask = false }: { pricing: Pricing; ask?: b
 
       <section aria-labelledby="pages-h">
         <h2 id="pages-h" className="text-lg font-bold text-ink">
-          {ask ? "3" : "2"}. Гэрээний хуудсууд
+          {asking ? "3" : "2"}. Гэрээний хуудсууд
         </h2>
         <div className="mt-3">
           <PagePicker items={items} onChange={setItems} disabled={busy} />
@@ -158,7 +160,7 @@ export function UploadForm({ pricing, ask = false }: { pricing: Pricing; ask?: b
       </section>
 
       <fieldset className="space-y-3">
-        <legend className="text-lg font-bold text-ink">{ask ? "4" : "3"}. Зөвшөөрөл</legend>
+        <legend className="text-lg font-bold text-ink">{asking ? "4" : "3"}. Зөвшөөрөл</legend>
         <label className="flex cursor-pointer items-start gap-3 text-[15px] leading-snug">
           <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-[rgb(var(--ink-rgb))]" checked={infoOk} onChange={(e) => setInfoOk(e.target.checked)} />
           <span>Энэ бол хуулийн зөвлөгөө биш, мэдээлэл гэдгийг ойлгосон.</span>
