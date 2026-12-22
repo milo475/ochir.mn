@@ -123,6 +123,7 @@ export function Wizard({
   priceMnt,
   door = "none",
   mode = "create",
+  type = null,
   token,
   initial,
   followUps,
@@ -132,6 +133,8 @@ export function Wizard({
   /** «signed» — гэрээ хийсэн хаалга (/margaan): гэрээ оруулах алхамтай, multipart илгээлт */
   door?: Door;
   mode?: "create" | "revise";
+  /** Засварт төрөл сонгох алхам байхгүй — хариулт нь устсан (`initial` null) ч төрөл нь мэдэгдэнэ */
+  type?: WizardState["type"];
   token?: string;
   initial?: ComplaintInputV2 | null;
   /** Засварт: AI-ийн нэмэлт асуултын хариу (заавал биш) */
@@ -143,7 +146,7 @@ export function Wizard({
   const [pages, setPages] = useState<PageItem[]>([]);
   const withContract = needsContract({ door, mode });
   /** Маягтын анхны байдал — үүнээс өөрчлөгдсөн үед л ноорог хадгална */
-  const [base] = useState<WizardState>(() => (initial ? fromInput(initial) : EMPTY));
+  const [base] = useState<WizardState>(() => (initial ? fromInput(initial) : { ...EMPTY, type }));
   const [s, setS] = useState<WizardState>(base);
   const [i, setI] = useState(0);
   /** Гэрээгээ дахин оруулаад буцаж очих алхам */

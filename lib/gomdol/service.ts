@@ -1,8 +1,28 @@
 import { tg } from "@/data/prices";
-import { AiOutputError, type GereeAi } from "@/lib/geree/ai";
+import { AiOutputError, spentOf, type BatchMemo, type GereeAi } from "@/lib/geree/ai";
+import {
+  ALERT_AT,
+  FAILED_MESSAGE,
+  HEARTBEAT_MS,
+  LEASE_MS,
+  MAX_PARALLEL,
+  MAX_RESUBMITS,
+  PAY_POLL_BUDGET_MS,
+  PAY_WATCH_MS,
+  REFUNDED_MESSAGE,
+  REWRITE_PATIENCE,
+  TOO_MANY_MESSAGE,
+  errLabel,
+  isFileProblem,
+  isOwed,
+  isRefundable,
+  jobError,
+  onFailure,
+  payCheckDue,
+} from "@/lib/geree/delivery";
 import { inForce } from "@/lib/geree/laws/in-force";
-import type { StoredFile } from "@/lib/geree/store";
-import { PROBLEM, failedAfterReupload, transcriptProblem, type Problem } from "@/lib/geree/transcript";
+import { PAYMENT_MISMATCH, type StoredFile } from "@/lib/geree/store";
+import { PROBLEM, transcriptProblem, type Problem } from "@/lib/geree/transcript";
 import { segmentTranscript } from "@/lib/geree/verify";
 import { CHECK_ID_RE, TOKEN_RE, hashToken, newCheckId, newToken } from "@/lib/geree/token";
 import type { LawArticleData, TranscriptPage, Usage } from "@/lib/geree/types";
@@ -10,7 +30,7 @@ import { addUsage, ZERO_USAGE as ZERO } from "@/lib/geree/usage";
 import type { WirePaymentIntent, WirePort } from "@/lib/geree/wire";
 import type { GomdolAi } from "@/lib/gomdol/ai";
 import { GOMDOL_ARTICLES, PROCEDURE_ARTICLES, gomdolRequiredIds } from "@/lib/gomdol/selection";
-import type { ComplaintRecord, GomdolStore } from "@/lib/gomdol/store";
+import type { ComplaintPatch, ComplaintRecord, GomdolStore } from "@/lib/gomdol/store";
 import {
   COMPLAINT_TYPE_LABEL,
   isV2Input,
@@ -24,12 +44,13 @@ import { applyConflictReview, conflictsAsFindings } from "@/lib/gomdol/v2/contra
 import { diagnoseDraft } from "@/lib/gomdol/v2/diagnose";
 import { verifyDraft } from "@/lib/gomdol/verify";
 import { verifyDraftV2 } from "@/lib/gomdol/v2/verify";
+import { orderNo } from "@/lib/order-no";
 import { bumpSafe, type StatKey, type StatsStore } from "@/lib/stats/stats";
 
 /**
  * Гомдол бичих үйлчилгээ: үүсгэх, Wire төлбөр (webhook-гүй — API-аас шалгана), AI ажил (lease-тэй),
  * нэг удаагийн засвар, цэвэрлэгээ. Гомдлын агуулга log, Telegram-д хэзээ ч орохгүй.
- * Гэрээ шалгагчийн (lib/geree/service.ts) загвартай ижил.
+ * Гэрээ шалгагчийн (lib/geree/service.ts) загвартай ижил. Төлсөн хүн бичгээ заавал авна — дүрмийг lib/geree/delivery.ts-ээс үзнэ.
  */
 
 export interface GomdolDeps {
@@ -63,6 +84,8 @@ const statKey = (door: Door, step: "created" | "paid" | "done"): StatKey => `${d
 
 export interface ComplaintView {
   id: string;
+  /** Захиалгын дугаар — холбогдоход хэлнэ */
+  orderNo: string;
   door: Door;
   type: ComplaintType;
   typeLabel: string;
@@ -72,9 +95,14 @@ export interface ComplaintView {
   /** Гэрээ хийсэн: гэрээг уншиж байна (transcript хараахан байхгүй) */
   reading: boolean;
   pageCount: number;
-  /** Гэрээг дахин оруулах боломжтой (NEEDS_REUPLOAD, нэг удаа) */
+  /** Гэрээг дахин оруулах боломжтой (NEEDS_REUPLOAD) */
   reuploadAvailable: boolean;
+  /** Ердийнхөөс удаж байна (дахин оролдож байна) */
+  delayed: boolean;
+  refunded: boolean;
   input: ComplaintInputAny | null;
+  /** Засварын маягтад урьдчилан бөглөх хариулт: бүтээгүй засварынх нь, үгүй бол `input` */
+  reviseInput: ComplaintInputAny | null;
   result: ComplaintResultAny | null;
   createdAt: string;
   doneAt: string | null;
@@ -94,12 +122,9 @@ export class GomdolError extends Error {
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
-const LEASE_MS = 10 * MINUTE;
 const WIRE_THROTTLE_MS = 10_000;
 const UNPAID_TTL_MS = DAY;
 const RETENTION_MS = 30 * DAY;
-const MAX_ATTEMPTS = 3;
-const BACKOFF_MS = MINUTE;
 const CHECKOUT_BUCKET_MS = 10 * MINUTE;
 const CLEANUP_EVERY_MS = HOUR;
 const LIBRARY_TTL_MS = 10 * MINUTE;
@@ -109,8 +134,13 @@ const ENDED: ComplaintStatus[] = ["DONE", "FAILED", "NEEDS_REVISION", "NEEDS_REU
 const WIRE_DEAD = new Set(["canceled", "cancelled", "failed", "expired"]);
 
 const DEFAULT_REASON = "Юу болсныг тодорхой бичнэ үү: хэзээ, хэнтэй, юу болсон, та юу хүсч байгаа.";
-const FAILED_TECH = "Техникийн алдааны улмаас гомдол бичигдсэнгүй. Бид мэдэгдэл авсан — дахин ажиллуулах эсвэл төлбөрийг буцаана.";
-const failedAfterRevision = (why: string) => `Засварласан мэдээллээс ч гомдол бичих боломжгүй байна (${why}) Төлбөрөө буцаалгахын тулд бидэнтэй холбогдоно уу.`;
+/** Хугацаа дуусаж мэдээлэл нь устсаны дараа төлбөр орсон, эсвэл 30 хоног өнгөрсөн */
+const INPUT_GONE = "Төлбөр тань орсон байна. Харин бөглөсөн мэдээллийг тань хадгалах хугацаа дууссан тул дахин нэг бөглөж өгөөрэй. Дахин төлбөр авахгүй.";
+/** Бэлэн бичгийг шинэ мэдээллээр дахин бичиж чадаагүй */
+const keptAfterRevision = (why: string | null) =>
+  why
+    ? `Шинэ мэдээллээр тань дахин бичиж чадсангүй: ${why} Өмнөх бичиг тань хэвээр байгаа. Хариултаа засаад дахин илгээж болно.`
+    : "Уучлаарай, шинэ мэдээллээр тань дахин бичих явцад саад гарлаа. Өмнөх бичиг тань хэвээр байгаа. Хэсэг хугацааны дараа дахин илгээгээрэй.";
 
 const DEFAULT_SIGNED_PRICE = 25000;
 const signedPrice = (d: GomdolDeps) => d.signedPriceMnt ?? DEFAULT_SIGNED_PRICE;
@@ -120,15 +150,6 @@ const later = (d: GomdolDeps, ms: number) => new Date(d.now().getTime() + ms);
 
 /** Улаанбаатарын өнөөдрийн огноо «2026-12-15» (AI-д) */
 const todayUb = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ulaanbaatar" }).format(d);
-
-function errLabel(e: unknown): string {
-  if (e instanceof AiOutputError) return `${e.name}: ${e.message}`.slice(0, 200);
-  if (e instanceof Error) {
-    const status = (e as { status?: unknown }).status;
-    return `${e.name}${typeof status === "number" ? ` ${status}` : ""}: ${e.message}`.slice(0, 200);
-  }
-  return "Error";
-}
 
 // ───────────────────────── Нээлттэй эсэх ─────────────────────────
 
@@ -158,6 +179,9 @@ export async function gomdolOpen(d: GomdolDeps, door: Door = "none"): Promise<{ 
 
 // ───────────────────────── Харагдац ─────────────────────────
 
+/** Бичиг гартал дутуу мэдээллээ хэдэнтээ нөхөж болно; бэлэн бичгийг нэг удаа үнэгүй засуулна */
+const canRevise = (c: ComplaintRecord) => c.resubmits < MAX_RESUBMITS && (c.status === "NEEDS_REVISION" || (c.status === "DONE" && !c.revisionUsed));
+
 function toView(c: ComplaintRecord): ComplaintView {
   const deleted = c.status === "DELETED";
   let deleteAt: string | null = null;
@@ -165,17 +189,21 @@ function toView(c: ComplaintRecord): ComplaintView {
   else if (c.status === "AWAITING_PAYMENT") deleteAt = new Date(c.createdAt.getTime() + UNPAID_TTL_MS).toISOString();
   return {
     id: c.id,
+    orderNo: orderNo(c.id),
     door: c.door,
     type: c.type,
     typeLabel: COMPLAINT_TYPE_LABEL[c.type],
     status: c.status,
     priceMnt: c.priceMnt,
-    revisionAvailable: (c.status === "DONE" || c.status === "NEEDS_REVISION") && !c.revisionUsed,
+    revisionAvailable: canRevise(c),
     reading: c.door === "signed" && !c.transcript && (c.status === "PAID" || c.status === "WRITING"),
     pageCount: c.pageCount,
-    reuploadAvailable: c.status === "NEEDS_REUPLOAD" && !c.reuploadUsed,
+    reuploadAvailable: c.status === "NEEDS_REUPLOAD" && c.resubmits < MAX_RESUBMITS,
+    delayed: RUNNABLE.includes(c.status) && c.attempts > 1,
+    refunded: c.refundedAt !== null,
     input: deleted ? null : c.input,
-    result: deleted ? null : c.result,
+    reviseInput: canRevise(c) ? (c.pendingInput ?? c.input) : null,
+    result: c.status === "DONE" ? c.result : null,
     createdAt: c.createdAt.toISOString(),
     doneAt: c.doneAt?.toISOString() ?? null,
     deleteAt,
@@ -231,7 +259,7 @@ export async function createComplaint(
 export async function viewByToken(d: GomdolDeps, token: string): Promise<ComplaintView | null> {
   let c = await findByToken(d, token);
   if (!c) return null;
-  if ((c.status === "AWAITING_PAYMENT" || c.status === "EXPIRED") && c.wirePaymentId) c = await refreshPayment(d, c);
+  if (isPayable(c)) c = await refreshPayment(d, c);
   if (isRunnable(c, d.now())) kick(d, c.id);
   maybeCleanup(d);
   return toView(c);
@@ -242,18 +270,22 @@ export async function confirmById(d: GomdolDeps, id: string): Promise<ComplaintR
   if (!CHECK_ID_RE.test(id)) return null;
   let c = await d.store.getById(id);
   if (!c) return null;
-  if ((c.status === "AWAITING_PAYMENT" || c.status === "EXPIRED") && c.wirePaymentId) c = await refreshPayment(d, c);
+  if (isPayable(c)) c = await refreshPayment(d, c);
   if (isRunnable(c, d.now())) kick(d, c.id);
   return c;
 }
 
 // ───────────────────────── Төлбөр ─────────────────────────
 
+/** Хугацаа нь дууссан, хэрэглэгч устгасан ч төлбөр хожуу орж ирж болно — төлсөн бол сэргээнэ */
+const UNPAID: ComplaintStatus[] = ["AWAITING_PAYMENT", "EXPIRED", "DELETED"];
+const isPayable = (c: ComplaintRecord) => !c.paidAt && !!c.wirePaymentId && UNPAID.includes(c.status);
+
 const piMatches = (pi: WirePaymentIntent, c: ComplaintRecord) =>
   pi.metadata.app === "ochir-site" && pi.metadata.kind === "gomdol" && pi.metadata.ref === c.id && pi.amount === c.priceMnt && pi.currency === "MNT";
 
 async function markPaid(d: GomdolDeps, c: ComplaintRecord, now: Date): Promise<ComplaintRecord | null> {
-  const r = await d.store.updateIf(c.id, ["AWAITING_PAYMENT", "EXPIRED"], { status: "PAID", paidAt: now, wireCheckedAt: now, lockedUntil: null, attempts: 0 });
+  const r = await d.store.updateIf(c.id, UNPAID, { status: "PAID", paidAt: now, wireCheckedAt: now, lockedUntil: null, attempts: 0, error: null });
   if (!r) return null;
   if (!r.test) {
     await d.notify(`💳 ${serviceName(r.door)}: ${tg(r.priceMnt)} орлоо — ${COMPLAINT_TYPE_LABEL[r.type]}`).catch(() => undefined);
@@ -261,6 +293,20 @@ async function markPaid(d: GomdolDeps, c: ComplaintRecord, now: Date): Promise<C
   }
   kick(d, r.id);
   return r;
+}
+
+/** Мөнгө орсон ч дүн, дугаар таараагүй: захиалгыг устгалгүй эзэнд нэг удаа мэдэгдэнэ */
+async function flagMismatch(d: GomdolDeps, c: ComplaintRecord): Promise<void> {
+  if (c.error === PAYMENT_MISMATCH) return;
+  await d.store.update(c.id, { error: PAYMENT_MISMATCH });
+  await d.notify(`🔴 ${serviceName(c.door)} ${orderNo(c.id)}: төлбөр орсон ч дүн нь захиалгатай таарахгүй байна. Wire дээрээ шалгана уу`).catch(() => undefined);
+}
+
+/** Админ: таараагүй төлбөрийг шалгаад төлсөн гэж зөвшөөрнө */
+export async function acceptPayment(d: GomdolDeps, id: string): Promise<boolean> {
+  const c = await d.store.getById(id);
+  if (!c || c.paidAt || c.error !== PAYMENT_MISMATCH) return false;
+  return !!(await markPaid(d, c, d.now()));
 }
 
 async function refreshPayment(d: GomdolDeps, c: ComplaintRecord): Promise<ComplaintRecord> {
@@ -280,6 +326,7 @@ async function refreshPayment(d: GomdolDeps, c: ComplaintRecord): Promise<Compla
       if (r) return r;
     } else {
       console.warn(`[gomdol] Wire PI ${pi.id} succeeded but does not match complaint ${c.id}`);
+      await flagMismatch(d, c);
     }
   }
   return d.store.update(c.id, { wireCheckedAt: now });
@@ -327,44 +374,48 @@ export async function startPayment(d: GomdolDeps, token: string): Promise<{ url:
 // ───────────────────────── Засвар, устгах ─────────────────────────
 
 /**
- * Нэг удаагийн үнэгүй засвар: DONE эсвэл NEEDS_REVISION үед. Төрөл, үнэ өөрчлөгдөхгүй. v2-т нэмэлт асуултын
- * хариу (followUps) ч энэ замаар ирнэ. Хувилбар (v1/v2) нь анхныхтай ижил байх ёстой.
+ * Дахин бичүүлэх (үнэгүй). Бичиг хараахан гараагүй (NEEDS_REVISION) бол дутуу мэдээллээ нөхнө — энэ нь үнэгүй нэг засварт
+ * тоологдохгүй. Бэлэн (DONE) бичгийг нэг удаа: шинэ бичиг бүтэн гартал өмнөх нь `input`, `result`-д хэвээр үлдэнэ.
+ * Төрөл, хаалга, үнэ өөрчлөгдөхгүй. v2-т нэмэлт асуултын хариу (followUps) ч энэ замаар ирнэ.
  */
 export async function revise(d: GomdolDeps, token: string, input: ComplaintInputAny): Promise<void> {
   const c = await findByToken(d, token);
   if (!c) throw new GomdolError("not_found");
-  if (!(c.status === "DONE" || c.status === "NEEDS_REVISION") || c.revisionUsed) throw new GomdolError("bad_state");
-  if (isV2Input(c.input) !== isV2Input(input)) throw new GomdolError("bad_state");
-  const r = await d.store.updateIf(c.id, ["DONE", "NEEDS_REVISION"], {
+  if (!canRevise(c)) throw new GomdolError("bad_state");
+  // Хувилбар (v1/v2) анхныхтай ижил байна; мэдээлэл нь устсан бол гэрээтэй хаалганд зөвхөн v2
+  if (c.input ? isV2Input(c.input) !== isV2Input(input) : c.door === "signed" && !isV2Input(input)) throw new GomdolError("bad_state");
+  // Төрөл, хаалга өөрчлөгдөхгүй (гэрээний уншилт хадгалагдана)
+  const next: ComplaintInputAny = isV2Input(input) ? { ...input, type: c.type, door: c.door } : { ...input, type: c.type };
+  const r = await d.store.updateIf(c.id, [c.status], {
     status: "PAID",
-    revisionUsed: true,
-    // Төрөл, хаалга өөрчлөгдөхгүй (гэрээний уншилт хадгалагдана)
-    input: isV2Input(input) ? { ...input, type: c.type, door: c.door } : { ...input, type: c.type },
-    result: null,
+    ...(c.status === "DONE" ? { pendingInput: next } : { input: next, pendingInput: null, doneAt: null }),
+    resubmits: c.resubmits + 1,
     message: null,
     error: null,
     attempts: 0,
+    aiFailures: 0,
     lockedUntil: null,
-    doneAt: null,
   });
   if (!r) throw new GomdolError("bad_state");
   kick(d, c.id);
 }
 
-/** Гэрээ хийсэн: гэрээ уншигдаагүй үед (NEEDS_REUPLOAD) нэг удаа дахин оруулна */
+/** Гэрээ хийсэн: гэрээ уншигдаагүй үед (NEEDS_REUPLOAD) дахин оруулна */
 export async function reuploadComplaint(d: GomdolDeps, token: string, files: StoredFile[], pageCount: number): Promise<void> {
   const c = await findByToken(d, token);
   if (!c) throw new GomdolError("not_found");
-  if (c.status !== "NEEDS_REUPLOAD" || c.reuploadUsed || !files.length) throw new GomdolError("bad_state");
+  if (c.status !== "NEEDS_REUPLOAD" || c.resubmits >= MAX_RESUBMITS || !files.length) throw new GomdolError("bad_state");
   await d.store.replaceFiles(c.id, files);
   const r = await d.store.updateIf(c.id, ["NEEDS_REUPLOAD"], {
     status: "PAID",
     reuploadUsed: true,
+    resubmits: c.resubmits + 1,
     transcript: null,
     pageCount,
     message: null,
     error: null,
     attempts: 0,
+    aiFailures: 0,
     lockedUntil: null,
     doneAt: null,
   });
@@ -376,16 +427,47 @@ export async function deleteComplaint(d: GomdolDeps, token: string): Promise<boo
   const c = await findByToken(d, token);
   if (!c) return false;
   await d.store.deleteFiles(c.id);
-  await d.store.update(c.id, { status: "DELETED", input: null, result: null, transcript: null, message: null, error: null, lockedUntil: null });
+  await d.store.update(c.id, { status: "DELETED", input: null, pendingInput: null, result: null, transcript: null, message: null, error: null, lockedUntil: null });
   controllers.get(d.store)?.get(c.id)?.abort();
   return true;
 }
 
-/** Админ: амжилтгүй (FAILED) гомдлыг дахин ажиллуулах */
+/** Админ: амжилтгүй (FAILED) гомдлыг дахин ажиллуулах. Буцаасан захиалгыг ажиллуулахгүй */
 export async function adminRetry(d: GomdolDeps, id: string): Promise<boolean> {
-  const r = await d.store.updateIf(id, ["FAILED"], { status: "PAID", attempts: 0, lockedUntil: null, error: null, message: null, doneAt: null });
+  const c = await d.store.getById(id);
+  if (!c || c.refundedAt) return false;
+  const r = await d.store.updateIf(id, ["FAILED"], { status: "PAID", attempts: 0, aiFailures: 0, lockedUntil: null, error: null, message: null, doneAt: null });
   if (!r) return false;
   kick(d, id);
+  return true;
+}
+
+/**
+ * «Буцаасан» тэмдэглэгээ: мөнгийг эзэн Wire/QPay-ээр өөрөө буцаасны дараа. Зөвхөн бичиг гараагүй захиалгад —
+ * бичиг гарсан бол буцаахгүй. Дараа нь ажиллахгүй, орлогод тооцохгүй.
+ */
+export async function markRefunded(d: GomdolDeps, id: string): Promise<boolean> {
+  const c = await d.store.getById(id);
+  if (!c || !isRefundable(c)) return false;
+  const now = d.now();
+  const deleted = c.status === "DELETED";
+  const r = await d.store.updateIf(id, deleted ? ["DELETED"] : [...RUNNABLE, "NEEDS_REVISION", "NEEDS_REUPLOAD", "FAILED"], {
+    status: deleted ? "DELETED" : "FAILED",
+    refundedAt: now,
+    message: REFUNDED_MESSAGE,
+    lockedUntil: null,
+    doneAt: c.doneAt ?? now,
+  });
+  if (!r) return false;
+  controllers.get(d.store)?.get(id)?.abort();
+  return true;
+}
+
+/** Андуурч тэмдэглэсэн бол болиулна — дараа нь «Дахин ажиллуулах» боломжтой болно */
+export async function undoRefund(d: GomdolDeps, id: string): Promise<boolean> {
+  const c = await d.store.getById(id);
+  if (!c?.refundedAt) return false;
+  await d.store.update(id, { refundedAt: null, message: FAILED_MESSAGE });
   return true;
 }
 
@@ -393,22 +475,26 @@ export async function adminRetry(d: GomdolDeps, id: string): Promise<boolean> {
 
 const controllers = new WeakMap<GomdolStore, Map<string, AbortController>>();
 
-async function notifyFailed(d: GomdolDeps, id: string) {
-  await d.notify(`⚠️ Гомдол бичих амжилтгүй: ${id}`).catch(() => undefined);
+/** Дундуур нь тасарсан гэрээний уншилтын бэлэн болсон багцууд */
+const readBatches = new WeakMap<GomdolStore, Map<string, BatchMemo>>();
+
+/** Хэрэглэгчээс дахин мэдээлэл хэрэгтэй нь давтагдвал эзэнд нэг удаа мэдэгдэнэ (шалтгааны агуулгагүй) */
+async function alertStuck(d: GomdolDeps, c: ComplaintRecord, what: string) {
+  if (c.resubmits === 2) await d.notify(`⏳ ${serviceName(c.door)} ${orderNo(c.id)}: хэрэглэгч 2 удаа дахин илгээсэн ч ${what}`).catch(() => undefined);
 }
 
-/** Гэрээ уншигдсангүй: файлыг устгаад нэг удаа дахин оруулуулна, дахин бол FAILED (төлбөр буцаах мессеж) */
+/** Гэрээ уншигдсангүй: файлыг устгаад дахин оруулуулна — захиалга нээлттэй хэвээр, төлбөр дахин авахгүй */
 async function needsReupload(d: GomdolDeps, c: ComplaintRecord, problem: Problem, usage: Usage) {
   await d.store.deleteFiles(c.id);
-  if (c.reuploadUsed) {
-    const r = await d.store.updateIf(c.id, ["WRITING"], { status: "FAILED", message: failedAfterReupload(problem), transcript: null, lockedUntil: null, usage, doneAt: d.now() });
-    if (r) await notifyFailed(d, c.id);
-  } else {
-    await d.store.updateIf(c.id, ["WRITING"], { status: "NEEDS_REUPLOAD", message: PROBLEM[problem].ask, transcript: null, lockedUntil: null, usage, doneAt: d.now() });
-  }
+  const message = c.resubmits >= MAX_RESUBMITS ? TOO_MANY_MESSAGE : PROBLEM[problem].ask;
+  const r = await d.store.updateIf(c.id, ["WRITING"], { status: "NEEDS_REUPLOAD", message, transcript: null, lockedUntil: null, usage, doneAt: d.now() });
+  if (r) await alertStuck(d, c, `гэрээ нь болохгүй байна (${PROBLEM[problem].short})`);
 }
 
-/** Нэг гомдлыг бичнэ: хууль ачаалах → AI → баталгаажуулах → DONE. Алдаа гарвал 1, 2 минутын дараа дахин, 3 дахь удаад FAILED. */
+/**
+ * Нэг гомдлыг бичнэ: (гэрээ унших) → хууль ачаалах → AI → баталгаажуулах → DONE. Алдаа гарвал бичиг гартал дахин
+ * оролдоно (lib/geree/delivery.ts → onFailure). Бэлэн бичгийг дахин бичиж чадахгүй бол өмнөх бичиг хэвээр үлдэнэ.
+ */
 export async function runJob(d: GomdolDeps, id: string): Promise<void> {
   const c = await d.store.claim(id, RUNNABLE, "WRITING", LEASE_MS, d.now());
   if (!c) return;
@@ -418,24 +504,48 @@ export async function runJob(d: GomdolDeps, id: string): Promise<void> {
   reg.set(id, ctl);
   const { signal } = ctl;
   let usage = c.usage ?? ZERO;
-  /** Lease сунгана; гомдол устгагдсан/өөрчлөгдсөн бол AI дуудлагыг тасална */
+  /** Lease сунгана; гомдол устгагдсан, өөр процесс авсан бол AI дуудлагыг тасална */
   const renew = async (): Promise<boolean> => {
-    const ok = !!(await d.store.updateIf(id, ["WRITING"], { lockedUntil: later(d, LEASE_MS) }));
-    if (!ok) ctl.abort();
-    return ok;
+    const r = await d.store.updateIf(id, ["WRITING"], { lockedUntil: later(d, LEASE_MS) });
+    const mine = !!r && r.attempts === c.attempts;
+    if (!mine) ctl.abort();
+    return mine;
   };
+  // Урт дуудлагын үед lease дуусахгүй; процесс унавал сунгалт зогсож, ~3 минутын дараа өөр процесс үргэлжлүүлнэ
+  const beat = setInterval(() => void renew().catch(() => undefined), HEARTBEAT_MS);
+  beat.unref?.();
+  /** Бэлэн бичгийг шинэ хариултаар дахин бичиж байна */
+  const rewriting = c.deliveredAt !== null && c.result !== null && c.pendingInput !== null;
+  const keepOld = (why: string | null, error: string | null) =>
+    d.store.updateIf(id, ["WRITING"], { status: "DONE", message: keptAfterRevision(why), error, lockedUntil: null, usage });
   try {
-    if (!c.input) throw new Error("InputMissing");
+    const input = rewriting ? c.pendingInput : c.input;
+    if (!input) {
+      await d.store.updateIf(id, ["WRITING"], { status: "NEEDS_REVISION", message: INPUT_GONE, lockedUntil: null, doneAt: d.now() });
+      return;
+    }
     // Гэрээ хийсэн хаалга: эхлээд гэрээг уншина (гэрээ шалгагчийн уншилт), дараа нь файлыг устгана
     let transcript = c.transcript;
     if (c.door === "signed" && !transcript) {
-      if (!d.contractAi) throw new Error("ContractAiMissing");
+      if (!d.contractAi) throw jobError("ContractAiMissing");
       const files = await d.store.files(id);
       if (!files.length) return await needsReupload(d, c, "filesGone", usage);
-      const t = await d.contractAi.transcribe(
-        files.map((f) => ({ mime: f.mime, bytes: f.bytes })),
-        { onBatch: async () => void (await renew()), signal },
-      );
+      let memo = readBatches.get(d.store);
+      if (!memo) readBatches.set(d.store, (memo = new Map()));
+      const done: BatchMemo = memo.get(id) ?? new Map();
+      memo.set(id, done);
+      const t = await d.contractAi
+        .transcribe(
+          files.map((f) => ({ mime: f.mime, bytes: f.bytes })),
+          { onBatch: async () => void (await renew()), signal, done },
+        )
+        .catch((e: unknown) => {
+          if (signal.aborted || !isFileProblem(e)) throw e;
+          usage = addUsage(usage, spentOf(e));
+          return null;
+        });
+      memo.delete(id);
+      if (!t) return await needsReupload(d, c, "unreadable", usage);
       usage = addUsage(usage, t.usage);
       const problem = transcriptProblem(t);
       if (problem) return await needsReupload(d, c, problem, usage);
@@ -447,10 +557,9 @@ export async function runJob(d: GomdolDeps, id: string): Promise<void> {
     const segments = c.door === "signed" && transcript ? segmentTranscript(transcript) : undefined;
     const wanted = GOMDOL_ARTICLES[c.type];
     const stored = await d.laws.articles(wanted);
-    if (stored.length < wanted.length) throw new Error("LawLibraryIncomplete");
+    if (stored.length < wanted.length) throw jobError("LawLibraryIncomplete");
     // Хүчингүй болсон, хараахан мөрдөгдөөгүй хэсгийг AI-д, гомдолд хуулийн заалт гэж өгөхгүй
     const articles = inForce(stored, d.now());
-    const input = c.input;
     let a: { draft: { ok: boolean; reason: string }; usage: Usage };
     let finish: () => ComplaintResultAny;
     if (isV2Input(input)) {
@@ -469,40 +578,64 @@ export async function runJob(d: GomdolDeps, id: string): Promise<void> {
     usage = addUsage(usage, a.usage);
     if (!a.draft.ok) {
       const why = a.draft.reason.trim() || DEFAULT_REASON;
-      if (c.revisionUsed) {
-        const r = await d.store.updateIf(id, ["WRITING"], { status: "FAILED", message: failedAfterRevision(why), lockedUntil: null, usage, doneAt: d.now() });
-        if (r) await notifyFailed(d, id);
-      } else {
-        await d.store.updateIf(id, ["WRITING"], { status: "NEEDS_REVISION", message: why, lockedUntil: null, usage, doneAt: d.now() });
+      if (rewriting) {
+        await keepOld(why, null);
+        return;
       }
+      const message = c.resubmits >= MAX_RESUBMITS ? TOO_MANY_MESSAGE : why;
+      const r = await d.store.updateIf(id, ["WRITING"], { status: "NEEDS_REVISION", message, lockedUntil: null, usage, doneAt: d.now() });
+      if (r) await alertStuck(d, c, "мэдээлэл нь бичиг бичихэд хүрэлцэхгүй байна");
       return;
     }
     const result = finish();
     if (!result.facts.length) throw new AiOutputError("empty_facts", ZERO);
-    // AI хууль иш татсан ч нэг нь ч нягтлалтыг даваагүй бол дахин бичүүлнэ; сүүлийн оролдлогод байгаагаар нь (FAILED биш)
-    if (result.version === 2 && !result.legal.length && result.dropped.legal > 0 && c.attempts < MAX_ATTEMPTS) throw new AiOutputError("legal_unverified", ZERO);
+    // AI хууль иш татсан ч нэг нь ч нягтлалтыг даваагүй бол дахин хоёр удаа бичүүлнэ; дараа нь байгаагаар нь (FAILED биш)
+    if (result.version === 2 && !result.legal.length && result.dropped.legal > 0 && c.aiFailures < 2) throw new AiOutputError("legal_unverified", ZERO);
     // «Хуульд нийцэхгүй байж болох заалт» — гэрээ шалгагчийн нягтлалтаар (хоёр дахь AI) шүүнэ
     if (result.version === 2 && result.contract?.conflicts.length && d.contractAi && segments) {
       if (!(await renew())) return;
-      const r = await d.contractAi.review({ findings: conflictsAsFindings(result.contract), segments, articles, signal });
-      usage = addUsage(usage, r.usage);
-      result.contract = applyConflictReview(result.contract, r.decisions);
+      try {
+        const r = await d.contractAi.review({ findings: conflictsAsFindings(result.contract), segments, articles, signal });
+        usage = addUsage(usage, r.usage);
+        result.contract = applyConflictReview(result.contract, r.decisions);
+      } catch (e) {
+        // Нягтлагч болохгүй байна: бичгийг барихгүй, нягтлагдаагүй зөрчлийг хасаад өгнө
+        if (signal.aborted || !(e instanceof AiOutputError || c.attempts >= ALERT_AT)) throw e;
+        usage = addUsage(usage, spentOf(e));
+        const { conflicts, dropped } = result.contract;
+        result.contract = { ...result.contract, conflicts: [], dropped: { ...dropped, conflicts: dropped.conflicts + conflicts.length } };
+      }
     }
-    const done = await d.store.updateIf(id, ["WRITING"], { status: "DONE", result, doneAt: d.now(), lockedUntil: null, usage, error: null, message: null });
+    const now = d.now();
+    const done = await d.store.updateIf(id, ["WRITING"], {
+      status: "DONE",
+      result,
+      doneAt: now,
+      deliveredAt: c.deliveredAt ?? now,
+      ...(rewriting ? { input, revisionUsed: true } : {}),
+      pendingInput: null,
+      // Бичиг гарсны дараах нэг үнэгүй засвар бүрэн хэвээр
+      resubmits: 0,
+      lockedUntil: null,
+      usage,
+      error: null,
+      message: null,
+    });
     // Үнэгүй засварын дараах DONE-ийг дахин тоолохгүй
-    if (done && !done.test && !c.revisionUsed) await bumpSafe(d.stats, statKey(c.door, "done"), d.now());
+    if (done && !done.test && !c.deliveredAt && !c.revisionUsed) await bumpSafe(d.stats, statKey(c.door, "done"), now);
   } catch (e) {
-    if (signal.aborted) return; // устгагдсан
-    if (e instanceof AiOutputError) usage = addUsage(usage, e.usage);
-    const error = errLabel(e);
-    console.warn(`[gomdol] job ${id} attempt ${c.attempts}: ${error}`);
-    if (c.attempts >= MAX_ATTEMPTS) {
-      const r = await d.store.updateIf(id, ["WRITING"], { status: "FAILED", message: FAILED_TECH, error, lockedUntil: null, usage, doneAt: d.now() });
-      if (r) await notifyFailed(d, id);
-    } else {
-      await d.store.updateIf(id, ["WRITING"], { error, usage, lockedUntil: later(d, BACKOFF_MS * c.attempts) });
-    }
+    if (signal.aborted) return; // устгагдсан, буцаагдсан
+    usage = addUsage(usage, spentOf(e));
+    const f = onFailure(c, serviceName(c.door), e, d.now());
+    console.warn(`[gomdol] job ${id} attempt ${c.attempts}: ${f.error}`);
+    let r: ComplaintRecord | null;
+    // Бэлэн бичигтэй хүнийг удаан хүлээлгэхгүй
+    if (rewriting && (f.stop || c.attempts >= REWRITE_PATIENCE)) r = await keepOld(null, f.error);
+    else if (f.stop) r = await d.store.updateIf(id, ["WRITING"], { status: "FAILED", message: FAILED_MESSAGE, error: f.error, aiFailures: f.aiFailures, lockedUntil: null, usage, doneAt: d.now() });
+    else r = await d.store.updateIf(id, ["WRITING"], { error: f.error, aiFailures: f.aiFailures, usage, lockedUntil: f.retryAt });
+    if (r && f.notice) await d.notify(f.notice).catch(() => undefined);
   } finally {
+    clearInterval(beat);
     if (reg.get(id) === ctl) reg.delete(id);
   }
 }
@@ -530,6 +663,20 @@ export async function jobsIdle(): Promise<void> {
   while (all.size) await Promise.allSettled([...all]);
 }
 
+// ───────────────────────── Дэвсгэр шалгалт ─────────────────────────
+
+/** Минут тутам (instrumentation.ts): төлбөр орсныг мэдэж, дуусаагүй, гацсан ажлыг үргэлжлүүлнэ — lib/geree/service.ts-тэй ижил */
+export async function sweep(d: GomdolDeps): Promise<void> {
+  const now = d.now();
+  const until = Date.now() + PAY_POLL_BUDGET_MS;
+  for (const c of await d.store.listPayable(new Date(now.getTime() - PAY_WATCH_MS), 200)) {
+    if (Date.now() > until) break;
+    if (payCheckDue(c, now)) await refreshPayment(d, c).catch((e: unknown) => console.warn(`[gomdol] payment ${c.id}: ${errLabel(e)}`));
+  }
+  const room = MAX_PARALLEL - (inflight.get(d.store)?.size ?? 0);
+  if (room > 0) for (const c of await d.store.listRunnable(RUNNABLE, now, room)) kick(d, c.id);
+}
+
 // ───────────────────────── Цэвэрлэгээ ─────────────────────────
 
 const lastCleanup = new WeakMap<GomdolStore, number>();
@@ -542,7 +689,7 @@ function maybeCleanup(d: GomdolDeps): void {
   void cleanup(d).catch((e: unknown) => console.warn(`[gomdol] cleanup: ${errLabel(e)}`));
 }
 
-/** 24 цаг төлөөгүйг EXPIRED (бичсэнийг устгана), 30 хоногийн дараа гомдлыг устгана, гацсан ажлыг сэргээнэ */
+/** 24 цаг төлөөгүйг EXPIRED (бичсэнийг устгана), 30 хоногийн дараа гомдлыг устгана. Ажлыг `sweep` үргэлжлүүлнэ */
 export async function cleanup(d: GomdolDeps): Promise<{ expired: number; purged: number }> {
   const now = d.now();
   let expired = 0;
@@ -555,8 +702,9 @@ export async function cleanup(d: GomdolDeps): Promise<{ expired: number; purged:
       } catch {
         continue;
       }
-      if (pi.status === "succeeded" && piMatches(pi, c)) {
-        await markPaid(d, c, now);
+      if (pi.status === "succeeded") {
+        if (piMatches(pi, c)) await markPaid(d, c, now);
+        else await flagMismatch(d, c);
         continue;
       }
       if (pi.status === "processing") continue;
@@ -567,11 +715,15 @@ export async function cleanup(d: GomdolDeps): Promise<{ expired: number; purged:
     }
   }
   for (const c of await d.store.listDoneOlderThan(new Date(now.getTime() - RETENTION_MS))) {
-    if (await d.store.updateIf(c.id, ENDED, { status: "DELETED", input: null, result: null, transcript: null, message: null })) {
+    const wiped = { input: null, pendingInput: null, result: null, transcript: null };
+    // Төлсөн ч бичгээ аваагүй бол агуулгыг нь амласан хугацаандаа устгана, харин захиалга нь нээлттэй үлдэнэ
+    const patch: ComplaintPatch = isOwed(c)
+      ? { ...wiped, status: "NEEDS_REVISION", message: INPUT_GONE, error: null, attempts: 0, aiFailures: 0, doneAt: now }
+      : { ...wiped, status: "DELETED", message: null };
+    if (await d.store.updateIf(c.id, ENDED, patch)) {
       await d.store.deleteFiles(c.id);
       purged += 1;
     }
   }
-  for (const c of await d.store.listRecent(100)) if (isRunnable(c, now)) kick(d, c.id);
   return { expired, purged };
 }

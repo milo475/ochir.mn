@@ -39,9 +39,10 @@ function Progress({ status }: { status: CheckStatus }) {
   );
 }
 
-function Contact() {
+function Contact({ orderNo }: { orderNo: string }) {
   return (
-    <p className="text-[15px]">
+    <p className="text-[15px] leading-relaxed">
+      Захиалгын дугаар <b className="font-semibold text-ink">{orderNo}</b>-г хэлээрэй:{" "}
       <a href={messengerUrl} target="_blank" rel="noopener noreferrer" className="link">
         Messenger-ээр бичих
       </a>{" "}
@@ -136,7 +137,7 @@ export function CheckPage({ token, initial, proposal = false }: { token: string;
     <div className="space-y-6">
       <div>
         <p className="text-[13px] font-semibold text-muted">
-          {v.typeLabel} · {v.pageCount} хуудас · {dateText(v.createdAt)}
+          {v.typeLabel} · {v.pageCount} хуудас · {dateText(v.createdAt)} · Захиалгын дугаар <span className="text-ink">{v.orderNo}</span>
         </p>
         <h1 className="mt-1 text-[28px] font-bold leading-tight tracking-tight sm:text-4xl">
           {v.status === "DONE" ? "Гэрээний шалгалтын тайлан" : "Гэрээ шалгалт"}
@@ -173,6 +174,11 @@ export function CheckPage({ token, initial, proposal = false }: { token: string;
               ? "Заалт бүрийг хуулийн албан ёсны тексттэй тулгаж, ишлэл бүрийг нягталж байна. Ихэвчлэн хэдэн минут."
               : "Хуудсуудыг уншиж текст болгож байна. Уншиж дуусмагц зургуудыг устгана."}
           </p>
+          {v.delayed && (
+            <p className="rounded-lg border border-accent/50 bg-accent-soft p-3.5 text-[15px] leading-relaxed text-ink">
+              Ердийнхөөс удаж байна, уучлаарай. Тайлан тань бэлэн болтол систем өөрөө үргэлжлүүлэн ажиллана. Дахин төлбөр шаардлагагүй.
+            </p>
+          )}
           <p className="text-[13px] text-muted">Энэ хуудсыг хааж болно. Дараа нь линкээрээ ороод үзээрэй.</p>
         </section>
       )}
@@ -183,26 +189,23 @@ export function CheckPage({ token, initial, proposal = false }: { token: string;
           {v.message && <p className="text-[15px] leading-relaxed text-ink">{v.message}</p>}
           {v.reuploadAvailable ? (
             <>
-              <p className="text-[13px] text-muted">Нэмэлт төлбөргүй, нэг удаа дахин оруулах боломжтой.</p>
+              <p className="text-[13px] text-muted">Нэмэлт төлбөргүй. Хуудсууд тань уншигдмагц шалгалт үргэлжилнэ.</p>
               <PagePicker items={pages} onChange={setPages} disabled={busy} />
               <button type="button" className="btn-primary w-full sm:w-auto" disabled={busy || !pages.length} onClick={sendAgain}>
                 {busy ? "Илгээж байна…" : "Дахин илгээх"}
               </button>
             </>
           ) : (
-            <>
-              <p className="text-[15px]">Үнэгүй дахин оруулах боломжоо ашигласан байна. Бидэнтэй холбогдоорой:</p>
-              <Contact />
-            </>
+            <Contact orderNo={v.orderNo} />
           )}
         </section>
       )}
 
       {v.status === "FAILED" && (
         <section className="card space-y-3 p-5 sm:p-6">
-          <h2 className="text-xl font-bold">Шалгалт дуусаагүй</h2>
+          <h2 className="text-xl font-bold">{v.refunded ? "Төлбөрийг буцаасан" : "Шалгалт дуусаагүй"}</h2>
           <p className="text-[15px] leading-relaxed text-ink">{v.message ?? "Уучлаарай, алдаа гарлаа. Дахин оролдоно уу."}</p>
-          <Contact />
+          <Contact orderNo={v.orderNo} />
         </section>
       )}
 

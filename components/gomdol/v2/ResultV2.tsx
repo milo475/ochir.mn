@@ -32,6 +32,7 @@ export function ResultV2({
   token,
   result: r,
   input,
+  reviseInput,
   date,
   priceMnt,
   revisionAvailable,
@@ -40,6 +41,8 @@ export function ResultV2({
   token: string;
   result: ComplaintResultV2;
   input: ComplaintInputV2;
+  /** Засварын маягтын эхний утга — бүтээгүй засвар байвал түүнийх */
+  reviseInput: ComplaintInputV2;
   date: string;
   priceMnt: number;
   revisionAvailable: boolean;
@@ -215,7 +218,7 @@ export function ResultV2({
       {revisionAvailable && (
         <section className="card no-print space-y-3 p-5">
           {editing ? (
-            <Wizard priceMnt={priceMnt} door={input.door} mode="revise" token={token} initial={input} onDone={onRevised} />
+            <Wizard priceMnt={priceMnt} door={input.door} mode="revise" type={input.type} token={token} initial={reviseInput} onDone={onRevised} />
           ) : (
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-[15px]">Хариултаа нэмэх, засах зүйл байна уу? Нэг удаа үнэгүй засаад дахин бичүүлж болно.</p>

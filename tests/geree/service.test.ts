@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { fakeAi, type FakeAiScript, type GereeAi } from "@/lib/geree/ai";
+import { AiOutputError, fakeAi, type FakeAiScript, type GereeAi } from "@/lib/geree/ai";
 import { CHECKLISTS, RELEVANT_ARTICLES, requiredArticleIds } from "@/lib/geree/laws/selection";
-import { adminRetry, cleanup, confirmById, createCheck, deleteCheck, gereeOpen, jobsIdle, reupload, runJob, startPayment, viewByToken, type GereeDeps } from "@/lib/geree/service";
+import { acceptPayment, adminRetry, cleanup, confirmById, createCheck, deleteCheck, gereeOpen, jobsIdle, markRefunded, reupload, runJob, startPayment, sweep, undoRefund, viewByToken, type GereeDeps } from "@/lib/geree/service";
 import { memoryStore } from "@/lib/geree/store-memory";
 import type { StoredFile } from "@/lib/geree/store";
 import { hashToken, newToken } from "@/lib/geree/token";
@@ -9,6 +9,7 @@ import type { ContractType, LawArticleData, LawCode } from "@/lib/geree/types";
 import { fakeWire, type WirePort } from "@/lib/geree/wire";
 import { DEFAULT_PRICING } from "@/lib/geree/price";
 import { memoryStats, type StatsStore } from "@/lib/stats/stats";
+import { orderNo } from "@/lib/order-no";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -199,14 +200,21 @@ describe("ажил гүйцэтгэгч", () => {
     await expect(reupload(s.d, token, [jpeg(0)])).rejects.toThrow();
   });
 
-  it("дахин оруулсан ч уншигдахгүй бол FAILED + мэдэгдэл", async () => {
-    const s = await setup({ ai: { transcribe: async (f) => ({ ...(await fakeAi().transcribe(f)), isContract: false }) } });
+  it("дахин оруулсан ч уншигдахгүй бол хаахгүй: уншигдтал дахин оруулж болно, эзэнд мэдэгдэнэ", async () => {
+    let bad = true;
+    const s = await setup({ ai: { transcribe: async (f) => ({ ...(await fakeAi().transcribe(f)), isContract: !bad }) } });
     const token = await paidCheck(s);
     await runJob(s.d, "chk1");
+    for (let i = 0; i < 4; i++) {
+      expect((await viewByToken(s.d, token))!).toMatchObject({ status: "NEEDS_REUPLOAD", reuploadAvailable: true });
+      await reupload(s.d, token, [jpeg(0)]);
+      await jobsIdle();
+    }
+    expect(s.notes.filter((n) => n.includes(orderNo("chk1")))).toHaveLength(1);
+    bad = false;
     await reupload(s.d, token, [jpeg(0)]);
     await jobsIdle();
-    expect((await viewByToken(s.d, token))!.status).toBe("FAILED");
-    expect(s.notes).toEqual(["⚠️ Гэрээ шалгалт амжилтгүй: chk1"]);
+    expect((await viewByToken(s.d, token))!.status).toBe("DONE");
   });
 
   it("хэт олон «[уншигдахгүй]» → NEEDS_REUPLOAD", async () => {
@@ -217,25 +225,120 @@ describe("ажил гүйцэтгэгч", () => {
     expect((await s.store.getById("chk1"))!.status).toBe("NEEDS_REUPLOAD");
   });
 
-  it("AI 3 удаа алдаа → FAILED, мэдэгдэлд гэрээний текст орохгүй", async () => {
-    const s = await setup({ ai: { analyze: async () => Promise.reject(new Error("overloaded")) } });
+  it("Anthropic унтарсан ч орхихгүй: сэргэтэл нь дахин оролдож тайланг гаргана, гэрээг дахин уншихгүй", async () => {
+    let down = true;
+    const s = await setup({ ai: { analyze: async (i) => (down ? Promise.reject(Object.assign(new Error("Түрээс алданги"), { name: "APIError", status: 529 })) : fakeAi().analyze(i)) } });
+    const token = await paidCheck(s);
+    await runJob(s.d, "chk1");
+    expect((await s.store.getById("chk1"))!).toMatchObject({ status: "ANALYZING", attempts: 1, error: "APIError 529" });
+    await runJob(s.d, "chk1"); // хүлээх хугацаа дуусаагүй — юу ч хийхгүй
+    expect(s.calls.analyze).toBe(1);
+    for (let i = 0; i < 60; i++) {
+      s.advance(30 * 60_000 + 1);
+      await sweep(s.d);
+      await jobsIdle();
+    }
+    expect(s.calls.analyze).toBe(61);
+    expect((await viewByToken(s.d, token))!).toMatchObject({ status: "ANALYZING", delayed: true });
+    // 3 дахь оролдлогод нэг л удаа мэдэгдэнэ, агуулгагүй
+    expect(s.notes).toHaveLength(1);
+    expect(s.notes[0]).toContain(orderNo("chk1"));
+    expect(s.notes.join(" ")).not.toMatch(/Түрээс алданги/);
+    down = false;
+    s.advance(30 * 60_000 + 1);
+    await sweep(s.d);
+    await jobsIdle();
+    expect((await viewByToken(s.d, token))!).toMatchObject({ status: "DONE", delayed: false, message: null });
+    expect(s.calls.transcribe).toBe(1);
+  });
+
+  it("эвдэрсэн зургийг мөнхөд оролдохгүй: хэрэглэгчээс дахин оруулахыг хүснэ", async () => {
+    let bad = true;
+    const s = await setup({
+      ai: { transcribe: async (f, o) => (bad ? Promise.reject(Object.assign(new Error("Could not process image"), { name: "BadRequestError", status: 400 })) : fakeAi().transcribe(f, o)) },
+    });
+    const token = await paidCheck(s);
+    await runJob(s.d, "chk1");
+    expect((await viewByToken(s.d, token))!).toMatchObject({ status: "NEEDS_REUPLOAD", reuploadAvailable: true });
+    bad = false;
+    await reupload(s.d, token, [jpeg(0)]);
+    await jobsIdle();
+    expect((await viewByToken(s.d, token))!.status).toBe("DONE");
+  });
+
+  it("түлхүүр, үлдэгдлийн алдаанд эхний удаад нь шууд мэдэгдэнэ", async () => {
+    const s = await setup({ ai: { transcribe: async () => Promise.reject(Object.assign(new Error("credit balance is too low"), { name: "APIError", status: 400 })) } });
     await paidCheck(s);
     await runJob(s.d, "chk1");
-    let c = (await s.store.getById("chk1"))!;
-    expect(c).toMatchObject({ status: "ANALYZING", attempts: 1 });
-    expect(c.transcript).not.toBeNull();
-    await runJob(s.d, "chk1"); // lease/backoff дуусаагүй — юу ч хийхгүй
-    expect(s.calls.analyze).toBe(1);
+    expect(s.notes).toHaveLength(1);
+    expect(s.notes[0]).toMatch(/Anthropic/);
+  });
+
+  it("AI-ийн хариу 5 удаа ашиглах боломжгүй бол зардлыг зогсоож эзэнд өгнө — төлсөн захиалга алга болохгүй", async () => {
+    const s = await setup({ ai: { analyze: async () => Promise.reject(new AiOutputError("bad", { inputTokens: 10, outputTokens: 10, costUsd: 0.1 })) } });
+    const token = await paidCheck(s);
+    for (let i = 0; i < 8; i++) {
+      await sweep(s.d);
+      await jobsIdle();
+      s.advance(31 * 60_000);
+    }
+    expect(s.calls.analyze).toBe(5);
+    const c = (await s.store.getById("chk1"))!;
+    expect(c).toMatchObject({ status: "FAILED", aiFailures: 5, deliveredAt: null });
+    expect(c.usage!.costUsd).toBeCloseTo(0.5);
+    expect(s.notes.at(-1)).toContain(orderNo("chk1"));
+    expect((await viewByToken(s.d, token))!.message).toMatch(/^Уучлаарай/);
+  });
+
+  it("нягтлалт унавал төлөгдсөн шинжилгээг дахин хийлгэхгүй, хянаагүй хувилбарыг хэрэглэгчид харуулахгүй", async () => {
+    let down = true;
+    const s = await setup({ ai: { review: async (i) => (down ? Promise.reject(Object.assign(new Error("x"), { status: 500 })) : fakeAi().review(i)) } });
+    const token = await paidCheck(s);
+    await runJob(s.d, "chk1");
+    expect((await viewByToken(s.d, token))!).toMatchObject({ status: "ANALYZING", report: null });
+    down = false;
     s.advance(61_000);
     await runJob(s.d, "chk1");
-    s.advance(121_000);
+    expect(s.calls).toEqual({ transcribe: 1, analyze: 1, review: 2 });
+    const v = (await viewByToken(s.d, token))!;
+    expect(v.status).toBe("DONE");
+    expect(v.report!.findings.length).toBeGreaterThan(0);
+    expect(JSON.stringify(v.report)).not.toMatch(/needsReview|basis":(null|"sale"|"work")/);
+  });
+
+  it("нягтлагчийн хариу хоёр удаа ашиглах боломжгүй бол эргэлзээтэй зүйлийг хасаад тайланг өгнө", async () => {
+    const s = await setup({
+      ai: {
+        review: async () => Promise.reject(new AiOutputError("bad", { inputTokens: 1, outputTokens: 1 })),
+        analyze: async (i) => {
+          const r = await fakeAi().analyze(i);
+          r.report.findings[1]!.explanation = "Энэ заалт хууль зөрчсөн.";
+          return r;
+        },
+      },
+    });
+    const token = await paidCheck(s);
     await runJob(s.d, "chk1");
-    c = (await s.store.getById("chk1"))!;
-    expect(c.status).toBe("FAILED");
-    expect(c.error).toContain("Error");
-    expect(s.calls.transcribe).toBe(1);
-    expect(s.notes).toEqual(["⚠️ Гэрээ шалгалт амжилтгүй: chk1"]);
-    expect(s.notes.join(" ")).not.toMatch(/Түрээс|алданги/);
+    s.advance(61_000);
+    await runJob(s.d, "chk1");
+    const v = (await viewByToken(s.d, token))!;
+    expect(v.status).toBe("DONE");
+    expect(v.report!.findings.map((f) => f.id)).toEqual(["F1"]);
+    expect(s.calls.analyze).toBe(1);
+  });
+
+  it("сервер дундуур нь дахин ассан: 3 минутын дараа үлдсэн ажлыг хэн ч хуудас нээлгүй үргэлжлүүлнэ", async () => {
+    const s = await setup();
+    const token = await paidCheck(s);
+    // Унасан процесс: түрээслээд дуусгалгүй алга болсон
+    await s.store.claim("chk1", ["PAID"], "READING", 3 * 60_000, s.d.now());
+    await sweep(s.d);
+    await jobsIdle();
+    expect((await s.store.getById("chk1"))!.status).toBe("READING");
+    s.advance(3 * 60_000 + 1);
+    await sweep(s.d);
+    await jobsIdle();
+    expect((await viewByToken(s.d, token))!.status).toBe("DONE");
   });
 
   it("хууль дурдсан ч үндэслэлгүй (needsReview) зүйл нягтлалтаар засагдаагүй бол хасагдана", async () => {
@@ -300,20 +403,65 @@ describe("цэвэрлэгээ, устгах", () => {
 });
 
 describe("админ", () => {
-  it("adminRetry: FAILED → дахин ажиллаж DONE; бусад төлөвт false", async () => {
-    let fail = true;
-    const s = await setup({ ai: { analyze: async (i) => (fail ? Promise.reject(new Error("x")) : fakeAi().analyze(i)) } });
-    await paidCheck(s);
-    for (let i = 0; i < 3; i++) {
+  const broken = () => {
+    const st = { fail: true };
+    return { st, ai: { analyze: async (i: Parameters<GereeAi["analyze"]>[0]) => (st.fail ? Promise.reject(new AiOutputError("x", { inputTokens: 1, outputTokens: 1 })) : fakeAi().analyze(i)) } };
+  };
+  const exhaust = async (s: Awaited<ReturnType<typeof setup>>) => {
+    for (let i = 0; i < 5; i++) {
       await runJob(s.d, "chk1");
-      s.advance(5 * 60_000);
+      s.advance(31 * 60_000);
     }
     expect((await s.store.getById("chk1"))!.status).toBe("FAILED");
-    fail = false;
+  };
+
+  it("adminRetry: FAILED → дахин ажиллаж DONE; бусад төлөвт false", async () => {
+    const b = broken();
+    const s = await setup({ ai: b.ai });
+    await paidCheck(s);
+    await exhaust(s);
+    b.st.fail = false;
     expect(await adminRetry(s.d, "chk1")).toBe(true);
     await jobsIdle();
-    expect((await s.store.getById("chk1"))!).toMatchObject({ status: "DONE", attempts: 1 });
+    expect((await s.store.getById("chk1"))!).toMatchObject({ status: "DONE", attempts: 1, aiFailures: 0 });
     expect(await adminRetry(s.d, "chk1")).toBe(false);
+  });
+
+  it("буцаасан гэж тэмдэглэнэ: зөвхөн бичиг гараагүйд; дараа нь ажиллахгүй, хэрэглэгчид хэлнэ; болиулж болно", async () => {
+    const b = broken();
+    const s = await setup({ ai: b.ai });
+    const token = await paidCheck(s);
+    await s.store.update("chk1", { paidAt: s.d.now() });
+    await exhaust(s);
+    expect(await markRefunded(s.d, "chk1")).toBe(true);
+    expect(await markRefunded(s.d, "chk1")).toBe(false);
+    b.st.fail = false;
+    expect(await adminRetry(s.d, "chk1")).toBe(false);
+    await sweep(s.d);
+    await jobsIdle();
+    const v = (await viewByToken(s.d, token))!;
+    expect(v).toMatchObject({ status: "FAILED", refunded: true });
+    expect(await undoRefund(s.d, "chk1")).toBe(true);
+    expect(await adminRetry(s.d, "chk1")).toBe(true);
+    await jobsIdle();
+    expect((await viewByToken(s.d, token))!).toMatchObject({ status: "DONE", refunded: false });
+    // Тайлан гарсны дараа буцаахгүй
+    expect(await markRefunded(s.d, "chk1")).toBe(false);
+    expect((await s.store.getById("chk1"))!.refundedAt).toBeNull();
+  });
+
+  it("ажиллаж байхад нь буцаавал дараа нь тайлан гарч ирэхгүй", async () => {
+    let release = () => undefined as void;
+    const gate = new Promise<void>((r) => (release = r));
+    const s = await setup({ ai: { analyze: async (i) => (await gate, fakeAi().analyze(i)) } });
+    await paidCheck(s);
+    await s.store.update("chk1", { paidAt: s.d.now() });
+    const job = runJob(s.d, "chk1");
+    await new Promise((r) => setTimeout(r, 10));
+    expect(await markRefunded(s.d, "chk1")).toBe(true);
+    release();
+    await job;
+    expect((await s.store.getById("chk1"))!).toMatchObject({ status: "FAILED", deliveredAt: null });
   });
 
   it("туршилтын шалгалт (test) төлбөргүйгээр шууд ажиллана, Telegram төлбөрийн мэдэгдэлгүй", async () => {
@@ -441,5 +589,113 @@ describe("хүчингүй болсон хэсэг шинжилгээнд оро
     await paidCheck(s, "chk1", "loan");
     await runJob(s.d, "chk1");
     expect(seen!.paragraphs.map((p) => p.num)).toEqual(["283.1"]);
+  });
+});
+
+describe("төлсөн хүн бүр тайлангаа авна", () => {
+  it("төлөөд хуудсандаа буцаж ирээгүй ч минутын дотор өөрөө мэдэж ажиллана", async () => {
+    const s = await setup();
+    const c = await createCheck(s.d, { type: "rental", files: [jpeg(0)] });
+    await startPayment(s.d, c.token);
+    await sweep(s.d);
+    expect((await s.store.getById(c.id))!.status).toBe("AWAITING_PAYMENT");
+    s.fw.pay((await s.store.getById(c.id))!.wirePaymentId!);
+    s.advance(61_000);
+    await sweep(s.d);
+    await jobsIdle();
+    expect((await s.store.getById(c.id))!).toMatchObject({ status: "DONE" });
+    expect((await s.store.getById(c.id))!.deliveredAt).not.toBeNull();
+  });
+
+  it("24 цаг өнгөрч файл устсаны дараа төлсөн ч алга болохгүй: дахин оруулаад тайлангаа авна", async () => {
+    const s = await setup();
+    const c = await createCheck(s.d, { type: "rental", files: [jpeg(0)] });
+    await startPayment(s.d, c.token);
+    s.advance(25 * HOUR);
+    await cleanup(s.d);
+    expect((await s.store.getById(c.id))!.status).toBe("EXPIRED");
+    s.fw.pay((await s.store.getById(c.id))!.wirePaymentId!);
+    s.advance(HOUR + 1);
+    await sweep(s.d);
+    await jobsIdle();
+    expect((await viewByToken(s.d, c.token))!).toMatchObject({ status: "NEEDS_REUPLOAD", reuploadAvailable: true });
+    await reupload(s.d, c.token, [jpeg(1)]);
+    await jobsIdle();
+    expect((await viewByToken(s.d, c.token))!.status).toBe("DONE");
+  });
+
+  it("«Одоо устгах» дарсны дараа банкны аппаас төлөгдсөн ч сэргэнэ", async () => {
+    const s = await setup();
+    const c = await createCheck(s.d, { type: "rental", files: [jpeg(0)] });
+    await startPayment(s.d, c.token);
+    const pi = (await s.store.getById(c.id))!.wirePaymentId!;
+    await deleteCheck(s.d, c.token);
+    s.fw.pay(pi);
+    s.advance(61_000);
+    await sweep(s.d);
+    await jobsIdle();
+    expect((await viewByToken(s.d, c.token))!.status).toBe("NEEDS_REUPLOAD");
+  });
+
+  it("тайлан авсны дараа устгасан захиалгыг дахин сэргээхгүй", async () => {
+    const s = await setup();
+    const c = await createCheck(s.d, { type: "rental", files: [jpeg(0)] });
+    await startPayment(s.d, c.token);
+    s.fw.pay((await s.store.getById(c.id))!.wirePaymentId!);
+    await viewByToken(s.d, c.token);
+    await jobsIdle();
+    await deleteCheck(s.d, c.token);
+    s.advance(2 * HOUR);
+    await sweep(s.d);
+    await jobsIdle();
+    expect((await s.store.getById(c.id))!.status).toBe("DELETED");
+  });
+
+  it("мөнгө орсон ч захиалгатай таарахгүй бол устгахгүй, эзэнд нэг удаа мэдэгдэнэ", async () => {
+    const s = await setup();
+    const c = await createCheck(s.d, { type: "rental", files: [jpeg(0)] });
+    await startPayment(s.d, c.token);
+    s.fw.pay((await s.store.getById(c.id))!.wirePaymentId!);
+    await s.store.update(c.id, { priceMnt: 999 });
+    for (let i = 0; i < 3; i++) {
+      s.advance(9 * HOUR);
+      await sweep(s.d);
+      await cleanup(s.d);
+    }
+    expect((await s.store.getById(c.id))!).toMatchObject({ status: "AWAITING_PAYMENT", error: "PaymentMismatch" });
+    expect(s.notes.filter((n) => n.includes(orderNo(c.id)))).toHaveLength(1);
+    // Эзэн Wire дээр шалгаад зөвшөөрвөл тайлан гарна
+    expect(await acceptPayment(s.d, c.id)).toBe(true);
+    await jobsIdle();
+    expect((await viewByToken(s.d, c.token))!.status).toBe("DONE");
+    expect(await acceptPayment(s.d, c.id)).toBe(false);
+  });
+
+  it("төлсөн ч бичиг гараагүй захиалга 30 хоногийн дараа алга болохгүй: агуулга устна, дахин оруулж болно", async () => {
+    const s = await setup({ ai: { analyze: async () => Promise.reject(new AiOutputError("x", { inputTokens: 1, outputTokens: 1 })) } });
+    const token = await paidCheck(s);
+    await s.store.update("chk1", { paidAt: s.d.now() });
+    for (let i = 0; i < 5; i++) {
+      await runJob(s.d, "chk1");
+      s.advance(31 * 60_000);
+    }
+    s.advance(31 * DAY);
+    await cleanup(s.d);
+    expect((await s.store.getById("chk1"))!).toMatchObject({ status: "NEEDS_REUPLOAD", transcript: null, context: null });
+    expect((await viewByToken(s.d, token))!.reuploadAvailable).toBe(true);
+  });
+
+  it("зэрэг олон захиалга хүлээсэн ч нэг дор хэдхэнийг л эхлүүлнэ, эцэст нь бүгд гарна", async () => {
+    const s = await setup();
+    for (let i = 0; i < 12; i++) await paidCheck(s, `chk-${i}`);
+    await sweep(s.d);
+    await jobsIdle();
+    const done = async () => (await s.store.listRecent(100)).filter((c) => c.status === "DONE").length;
+    expect(await done()).toBeLessThanOrEqual(4);
+    for (let i = 0; i < 5; i++) {
+      await sweep(s.d);
+      await jobsIdle();
+    }
+    expect(await done()).toBe(12);
   });
 });

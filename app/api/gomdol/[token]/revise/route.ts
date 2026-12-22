@@ -7,7 +7,7 @@ import { CLOSED, errorResponse, json, readJson } from "../../http";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** Нэг удаагийн үнэгүй засвар — төлсөн гомдолд (үйлчилгээ олон нийтэд хаалттай ч ажиллана) */
+/** Дутуу мэдээллээ нөхөх, эсвэл бэлэн бичгийг нэг удаа үнэгүй засуулах — төлсөн гомдолд (үйлчилгээ олон нийтэд хаалттай ч ажиллана) */
 export async function POST(req: Request, { params }: { params: { token: string } }) {
   const d = getGomdolDeps();
   if (!d.configured) return json({ error: CLOSED }, 503);

@@ -1,13 +1,32 @@
 import { tg } from "@/data/prices";
-import { AiOutputError, type GereeAi, type ReviewDecision } from "@/lib/geree/ai";
+import { AiOutputError, spentOf, type BatchMemo, type GereeAi, type ReviewDecision } from "@/lib/geree/ai";
+import {
+  FAILED_MESSAGE,
+  HEARTBEAT_MS,
+  LEASE_MS,
+  MAX_PARALLEL,
+  MAX_RESUBMITS,
+  PAY_POLL_BUDGET_MS,
+  PAY_WATCH_MS,
+  REFUNDED_MESSAGE,
+  REVIEW_PATIENCE,
+  TOO_MANY_MESSAGE,
+  errLabel,
+  isFileProblem,
+  isOwed,
+  isRefundable,
+  jobError,
+  onFailure,
+  payCheckDue,
+} from "@/lib/geree/delivery";
 import { inForce } from "@/lib/geree/laws/in-force";
 import { articlesForBasis } from "@/lib/geree/laws/selection";
-import { PROBLEM, failedAfterReupload, transcriptProblem, type Problem } from "@/lib/geree/transcript";
+import { PROBLEM, transcriptProblem, type Problem } from "@/lib/geree/transcript";
 import { isEmptyContext, type CheckContext } from "@/lib/geree/context";
 import { lawLibraryStatus, maybeAutoSync } from "@/lib/geree/laws/sync";
 import { pdfPageCount } from "@/lib/geree/pdf";
 import { priceForPages, type Pricing } from "@/lib/geree/price";
-import type { CheckRecord, GereeStore, StoredFile } from "@/lib/geree/store";
+import { PAYMENT_MISMATCH, type CheckPatch, type CheckRecord, type GereeStore, type StoredFile } from "@/lib/geree/store";
 import { CHECK_ID_RE, TOKEN_RE, hashToken, newCheckId, newToken } from "@/lib/geree/token";
 import {
   CONTRACT_TYPE_LABEL,
@@ -21,11 +40,13 @@ import {
 import { addUsage, ZERO_USAGE as ZERO } from "@/lib/geree/usage";
 import { LAW_WORDS, segmentTranscript, verifyReport } from "@/lib/geree/verify";
 import type { WirePaymentIntent, WirePort } from "@/lib/geree/wire";
+import { orderNo } from "@/lib/order-no";
 import { bumpSafe, type StatsStore } from "@/lib/stats/stats";
 
 /**
  * Гэрээ шалгагчийн үйлчилгээ: шалгалт үүсгэх, Wire төлбөр (webhook-гүй —
  * API-аас шалгана), AI ажил (lease-тэй, нэг удаа нэг процесс), цэвэрлэгээ.
+ * Төлсөн хүн тайлангаа заавал авна — дүрмийг lib/geree/delivery.ts-ээс үзнэ.
  * Гэрээний агуулга (текст, тайлан) log, Telegram-д хэзээ ч орохгүй.
  */
 
@@ -50,12 +71,17 @@ export interface GereeDeps {
 
 export interface CheckView {
   id: string;
+  /** Захиалгын дугаар — холбогдоход хэлнэ */
+  orderNo: string;
   type: ContractType;
   typeLabel: string;
   status: CheckStatus;
   pageCount: number;
   priceMnt: number;
   reuploadAvailable: boolean;
+  /** Ердийнхөөс удаж байна (дахин оролдож байна) */
+  delayed: boolean;
+  refunded: boolean;
   report: VerifiedReport | null;
   transcript: TranscriptPage[] | null;
   /** Шалгахаас өмнөх асуултын хариу (саналын хүлээн авагч) */
@@ -77,33 +103,18 @@ export class ServiceError extends Error {
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
-/** Ажлын түрээс — AI алхам бүрийн өмнө сунгана */
-const LEASE_MS = 15 * MINUTE;
 const WIRE_THROTTLE_MS = 10_000;
 const UNPAID_TTL_MS = DAY;
 const RETENTION_MS = 30 * DAY;
-const MAX_ATTEMPTS = 3;
-/** Алдааны дараа дахин оролдох хүртэл: 1, 2 минут */
-const BACKOFF_MS = MINUTE;
 const CHECKOUT_BUCKET_MS = 10 * MINUTE;
 const CLEANUP_EVERY_MS = HOUR;
 
 const RUNNABLE: CheckStatus[] = ["PAID", "READING", "ANALYZING"];
 const WIRE_DEAD = new Set(["canceled", "cancelled", "failed", "expired"]);
 
-const FAILED_TECH = "Техникийн алдааны улмаас шалгалт дуусаагүй. Бид мэдэгдэл авсан — дахин ажиллуулах эсвэл төлбөрийг буцаана.";
+const SERVICE = "Гэрээ шалгалт";
 
 const later = (d: GereeDeps, ms: number) => new Date(d.now().getTime() + ms);
-
-/** Алдааны товч нэр — гэрээний агуулгагүй */
-function errLabel(e: unknown): string {
-  if (e instanceof AiOutputError) return `${e.name}: ${e.message}`.slice(0, 200);
-  if (e instanceof Error) {
-    const status = (e as { status?: unknown }).status;
-    return `${e.name}${typeof status === "number" ? ` ${status}` : ""}`.slice(0, 200);
-  }
-  return "Error";
-}
 
 // ───────────────────────── Нээлттэй эсэх ─────────────────────────
 
@@ -126,13 +137,17 @@ function toView(c: CheckRecord): CheckView {
   else if (c.status === "AWAITING_PAYMENT") deleteAt = new Date(c.createdAt.getTime() + UNPAID_TTL_MS).toISOString();
   return {
     id: c.id,
+    orderNo: orderNo(c.id),
     type: c.type,
     typeLabel: CONTRACT_TYPE_LABEL[c.type],
     status: c.status,
     pageCount: c.pageCount,
     priceMnt: c.priceMnt,
-    reuploadAvailable: c.status === "NEEDS_REUPLOAD" && !c.reuploadUsed,
-    report: deleted ? null : c.report,
+    reuploadAvailable: c.status === "NEEDS_REUPLOAD" && c.resubmits < MAX_RESUBMITS,
+    delayed: RUNNABLE.includes(c.status) && c.attempts > 1,
+    refunded: c.refundedAt !== null,
+    // Ажлын явцад хянагдаагүй хувилбар хадгалагддаг — бэлэн болсны дараа л харуулна
+    report: c.status === "DONE" ? c.report : null,
     transcript: deleted ? null : c.transcript,
     context: deleted ? null : c.context,
     createdAt: c.createdAt.toISOString(),
@@ -190,7 +205,7 @@ export async function createCheck(
 export async function viewByToken(d: GereeDeps, token: string): Promise<CheckView | null> {
   let c = await findByToken(d, token);
   if (!c) return null;
-  if ((c.status === "AWAITING_PAYMENT" || c.status === "EXPIRED") && c.wirePaymentId) c = await refreshPayment(d, c);
+  if (isPayable(c)) c = await refreshPayment(d, c);
   if (isRunnable(c, d.now())) kick(d, c.id);
   maybeCleanup(d);
   return toView(c);
@@ -201,19 +216,23 @@ export async function confirmById(d: GereeDeps, id: string): Promise<CheckRecord
   if (!CHECK_ID_RE.test(id)) return null;
   let c = await d.store.getById(id);
   if (!c) return null;
-  if ((c.status === "AWAITING_PAYMENT" || c.status === "EXPIRED") && c.wirePaymentId) c = await refreshPayment(d, c);
+  if (isPayable(c)) c = await refreshPayment(d, c);
   if (isRunnable(c, d.now())) kick(d, c.id);
   return c;
 }
 
 // ───────────────────────── Төлбөр ─────────────────────────
 
+/** Хугацаа нь дууссан, хэрэглэгч устгасан ч төлбөр хожуу орж ирж болно — төлсөн бол сэргээнэ */
+const UNPAID: CheckStatus[] = ["AWAITING_PAYMENT", "EXPIRED", "DELETED"];
+const isPayable = (c: CheckRecord) => !c.paidAt && !!c.wirePaymentId && UNPAID.includes(c.status);
+
 /** Манай энэ шалгалтад зориулж үүсгэсэн, бүтэн дүнтэй PI эсэх */
 const piMatches = (pi: WirePaymentIntent, c: CheckRecord) =>
   pi.metadata.app === "ochir-site" && pi.metadata.kind === "geree" && pi.metadata.ref === c.id && pi.amount === c.priceMnt && pi.currency === "MNT";
 
 async function markPaid(d: GereeDeps, c: CheckRecord, now: Date): Promise<CheckRecord | null> {
-  const r = await d.store.updateIf(c.id, ["AWAITING_PAYMENT", "EXPIRED"], { status: "PAID", paidAt: now, wireCheckedAt: now, lockedUntil: null, attempts: 0 });
+  const r = await d.store.updateIf(c.id, UNPAID, { status: "PAID", paidAt: now, wireCheckedAt: now, lockedUntil: null, attempts: 0, error: null });
   if (!r) return null;
   if (!r.test) {
     await d.notify(`💳 Гэрээ шалгалт: ${tg(r.priceMnt)} орлоо — ${CONTRACT_TYPE_LABEL[r.type]}, ${r.pageCount} хуудас`).catch(() => undefined);
@@ -221,6 +240,20 @@ async function markPaid(d: GereeDeps, c: CheckRecord, now: Date): Promise<CheckR
   }
   kick(d, r.id);
   return r;
+}
+
+/** Мөнгө орсон ч дүн, дугаар таараагүй: захиалгыг устгалгүй эзэнд нэг удаа мэдэгдэнэ */
+async function flagMismatch(d: GereeDeps, c: CheckRecord): Promise<void> {
+  if (c.error === PAYMENT_MISMATCH) return;
+  await d.store.update(c.id, { error: PAYMENT_MISMATCH });
+  await d.notify(`🔴 ${SERVICE} ${orderNo(c.id)}: төлбөр орсон ч дүн нь захиалгатай таарахгүй байна. Wire дээрээ шалгана уу`).catch(() => undefined);
+}
+
+/** Админ: таараагүй төлбөрийг шалгаад төлсөн гэж зөвшөөрнө */
+export async function acceptPayment(d: GereeDeps, id: string): Promise<boolean> {
+  const c = await d.store.getById(id);
+  if (!c || c.paidAt || c.error !== PAYMENT_MISMATCH) return false;
+  return !!(await markPaid(d, c, d.now()));
 }
 
 /** Wire-аас PI-г дахин унших (нэг шалгалтад ~10 секундэд нэгээс олон удаа асуухгүй) */
@@ -241,6 +274,7 @@ async function refreshPayment(d: GereeDeps, c: CheckRecord): Promise<CheckRecord
       if (paid) return paid;
     } else {
       console.warn(`[geree] Wire PI ${pi.id} succeeded but does not match check ${c.id}`);
+      await flagMismatch(d, c);
     }
   }
   return d.store.update(c.id, { wireCheckedAt: now });
@@ -291,13 +325,16 @@ export async function startPayment(d: GereeDeps, token: string): Promise<{ url: 
 export async function reupload(d: GereeDeps, token: string, files: StoredFile[]): Promise<void> {
   const c = await findByToken(d, token);
   if (!c) throw new ServiceError("not_found");
-  if (c.status !== "NEEDS_REUPLOAD" || c.reuploadUsed) throw new ServiceError("bad_state");
+  if (c.status !== "NEEDS_REUPLOAD" || c.resubmits >= MAX_RESUBMITS) throw new ServiceError("bad_state");
   const pageCount = await countPages(files);
   await d.store.replaceFiles(c.id, files);
   const r = await d.store.updateIf(c.id, ["NEEDS_REUPLOAD"], {
     status: "PAID",
     reuploadUsed: true,
+    resubmits: c.resubmits + 1,
     transcript: null,
+    report: null,
+    aiFailures: 0,
     message: null,
     error: null,
     attempts: 0,
@@ -319,11 +356,42 @@ export async function deleteCheck(d: GereeDeps, token: string): Promise<boolean>
 
 // ───────────────────────── Админ ─────────────────────────
 
-/** Амжилтгүй (FAILED) шалгалтыг дахин ажиллуулах — оролдлогыг 0-ээс */
+/** Амжилтгүй (FAILED) шалгалтыг дахин ажиллуулах — оролдлогыг 0-ээс. Буцаасан захиалгыг ажиллуулахгүй */
 export async function adminRetry(d: GereeDeps, id: string): Promise<boolean> {
-  const r = await d.store.updateIf(id, ["FAILED"], { status: "PAID", attempts: 0, lockedUntil: null, error: null, message: null, doneAt: null });
+  const c = await d.store.getById(id);
+  if (!c || c.refundedAt) return false;
+  const r = await d.store.updateIf(id, ["FAILED"], { status: "PAID", attempts: 0, aiFailures: 0, lockedUntil: null, error: null, message: null, doneAt: null });
   if (!r) return false;
   kick(d, id);
+  return true;
+}
+
+/**
+ * «Буцаасан» тэмдэглэгээ: мөнгийг эзэн Wire/QPay-ээр өөрөө буцаасны дараа. Зөвхөн тайлан гараагүй захиалгад —
+ * тайлан гарсан бол буцаахгүй. Дараа нь ажиллахгүй, орлогод тооцохгүй.
+ */
+export async function markRefunded(d: GereeDeps, id: string): Promise<boolean> {
+  const c = await d.store.getById(id);
+  if (!c || !isRefundable(c)) return false;
+  const now = d.now();
+  const deleted = c.status === "DELETED";
+  const r = await d.store.updateIf(id, deleted ? ["DELETED"] : [...RUNNABLE, "NEEDS_REUPLOAD", "FAILED"], {
+    status: deleted ? "DELETED" : "FAILED",
+    refundedAt: now,
+    message: REFUNDED_MESSAGE,
+    lockedUntil: null,
+    doneAt: c.doneAt ?? now,
+  });
+  if (!r) return false;
+  controllers.get(d.store)?.get(id)?.abort();
+  return true;
+}
+
+/** Андуурч тэмдэглэсэн бол болиулна — дараа нь «Дахин ажиллуулах» боломжтой болно */
+export async function undoRefund(d: GereeDeps, id: string): Promise<boolean> {
+  const c = await d.store.getById(id);
+  if (!c?.refundedAt) return false;
+  await d.store.update(id, { refundedAt: null, message: FAILED_MESSAGE });
   return true;
 }
 
@@ -369,34 +437,26 @@ function applyReview(report: VerifiedReport, decisions: ReviewDecision[]): Verif
   };
 }
 
-async function notifyFailed(d: GereeDeps, id: string) {
-  await d.notify(`⚠️ Гэрээ шалгалт амжилтгүй: ${id}`).catch(() => undefined);
-}
-
+/** Файл уншигдсангүй: захиалга нээлттэй хэвээр, хэрэглэгч дахин оруулна (төлбөр дахин авахгүй) */
 async function needsReupload(d: GereeDeps, c: CheckRecord, problem: Problem, usage: Usage, from: CheckStatus[]) {
   await d.store.deleteFiles(c.id);
-  if (c.reuploadUsed) {
-    const r = await d.store.updateIf(c.id, from, {
-      status: "FAILED",
-      message: failedAfterReupload(problem),
-      transcript: null,
-      lockedUntil: null,
-      usage,
-      doneAt: d.now(),
-    });
-    if (r) await notifyFailed(d, c.id);
-  } else {
-    await d.store.updateIf(c.id, from, { status: "NEEDS_REUPLOAD", message: PROBLEM[problem].ask, transcript: null, lockedUntil: null, usage });
-  }
+  const message = c.resubmits >= MAX_RESUBMITS ? TOO_MANY_MESSAGE : PROBLEM[problem].ask;
+  const r = await d.store.updateIf(c.id, from, { status: "NEEDS_REUPLOAD", message, transcript: null, report: null, lockedUntil: null, usage });
+  if (r && c.resubmits === 2) await d.notify(`⏳ ${SERVICE} ${orderNo(c.id)}: хэрэглэгч 2 удаа дахин оруулсан ч болохгүй байна (${PROBLEM[problem].short})`).catch(() => undefined);
 }
+
+/** Шинжилгээ бэлэн, нягтлагдаагүй хувилбар: дахин оролдоход төлсөн шинжилгээг дахин хийлгэхгүй */
+type DraftReport = VerifiedReport & { basis: "sale" | "work" | null };
+
+/** Энэ процесст ажиллаж буй ажлууд — устгахад AI дуудлагыг тасална (store тус бүрээр) */
+const controllers = new WeakMap<GereeStore, Map<string, AbortController>>();
+/** Дундуур нь тасарсан уншилтын бэлэн болсон багцууд */
+const readBatches = new WeakMap<GereeStore, Map<string, BatchMemo>>();
 
 /**
  * Нэг шалгалтыг ажиллуулна: унших → (файл устгах) → шинжлэх → баталгаажуулах → нягтлах → DONE.
- * Lease-ээр нэг удаа нэг л процесс; алдаа гарвал 1, 2 минутын дараа дахин, 3 дахь удаад FAILED.
+ * Lease-ээр нэг удаа нэг л процесс. Алдаа гарвал тайлан гартал дахин оролдоно (lib/geree/delivery.ts → onFailure).
  */
-/** Энэ процесст ажиллаж буй ажлууд — устгахад AI дуудлагыг тасална (store тус бүрээр) */
-const controllers = new WeakMap<GereeStore, Map<string, AbortController>>();
-
 export async function runJob(d: GereeDeps, id: string): Promise<void> {
   const c = await d.store.claim(id, RUNNABLE, "READING", LEASE_MS, d.now());
   if (!c) return;
@@ -406,26 +466,46 @@ export async function runJob(d: GereeDeps, id: string): Promise<void> {
   reg.set(id, ctl);
   const { signal } = ctl;
   let usage = c.usage ?? ZERO;
-  /** Lease сунгана. Шалгалт устгагдсан/өөрчлөгдсөн бол (өөр процесс ч байж болно) AI дуудлагыг тасална. */
-  const renew = async (status: CheckStatus): Promise<boolean> => {
-    const ok = !!(await d.store.updateIf(id, [status], { lockedUntil: later(d, LEASE_MS) }));
-    if (!ok) ctl.abort();
-    return ok;
+  /** Lease сунгана. Шалгалт устгагдсан, өөр процесс авсан бол AI дуудлагыг тасална. */
+  const renew = async (from: CheckStatus[]): Promise<boolean> => {
+    const r = await d.store.updateIf(id, from, { lockedUntil: later(d, LEASE_MS) });
+    const mine = !!r && r.attempts === c.attempts;
+    if (!mine) ctl.abort();
+    return mine;
   };
+  // Урт дуудлагын үед lease дуусахгүй; процесс унавал сунгалт зогсож, ~3 минутын дараа өөр процесс үргэлжлүүлнэ
+  const beat = setInterval(() => void renew(["READING", "ANALYZING"]).catch(() => undefined), HEARTBEAT_MS);
+  beat.unref?.();
+  const saved = c.report as DraftReport | null;
   try {
     let transcript = c.transcript;
     if (!transcript) {
       const files = await d.store.files(id);
       if (!files.length) return await needsReupload(d, c, "filesGone", usage, ["READING"]);
-      const t = await d.ai.transcribe(
-        files.map((f) => ({ mime: f.mime, bytes: f.bytes })),
-        { onBatch: async () => void (await renew("READING")), signal },
-      );
+      let memo = readBatches.get(d.store);
+      if (!memo) readBatches.set(d.store, (memo = new Map()));
+      const done: BatchMemo = memo.get(id) ?? new Map();
+      memo.set(id, done);
+      const t = await d.ai
+        .transcribe(
+          files.map((f) => ({ mime: f.mime, bytes: f.bytes })),
+          { onBatch: async () => void (await renew(["READING"])), signal, done },
+        )
+        .catch((e: unknown) => {
+          if (signal.aborted || !isFileProblem(e)) throw e;
+          usage = addUsage(usage, spentOf(e));
+          return null;
+        });
+      if (!t) {
+        memo.delete(id);
+        return await needsReupload(d, c, "unreadable", usage, ["READING"]);
+      }
+      memo.delete(id);
       usage = addUsage(usage, t.usage);
       const problem = transcriptProblem(t);
       if (problem) return await needsReupload(d, c, problem, usage, ["READING"]);
-      const saved = await d.store.updateIf(id, ["READING"], { transcript: t.pages, status: "ANALYZING", lockedUntil: later(d, LEASE_MS), usage });
-      if (!saved) return; // устгагдсан
+      const ok = await d.store.updateIf(id, ["READING"], { transcript: t.pages, status: "ANALYZING", lockedUntil: later(d, LEASE_MS), usage });
+      if (!ok) return; // устгагдсан
       await d.store.deleteFiles(id);
       transcript = t.pages;
     } else if (!(await d.store.updateIf(id, ["READING"], { status: "ANALYZING", lockedUntil: later(d, LEASE_MS) }))) {
@@ -435,38 +515,52 @@ export async function runJob(d: GereeDeps, id: string): Promise<void> {
     const segments = segmentTranscript(transcript);
     const wanted = d.relevant[c.type];
     const stored = await d.store.articles(wanted);
-    if (stored.length < wanted.length) throw new Error("LawLibraryIncomplete");
+    if (stored.length < wanted.length) throw jobError("LawLibraryIncomplete");
     // Хүчингүй болсон, хараахан мөрдөгдөөгүй хэсгийг AI-д, тайланд хуулийн заалт гэж өгөхгүй
     const articles = inForce(stored, d.now());
-    const a = await d.ai.analyze({ type: c.type, segments, articles, checklist: d.checklists[c.type], context: c.context ?? undefined, signal });
-    usage = addUsage(usage, a.usage);
-    if (!a.report.isContract) return await needsReupload(d, c, "notContract", usage, ["ANALYZING"]);
-
-    // Орон сууц захиалга: AI-ийн сонгосон бүлгийн зүйлсийг л үлдээнэ — нөгөө бүлгийн ишлэл хасагдана
-    const usable = articlesForBasis(c.type, a.report.apartmentBasis, articles);
-    let report = verifyReport(a.report, segments, usable);
+    let draft = saved;
+    if (!draft) {
+      const a = await d.ai.analyze({ type: c.type, segments, articles, checklist: d.checklists[c.type], context: c.context ?? undefined, signal });
+      usage = addUsage(usage, a.usage);
+      if (!a.report.isContract) return await needsReupload(d, c, "notContract", usage, ["ANALYZING"]);
+      // Орон сууц захиалга: AI-ийн сонгосон бүлгийн зүйлсийг л үлдээнэ — нөгөө бүлгийн ишлэл хасагдана
+      const basis = a.report.apartmentBasis ?? null;
+      draft = { ...verifyReport(a.report, segments, articlesForBasis(c.type, basis ?? undefined, articles)), basis };
+      if (!(await d.store.updateIf(id, ["ANALYZING"], { report: draft, usage, lockedUntil: later(d, LEASE_MS) }))) return; // устгагдсан
+    }
+    const { basis, ...verified } = draft;
     let decisions: ReviewDecision[] = [];
-    if (report.findings.length) {
-      if (!(await renew("ANALYZING"))) return; // устгагдсан — хянах дуудлагад мөнгө үрэхгүй
-      const r = await d.ai.review({ findings: report.findings, segments, articles: usable, signal });
-      usage = addUsage(usage, r.usage);
-      decisions = r.decisions;
+    if (verified.findings.length) {
+      try {
+        const r = await d.ai.review({ findings: verified.findings, segments, articles: articlesForBasis(c.type, basis ?? undefined, articles), signal });
+        usage = addUsage(usage, r.usage);
+        decisions = r.decisions;
+      } catch (e) {
+        // Нягтлагч дахиад л болохгүй бол тайланг барихгүй: эргэлзээтэй зүйлсийг applyReview хасна
+        const enough = saved && (e instanceof AiOutputError || c.attempts >= REVIEW_PATIENCE);
+        if (signal.aborted || !enough) throw e;
+        usage = addUsage(usage, spentOf(e));
+      }
     }
-    report = applyReview(report, decisions);
-    const done = await d.store.updateIf(id, ["ANALYZING"], { status: "DONE", report, doneAt: d.now(), lockedUntil: null, usage, error: null, message: null });
-    if (done && !done.test) await bumpSafe(d.stats, "geree:done", d.now());
+    const report = applyReview(verified, decisions);
+    const now = d.now();
+    const done = await d.store.updateIf(id, ["ANALYZING"], { status: "DONE", report, doneAt: now, deliveredAt: now, lockedUntil: null, usage, error: null, message: null });
+    if (done && !done.test) await bumpSafe(d.stats, "geree:done", now);
   } catch (e) {
-    if (signal.aborted) return; // устгагдсан — дуудлагыг санаатай тасалсан
-    if (e instanceof AiOutputError) usage = addUsage(usage, e.usage);
-    const error = errLabel(e);
-    console.warn(`[geree] job ${id} attempt ${c.attempts}: ${error}`);
-    if (c.attempts >= MAX_ATTEMPTS) {
-      const r = await d.store.updateIf(id, ["READING", "ANALYZING"], { status: "FAILED", message: FAILED_TECH, error, lockedUntil: null, usage, doneAt: d.now() });
-      if (r) await notifyFailed(d, id);
-    } else {
-      await d.store.updateIf(id, ["READING", "ANALYZING"], { error, usage, lockedUntil: later(d, BACKOFF_MS * c.attempts) });
-    }
+    if (signal.aborted) return; // устгагдсан, буцаагдсан — дуудлагыг санаатай тасалсан
+    usage = addUsage(usage, spentOf(e));
+    const f = onFailure(c, SERVICE, e, d.now());
+    console.warn(`[geree] job ${id} attempt ${c.attempts}: ${f.error}`);
+    const r = await d.store.updateIf(
+      id,
+      ["READING", "ANALYZING"],
+      f.stop
+        ? { status: "FAILED", message: FAILED_MESSAGE, error: f.error, aiFailures: f.aiFailures, lockedUntil: null, usage, doneAt: d.now() }
+        : { error: f.error, aiFailures: f.aiFailures, usage, lockedUntil: f.retryAt },
+    );
+    if (r && f.notice) await d.notify(f.notice).catch(() => undefined);
   } finally {
+    clearInterval(beat);
     if (reg.get(id) === ctl) reg.delete(id);
   }
 }
@@ -495,6 +589,23 @@ export async function jobsIdle(): Promise<void> {
   while (all.size) await Promise.allSettled([...all]);
 }
 
+// ───────────────────────── Дэвсгэр шалгалт ─────────────────────────
+
+/**
+ * Минут тутам (instrumentation.ts): хэн ч хуудас нээгээгүй байсан ч төлбөр орсныг мэдэж, дуусаагүй, гацсан, сервер
+ * дахин асахад тасарсан ажлыг үргэлжлүүлнэ.
+ */
+export async function sweep(d: GereeDeps): Promise<void> {
+  const now = d.now();
+  const until = Date.now() + PAY_POLL_BUDGET_MS;
+  for (const c of await d.store.listPayable(new Date(now.getTime() - PAY_WATCH_MS), 200)) {
+    if (Date.now() > until) break;
+    if (payCheckDue(c, now)) await refreshPayment(d, c).catch((e: unknown) => console.warn(`[geree] payment ${c.id}: ${errLabel(e)}`));
+  }
+  const room = MAX_PARALLEL - (inflight.get(d.store)?.size ?? 0);
+  if (room > 0) for (const c of await d.store.listRunnable(RUNNABLE, now, room)) kick(d, c.id);
+}
+
 // ───────────────────────── Цэвэрлэгээ ─────────────────────────
 
 const lastCleanup = new WeakMap<GereeStore, number>();
@@ -509,7 +620,7 @@ function maybeCleanup(d: GereeDeps): void {
 
 /**
  * 24 цагаас хуучин төлөгдөөгүйг EXPIRED (өмнө нь Wire-аас шалгана — төлөгдсөн бол ажиллуулна),
- * 30 хоногоос хуучин тайлан/текстийг устгана, гацсан ажлыг сэргээнэ, хуулийн санг шинэчилнэ.
+ * 30 хоногоос хуучин тайлан/текстийг устгана, хуулийн санг шинэчилнэ. Ажлыг `sweep` үргэлжлүүлнэ.
  */
 export async function cleanup(d: GereeDeps): Promise<{ expired: number; purged: number }> {
   const now = d.now();
@@ -523,8 +634,9 @@ export async function cleanup(d: GereeDeps): Promise<{ expired: number; purged: 
       } catch {
         continue; // Wire хүрэхгүй бол дараагийн удаа
       }
-      if (pi.status === "succeeded" && piMatches(pi, c)) {
-        await markPaid(d, c, now);
+      if (pi.status === "succeeded") {
+        if (piMatches(pi, c)) await markPaid(d, c, now);
+        else await flagMismatch(d, c);
         continue;
       }
       if (pi.status === "processing") continue;
@@ -535,12 +647,16 @@ export async function cleanup(d: GereeDeps): Promise<{ expired: number; purged: 
     }
   }
   for (const c of await d.store.listDoneOlderThan(new Date(now.getTime() - RETENTION_MS))) {
-    if (await d.store.updateIf(c.id, ["DONE", "FAILED"], { status: "DELETED", transcript: null, report: null, context: null, message: null })) {
+    const wiped = { transcript: null, report: null, context: null };
+    // Төлсөн ч тайлангаа аваагүй бол агуулгыг нь амласан хугацаандаа устгана, харин захиалга нь нээлттэй үлдэнэ
+    const patch: CheckPatch = isOwed(c)
+      ? { ...wiped, status: "NEEDS_REUPLOAD", message: PROBLEM.filesGone.ask, error: null, attempts: 0, aiFailures: 0 }
+      : { ...wiped, status: "DELETED", message: null };
+    if (await d.store.updateIf(c.id, ["DONE", "FAILED", "NEEDS_REUPLOAD"], patch)) {
       await d.store.deleteFiles(c.id);
       purged += 1;
     }
   }
-  for (const c of await d.store.listRecent(100)) if (isRunnable(c, now)) kick(d, c.id);
   if (d.fetchHtml) void maybeAutoSync({ store: d.store, fetchHtml: d.fetchHtml, now: d.now, notify: d.notify });
   return { expired, purged };
 }

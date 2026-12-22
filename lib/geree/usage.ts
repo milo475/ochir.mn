@@ -18,7 +18,11 @@ interface ModelPrice {
 /** $ / сая токен. cacheWrite — 5 минутын кэш (кодод зөвхөн үүнийг хэрэглэдэг) */
 const OPUS: ModelPrice = { input: 4, output: 20, cacheWrite: 5, cacheRead: 0.2 };
 const SONNET: ModelPrice = { input: 2, output: 10, cacheWrite: 2.5, cacheRead: 0.1 };
+/** Нөөц загварууд (lib/geree/ai.ts → FALLBACK_MODELS) */
+const OPUS_PREV: ModelPrice = { input: 5, output: 25, cacheWrite: 6.25, cacheRead: 0.5 };
 const PRICES = new Map<string, ModelPrice>([
+  ["claude-opus-5", OPUS_PREV],
+  ["claude-opus-4-8", OPUS_PREV],
   ["claude-opus-5-5", OPUS],
   ["claude-opus-5-6", OPUS],
   ["claude-sonnet-5-5", SONNET],

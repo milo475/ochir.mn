@@ -49,10 +49,15 @@ export interface ReviewDecision {
   recommendation?: string;
 }
 
+export type BatchMemo = Map<number, Pick<TranscribeResult, "language" | "isContract"> & { pages: { page: number; text: string }[] }>;
+
 /** `signal` — шалгалт устгагдвал ажиллаж буй дуудлагыг тасалж, дараагийнхыг эхлүүлэхгүй (зардал хэмнэнэ) */
 export interface GereeAi {
-  /** `onBatch` — багц бүрийн дараа (ажлын lease сунгахад) */
-  transcribe(files: AiFile[], opts?: { onBatch?: () => Promise<void>; signal?: AbortSignal }): Promise<TranscribeResult>;
+  /**
+   * `onBatch` — багц бүрийн дараа (ажлын lease сунгахад). `done` — уншсан багцууд: дундуур нь тасарвал дараагийн
+   * оролдлогод дахин уншуулж (төлж) байхгүйн тулд дуудагч хадгалж байгаад буцааж өгнө.
+   */
+  transcribe(files: AiFile[], opts?: { onBatch?: () => Promise<void>; signal?: AbortSignal; done?: BatchMemo }): Promise<TranscribeResult>;
   /** `context` — шалгахаас өмнөх асуултын хариу (хаалга 1): шинжилгээг хүний тал, санаа зовнил руу төвлөрүүлнэ */
   analyze(i: { type: ContractType; segments: Segment[]; articles: LawArticleData[]; checklist: string[]; context?: CheckContext; signal?: AbortSignal }): Promise<{ report: RawReport; usage: Usage }>;
   review(i: { findings: VerifiedFinding[]; segments: Segment[]; articles: LawArticleData[]; signal?: AbortSignal }): Promise<{ decisions: ReviewDecision[]; usage: Usage }>;
@@ -68,6 +73,27 @@ export class AiOutputError extends Error {
     this.name = "AiOutputError";
   }
 }
+
+const hasUsage = (u: Usage) => u.inputTokens > 0 || u.outputTokens > 0;
+
+/** Алдаа гарахаас өмнө нэгэнт зарцуулсан токен — захиалгын «AI зардал» дутуу гарахгүй */
+export function spentOf(e: unknown): Usage {
+  if (e instanceof AiOutputError) return e.usage;
+  return (e instanceof Error && (e as { spent?: Usage }).spent) || ZERO;
+}
+
+function withSpent(e: unknown, before: Usage): unknown {
+  if (e instanceof AiOutputError) return new AiOutputError(e.message, addUsage(before, e.usage));
+  if (e instanceof Error && hasUsage(before)) Object.assign(e, { spent: addUsage(before, spentOf(e)) });
+  return e;
+}
+
+/**
+ * Үндсэн загвар татгалзвал (stop_reason "refusal") ижил хүсэлтэд дахин татгалзах нь элбэг, загвар хаагдвал (404)
+ * дахин оролдоод нэмэргүй — энэ дарааллаар нөөц загварт шилжинэ. Төлсөн хүн бичгээ авах ёстой.
+ * Зөвшөөрөгдсөн хосууд: platform.claude.com → refusals and fallback, 2026-12-23-нд шалгасан.
+ */
+export const FALLBACK_MODELS = ["claude-opus-5", "claude-opus-4-8"];
 
 /** @anthropic-ai/sdk-ийн хэрэглэдэг хэсэг (тестэд stub) */
 export interface AnthropicLike {
@@ -116,30 +142,44 @@ export function anthropicClient(apiKey: string): AnthropicLike {
   return new Anthropic({ apiKey, maxRetries: 2, timeout: 10 * 60_000 }) as unknown as AnthropicLike;
 }
 
-/** Нэг хүсэлт → JSON → zod. Буруу бол нэг удаа дахин (max_tokens-д тасарвал 2 дахин их). */
+/** Нэг хүсэлт → JSON → zod. Буруу бол нэг удаа дахин (max_tokens-д тасарвал 2 дахин их), татгалзвал нөөц загвараар. */
 export function jsonCaller(client: AnthropicLike, model: string): JsonCall {
   return async function callJson<S extends z.ZodTypeAny>(x: JsonCallArgs<S>): Promise<{ data: z.output<S>; usage: Usage }> {
     let usage = ZERO;
     let maxTokens = x.maxTokens;
     let last = "";
-    for (let attempt = 0; attempt < 2; attempt++) {
+    const models = [model, ...FALLBACK_MODELS.filter((m) => m !== model)];
+    let using = 0;
+    for (let rejected = 0; rejected < 2; ) {
       x.signal?.throwIfAborted();
-      const msg = await client.messages
-        .stream(
-          {
-            model,
-            max_tokens: maxTokens,
-            system: x.system,
-            messages: [{ role: "user", content: x.content }],
-            output_config: { effort: x.effort, format: { type: "json_schema", schema: x.schema } },
-          },
-          { signal: x.signal },
-        )
-        .finalMessage();
+      const current = models[using]!;
+      let msg: Awaited<ReturnType<ReturnType<AnthropicLike["messages"]["stream"]>["finalMessage"]>>;
+      try {
+        msg = await client.messages
+          .stream(
+            {
+              model: current,
+              max_tokens: maxTokens,
+              system: x.system,
+              messages: [{ role: "user", content: x.content }],
+              // Opus 4.8 талбаргүй бол бодохгүй ажилладаг; бусдад нь анхнаасаа асаалттай
+              ...(current === "claude-opus-4-8" ? { thinking: { type: "adaptive" } } : {}),
+              output_config: { effort: x.effort, format: { type: "json_schema", schema: x.schema } },
+            },
+            { signal: x.signal },
+          )
+          .finalMessage();
+      } catch (e) {
+        if ((e as { status?: unknown } | null)?.status === 404 && using < models.length - 1) {
+          using += 1;
+          continue;
+        }
+        throw withSpent(e, usage);
+      }
       const u = msg.usage;
       const cacheWrite = u.cache_creation_input_tokens ?? 0;
       const cacheRead = u.cache_read_input_tokens ?? 0;
-      const costUsd = callCostUsd(model, { input: u.input_tokens, output: u.output_tokens, cacheWrite, cacheRead });
+      const costUsd = callCostUsd(current, { input: u.input_tokens, output: u.output_tokens, cacheWrite, cacheRead });
       usage = addUsage(usage, {
         inputTokens: u.input_tokens + cacheWrite + cacheRead,
         outputTokens: u.output_tokens,
@@ -148,10 +188,13 @@ export function jsonCaller(client: AnthropicLike, model: string): JsonCall {
       if (msg.stop_reason === "max_tokens") {
         last = "max_tokens";
         maxTokens = Math.min(maxTokens * 2, MAX_TOKENS_CAP);
+        rejected += 1;
         continue;
       }
       if (msg.stop_reason === "refusal") {
         last = "refusal";
+        if (using === models.length - 1) break;
+        using += 1;
         continue;
       }
       const text = msg.content
@@ -163,16 +206,19 @@ export function jsonCaller(client: AnthropicLike, model: string): JsonCall {
         json = JSON.parse(text);
       } catch {
         last = "bad_json";
+        rejected += 1;
         continue;
       }
       const parsed = x.zod.safeParse(json);
       if (!parsed.success) {
         last = "bad_shape";
+        rejected += 1;
         continue;
       }
       const problem = x.check?.(parsed.data) ?? null;
       if (problem) {
         last = problem;
+        rejected += 1;
         continue;
       }
       return { data: parsed.data, usage };
@@ -223,9 +269,10 @@ export function anthropicAi(o: { apiKey: string; model: string; client?: Anthrop
       const pages: TranscriptPage[] = [];
       let mnPages = 0;
       let isContract = false;
-      for (const b of await batches(files)) {
+      for (const [i, b] of (await batches(files)).entries()) {
         opts?.signal?.throwIfAborted();
-        const r = await callJson({
+        const hit = opts?.done?.get(i);
+        const r = hit ? { data: hit, usage: ZERO } : await callJson({
           system: TRANSCRIBE_SYSTEM,
           content: [...b.blocks, { type: "text", text: `Transcribe these ${b.pages} page(s).` }],
           schema: TRANSCRIPT_SCHEMA,
@@ -234,7 +281,10 @@ export function anthropicAi(o: { apiKey: string; model: string; client?: Anthrop
           effort: "medium",
           check: (v) => (v.pages.length === b.pages ? null : "page_count"),
           signal: opts?.signal,
+        }).catch((e: unknown) => {
+          throw withSpent(e, usage);
         });
+        opts?.done?.set(i, r.data);
         usage = addUsage(usage, r.usage);
         const sorted = [...r.data.pages].sort((a, c) => a.page - c.page);
         for (const p of sorted) {

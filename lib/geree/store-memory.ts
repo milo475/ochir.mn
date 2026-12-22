@@ -1,3 +1,4 @@
+import { PAYMENT_MISMATCH } from "@/lib/geree/store";
 import type {
   CheckPatch,
   CheckRecord,
@@ -48,6 +49,10 @@ export function memoryStore(clock: () => Date = () => new Date()): GereeStore {
         createdAt: now,
         updatedAt: now,
         doneAt: null,
+        aiFailures: 0,
+        resubmits: 0,
+        deliveredAt: null,
+        refundedAt: null,
       };
       checks.set(i.id, rec);
       files.set(i.id, copy(i.files));
@@ -96,13 +101,39 @@ export function memoryStore(clock: () => Date = () => new Date()): GereeStore {
       return [...checks.values()].filter((c) => c.status === "AWAITING_PAYMENT" && c.createdAt < t).map(copy);
     },
     async listDoneOlderThan(t) {
-      return [...checks.values()].filter((c) => (c.status === "DONE" || c.status === "FAILED") && c.doneAt !== null && c.doneAt < t).map(copy);
+      return [...checks.values()].filter((c) => ((c.status === "DONE" || c.status === "FAILED") && c.doneAt !== null && c.doneAt < t) || (c.status === "NEEDS_REUPLOAD" && c.updatedAt < t)).map(copy);
     },
     async listRecent(limit) {
       return [...checks.values()]
         .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
         .slice(0, limit)
         .map((c) => ({ ...copy(c), transcript: null, report: null, context: null }));
+    },
+    async listRunnable(from, now, limit) {
+      return [...checks.values()]
+        .filter((c) => from.includes(c.status) && (!c.lockedUntil || c.lockedUntil < now))
+        .sort((a, b) => (a.paidAt ?? a.createdAt).getTime() - (b.paidAt ?? b.createdAt).getTime())
+        .slice(0, limit)
+        .map(copy);
+    },
+    async listPayable(since, limit) {
+      return [...checks.values()]
+        .filter((c) => !c.paidAt && c.wirePaymentId && (c.status === "AWAITING_PAYMENT" || c.status === "EXPIRED" || c.status === "DELETED") && c.createdAt >= since)
+        .sort((a, b) => (a.wireCheckedAt?.getTime() ?? 0) - (b.wireCheckedAt?.getTime() ?? 0))
+        .slice(0, limit)
+        .map((c) => ({ ...copy(c), transcript: null, report: null, context: null }));
+    },
+    async listOwed(limit) {
+      return [...checks.values()]
+        .filter((c) => !c.test && ((c.paidAt && !c.deliveredAt && !c.refundedAt && c.status !== "DONE" && c.status !== "DELETED") || (!c.paidAt && c.error === PAYMENT_MISMATCH)))
+        .sort((a, b) => (a.paidAt ?? a.createdAt).getTime() - (b.paidAt ?? b.createdAt).getTime())
+        .slice(0, limit)
+        .map((c) => ({ ...copy(c), transcript: null, report: null, context: null }));
+    },
+    async listPaid(since) {
+      return [...checks.values()]
+        .filter((c) => c.paidAt && c.paidAt >= since)
+        .map((c) => copy({ id: c.id, paidAt: c.paidAt!, priceMnt: c.priceMnt, usage: c.usage, refundedAt: c.refundedAt, test: c.test }));
     },
     async replaceLaw(code, meta, list) {
       for (const [id, a] of articles) if (a.lawCode === code) articles.delete(id);

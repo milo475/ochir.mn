@@ -110,7 +110,7 @@ describe("хаалга 2 — үйлчилгээ", () => {
     expect(r.contract?.dropped.conflicts).toBeGreaterThan(0);
   });
 
-  it("уншигдахгүй → NEEDS_REUPLOAD (файл устна) → дахин оруулах → DONE; дахин бүтэлгүйтвэл FAILED", async () => {
+  it("уншигдахгүй → NEEDS_REUPLOAD (файл устна) → дахин оруулах → DONE; дахин бүтэлгүйтсэн ч нээлттэй", async () => {
     const ok = await setup({ contractAi: unreadable });
     const a = await createComplaint(ok.d, { input: signed, files: [jpg(0)], pageCount: 1, test: true });
     await jobsIdle();
@@ -130,9 +130,39 @@ describe("хаалга 2 — үйлчилгээ", () => {
     await reuploadComplaint(bad.d, b.token, [jpg(3)], 1);
     await jobsIdle();
     v = (await viewByToken(bad.d, b.token))!;
-    expect(v.status).toBe("FAILED");
-    expect(v.message).toMatch(/буцаалгах/);
+    expect(v).toMatchObject({ status: "NEEDS_REUPLOAD", reuploadAvailable: true });
+    bad.d.contractAi = { transcribe: fakeAi().transcribe, review: fakeAi().review };
+    await reuploadComplaint(bad.d, b.token, [jpg(4)], 1);
+    await jobsIdle();
+    expect((await viewByToken(bad.d, b.token))!.status).toBe("DONE");
     await expect(reuploadComplaint(bad.d, b.token, [jpg(4)], 1)).rejects.toBeInstanceOf(GomdolError);
+  });
+
+  it("үнэгүй дахин илгээх тоо 10-аар хязгаарлагдана — дараа нь холбогдож шийднэ, захиалга нээлттэй хэвээр", async () => {
+    const s = await setup({ contractAi: unreadable });
+    const c = await createComplaint(s.d, { input: signed, files: [jpg(0)], pageCount: 1, test: true });
+    await jobsIdle();
+    for (let i = 0; i < 10; i++) {
+      await reuploadComplaint(s.d, c.token, [jpg(i)], 1);
+      await jobsIdle();
+    }
+    expect((await viewByToken(s.d, c.token))!).toMatchObject({ status: "NEEDS_REUPLOAD", reuploadAvailable: false });
+    await expect(reuploadComplaint(s.d, c.token, [jpg(1)], 1)).rejects.toBeInstanceOf(GomdolError);
+  });
+
+  it("зөрчлийг нягтлагч унтарсан ч бичиг гарна: гурав дахь оролдлогод нягтлагдаагүй зөрчлийг хасаад өгнө", async () => {
+    const s = await setup({ contractAi: { review: async () => Promise.reject(Object.assign(new Error("x"), { status: 500 })) } });
+    const c = await createComplaint(s.d, { input: { ...signed, answers: { ...signed.answers, problem: "ТЕСТ_ЗӨРЧИЛ барьцааг буцаахгүй байна" } }, files: [jpg(0)], pageCount: 1, test: true });
+    await jobsIdle();
+    for (let i = 0; i < 2; i++) {
+      s.advance(31 * 60_000);
+      await runJob(s.d, c.id);
+    }
+    const v = (await viewByToken(s.d, c.token))!;
+    expect(v.status).toBe("DONE");
+    const r = v.result as ComplaintResultV2;
+    expect(r.contract!.conflicts).toEqual([]);
+    expect(r.contract!.dropped.conflicts).toBeGreaterThan(0);
   });
 
   it("засвар: transcript хадгалагдана, дахин уншихгүй; хаалга солигдохгүй", async () => {

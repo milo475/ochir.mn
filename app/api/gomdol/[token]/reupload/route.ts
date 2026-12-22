@@ -6,7 +6,7 @@ import { CLOSED, errorResponse, json } from "../../http";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** «Гэрээ хийсэн»: гэрээ уншигдаагүй (NEEDS_REUPLOAD) үед нэг удаа дахин оруулах — multipart `files` */
+/** «Гэрээ хийсэн»: гэрээ уншигдаагүй (NEEDS_REUPLOAD) үед дахин оруулах — multipart `files` */
 export async function POST(req: Request, { params }: { params: { token: string } }) {
   const d = getGomdolDeps();
   if (!d.configured) return json({ error: CLOSED }, 503);

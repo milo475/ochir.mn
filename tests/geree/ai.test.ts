@@ -1,9 +1,10 @@
 import { PDFDocument } from "pdf-lib";
 import { describe, expect, it } from "vitest";
-import { AiOutputError, anthropicAi, fakeAi, type AnthropicLike } from "@/lib/geree/ai";
+import { AiOutputError, anthropicAi, fakeAi, spentOf, type AnthropicLike, type BatchMemo } from "@/lib/geree/ai";
 import { pdfPageCount, splitPdf } from "@/lib/geree/pdf";
 import { reportZ } from "@/lib/geree/prompts";
 import type { LawArticleData, Segment, VerifiedFinding } from "@/lib/geree/types";
+import { callCostUsd } from "@/lib/geree/usage";
 
 type Body = Record<string, unknown> & { max_tokens: number; messages: Array<{ role: string; content: Array<Record<string, unknown>> }> };
 type Reply = { text: string; stop?: string };
@@ -37,7 +38,8 @@ function stubClient(reply: (body: Body, n: number) => Reply | Promise<Reply>) {
 }
 
 const blocks = (b: Body) => b.messages[0]!.content;
-const ai = (client: AnthropicLike) => anthropicAi({ apiKey: "k", model: "claude-opus-5-5", client });
+const MODEL = "claude-opus-5-5";
+const ai = (client: AnthropicLike) => anthropicAi({ apiKey: "k", model: MODEL, client });
 
 const article = (id: string, title: string, paras: [string, string][]): LawArticleData => ({
   id,
@@ -116,6 +118,29 @@ describe("anthropicAi.analyze", () => {
     expect(s.calls).toHaveLength(2);
   });
 
+  it("загвар татгалзвал нөөц загвараар дахин асууна, өртгийг хариулсан загвараар нь тооцно", async () => {
+    const s = stubClient((_b, n) => (n === 1 ? { text: "", stop: "refusal" } : { text: JSON.stringify(REPORT) }));
+    const r = await ai(s.client).analyze({ type: "rental", segments: SEGS, articles: ARTS, checklist: [] });
+    expect(s.calls.map((c) => c.model)).toEqual([MODEL, "claude-opus-5"]);
+    expect(r.report.findings).toHaveLength(1);
+    const one = (m: string) => callCostUsd(m, { input: 100, output: 10, cacheWrite: 5, cacheRead: 0 })!;
+    expect(r.usage.costUsd).toBeCloseTo(one(MODEL) + one("claude-opus-5"), 10);
+  });
+
+  it("загвар байхгүй болсон (404) бол нөөц загвараар үргэлжлүүлнэ; бусад алдааг дамжуулна", async () => {
+    const gone = stubClient((_b, n) => {
+      if (n === 1) throw Object.assign(new Error("model: not found"), { status: 404 });
+      return { text: JSON.stringify(REPORT) };
+    });
+    await ai(gone.client).analyze({ type: "rental", segments: SEGS, articles: ARTS, checklist: [] });
+    expect(gone.calls.map((c) => c.model)).toEqual([MODEL, "claude-opus-5"]);
+    const down = stubClient(() => {
+      throw Object.assign(new Error("overloaded"), { status: 529 });
+    });
+    await expect(ai(down.client).analyze({ type: "rental", segments: SEGS, articles: ARTS, checklist: [] })).rejects.toMatchObject({ status: 529 });
+    expect(down.calls).toHaveLength(1);
+  });
+
   it("max_tokens-д тасарвал илүү max_tokens-оор дахин", async () => {
     const s = stubClient((_b, n) => (n === 1 ? { text: JSON.stringify(REPORT).slice(0, 50), stop: "max_tokens" } : { text: JSON.stringify(REPORT) }));
     const r = await ai(s.client).analyze({ type: "rental", segments: SEGS, articles: ARTS, checklist: [] });
@@ -125,6 +150,28 @@ describe("anthropicAi.analyze", () => {
 });
 
 describe("anthropicAi.transcribe", () => {
+  // 12 зураг = 3 багц. Гурав дахь дээр нь сүлжээ тасарвал эхний хоёрыг дахин төлж уншуулахгүй
+  it("дундуур нь тасарвал бэлэн багцыг дахин уншуулахгүй, зарцуулсныг нь алдаагүй", async () => {
+    let down = true;
+    const s = stubClient((b, n) => {
+      if (n === 3 && down) throw Object.assign(new Error("overloaded"), { status: 529 });
+      const imgs = blocks(b).filter((x) => x.type === "image").length;
+      return { text: JSON.stringify({ language: "mn", isContract: true, pages: Array.from({ length: imgs }, (_, i) => ({ page: i + 1, text: `дуудлага ${n} хуудас ${i + 1}` })) }) };
+    });
+    const files = Array.from({ length: 12 }, (_, i) => ({ mime: "image/jpeg" as const, bytes: new Uint8Array([0xff, 0xd8, i]) }));
+    const done: BatchMemo = new Map();
+    const e = await ai(s.client).transcribe(files, { done }).catch((x: unknown) => x);
+    expect(e).toMatchObject({ status: 529 });
+    expect(spentOf(e)).toMatchObject({ inputTokens: 210, outputTokens: 20 });
+    down = false;
+    const r = await ai(s.client).transcribe(files, { done });
+    expect(s.calls).toHaveLength(4);
+    expect(r.pages).toHaveLength(12);
+    expect(r.pages.map((p) => p.page)).toEqual(Array.from({ length: 12 }, (_, i) => i + 1));
+    expect(r.usage).toMatchObject({ inputTokens: 105, outputTokens: 10 });
+  });
+
+
   // Шалгалт устгагдвал (signal) ажиллаж буй дуудлага тасарч, дараагийн багцыг илгээхгүй — зардал хэмнэнэ
   it("signal-ыг stream-д дамжуулна; тасарсны дараа дараагийн багцыг илгээхгүй", async () => {
     const ctl = new AbortController();

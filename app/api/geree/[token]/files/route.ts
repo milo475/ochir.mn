@@ -6,7 +6,7 @@ import { errorResponse, json } from "../../http";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** Дахин оруулах (нэг удаа, нэмэлт төлбөргүй) */
+/** Дахин оруулах (нэмэлт төлбөргүй) */
 export async function POST(req: Request, { params }: { params: { token: string } }) {
   let form: FormData;
   try {

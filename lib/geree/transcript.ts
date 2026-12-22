@@ -27,9 +27,6 @@ export const PROBLEM: Record<Problem, { ask: string; short: string }> = {
     short: "файл устсан",
   },
 };
-export const failedAfterReupload = (p: Problem) =>
-  `Дахин оруулсан хуудсуудыг ч шалгаж чадсангүй (${PROBLEM[p].short}). Төлбөрөө буцаалгахын тулд бидэнтэй холбогдоно уу.`;
-
 export function transcriptProblem(t: TranscribeResult): Problem | null {
   if (t.language !== "mn") return "language";
   if (!t.isContract) return "notContract";

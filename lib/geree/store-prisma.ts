@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import type { CheckContext } from "@/lib/geree/context";
 import type { ContractCheck, PrismaClient } from "@prisma/client";
 import { lawSource } from "@/lib/geree/laws/sources";
+import { PAYMENT_MISMATCH } from "@/lib/geree/store";
 import type {
   CheckPatch,
   CheckRecord,
@@ -50,6 +51,10 @@ function toRecord(c: ContractCheck): CheckRecord {
     createdAt: c.createdAt,
     updatedAt: c.updatedAt,
     doneAt: c.doneAt,
+    aiFailures: c.aiFailures,
+    resubmits: c.resubmits,
+    deliveredAt: c.deliveredAt,
+    refundedAt: c.refundedAt,
   };
 }
 
@@ -130,7 +135,7 @@ function storeFor(prisma: PrismaClient): GereeStore {
       return rows.map(toRecord);
     },
     async listDoneOlderThan(t) {
-      const rows = await prisma.contractCheck.findMany({ where: { status: { in: ["DONE", "FAILED"] }, doneAt: { lt: t } }, take: 200 });
+      const rows = await prisma.contractCheck.findMany({ where: { OR: [{ status: { in: ["DONE", "FAILED"] }, doneAt: { lt: t } }, { status: "NEEDS_REUPLOAD", updatedAt: { lt: t } }] }, take: 200 });
       return rows.map(toRecord);
     },
     async listRecent(limit) {
@@ -140,6 +145,45 @@ function storeFor(prisma: PrismaClient): GereeStore {
         omit: { transcript: true, report: true, context: true },
       });
       return rows.map((r) => toRecord({ ...r, transcript: null, report: null, context: null } as ContractCheck));
+    },
+    async listRunnable(from, now, limit) {
+      const rows = await prisma.contractCheck.findMany({
+        where: { status: { in: from }, OR: [{ lockedUntil: null }, { lockedUntil: { lt: now } }] },
+        orderBy: [{ paidAt: "asc" }, { createdAt: "asc" }],
+        take: limit,
+      });
+      return rows.map(toRecord);
+    },
+    async listPayable(since, limit) {
+      const rows = await prisma.contractCheck.findMany({
+        where: { paidAt: null, wirePaymentId: { not: null }, status: { in: ["AWAITING_PAYMENT", "EXPIRED", "DELETED"] }, createdAt: { gte: since } },
+        orderBy: { wireCheckedAt: { sort: "asc", nulls: "first" } },
+        take: limit,
+        omit: { transcript: true, report: true, context: true },
+      });
+      return rows.map((r) => toRecord({ ...r, transcript: null, report: null, context: null } as ContractCheck));
+    },
+    async listOwed(limit) {
+      const rows = await prisma.contractCheck.findMany({
+        where: {
+          test: false,
+          OR: [
+            { paidAt: { not: null }, deliveredAt: null, refundedAt: null, status: { notIn: ["DONE", "DELETED"] } },
+            { paidAt: null, error: PAYMENT_MISMATCH },
+          ],
+        },
+        orderBy: [{ paidAt: "asc" }, { createdAt: "asc" }],
+        take: limit,
+        omit: { transcript: true, report: true, context: true },
+      });
+      return rows.map((r) => toRecord({ ...r, transcript: null, report: null, context: null } as ContractCheck));
+    },
+    async listPaid(since) {
+      const rows = await prisma.contractCheck.findMany({
+        where: { paidAt: { gte: since } },
+        select: { id: true, paidAt: true, priceMnt: true, usage: true, refundedAt: true, test: true },
+      });
+      return rows.map((r) => ({ ...r, paidAt: r.paidAt!, usage: (r.usage as unknown as Usage | null) ?? null }));
     },
     async replaceLaw(code, meta, list) {
       await prisma.$transaction([
@@ -230,6 +274,10 @@ export function prismaStore(source: PrismaClient | (() => Promise<PrismaClient>)
     listUnpaidOlderThan: m("listUnpaidOlderThan"),
     listDoneOlderThan: m("listDoneOlderThan"),
     listRecent: m("listRecent"),
+    listRunnable: m("listRunnable"),
+    listPayable: m("listPayable"),
+    listOwed: m("listOwed"),
+    listPaid: m("listPaid"),
     replaceLaw: m("replaceLaw"),
     lawSources: m("lawSources"),
     articles: m("articles"),

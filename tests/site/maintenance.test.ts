@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MAINTENANCE_EVERY_MS, MAINTENANCE_FIRST_MS, startMaintenance } from "@/lib/maintenance";
+import { readFileSync } from "node:fs";
+import { MAINTENANCE_EVERY_MS, MAINTENANCE_FIRST_MS, SWEEP, startMaintenance } from "@/lib/maintenance";
 
 describe("Цагийн хуваарьт цэвэрлэгээ (хүн хуудас нээхээс үл хамаарна)", () => {
   beforeEach(() => vi.useFakeTimers());
@@ -47,5 +48,21 @@ describe("Цагийн хуваарьт цэвэрлэгээ (хүн хууда�
     await vi.advanceTimersByTimeAsync(MAINTENANCE_EVERY_MS);
     expect(slow).toHaveBeenCalledTimes(2);
     stop();
+  });
+
+  it("төлбөр, гацсан ажлын шалгалт минут тутам, асмагц хэдхэн секундийн дараа", async () => {
+    expect(SWEEP.everyMs).toBeLessThanOrEqual(60_000);
+    expect(SWEEP.firstMs).toBeLessThanOrEqual(10_000);
+    const run = vi.fn(async () => undefined);
+    const stop = startMaintenance([{ name: "sweep", run }], SWEEP);
+    await vi.advanceTimersByTimeAsync(SWEEP.firstMs);
+    expect(run).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(SWEEP.everyMs * 5);
+    expect(run).toHaveBeenCalledTimes(6);
+    stop();
+    // Сервер асахад хоёр үйлчилгээ хоёулаа энэ хуваарьтай
+    const src = readFileSync(new URL("../../instrumentation.ts", import.meta.url), "utf8");
+    expect(src).toMatch(/gomdol\.sweep\(/);
+    expect(src).toMatch(/geree\.sweep\(/);
   });
 });

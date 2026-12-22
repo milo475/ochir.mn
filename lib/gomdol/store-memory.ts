@@ -1,4 +1,4 @@
-import type { StoredFile } from "@/lib/geree/store";
+import { PAYMENT_MISMATCH, type StoredFile } from "@/lib/geree/store";
 import type { ComplaintPatch, ComplaintRecord, CreateComplaintInput, GomdolStore } from "@/lib/gomdol/store";
 
 const ENDED = new Set(["DONE", "FAILED", "NEEDS_REVISION", "NEEDS_REUPLOAD"]);
@@ -42,6 +42,11 @@ export function memoryGomdolStore(clock: () => Date = () => new Date()): GomdolS
         createdAt: now,
         updatedAt: now,
         doneAt: null,
+        aiFailures: 0,
+        resubmits: 0,
+        deliveredAt: null,
+        refundedAt: null,
+        pendingInput: null,
       };
       rows.set(i.id, rec);
       files.set(i.id, copy(i.files ?? []));
@@ -86,7 +91,33 @@ export function memoryGomdolStore(clock: () => Date = () => new Date()): GomdolS
       return [...rows.values()]
         .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
         .slice(0, limit)
-        .map((c) => ({ ...copy(c), input: null, result: null, transcript: null }));
+        .map((c) => ({ ...copy(c), input: null, pendingInput: null, result: null, transcript: null }));
+    },
+    async listRunnable(from, now, limit) {
+      return [...rows.values()]
+        .filter((c) => from.includes(c.status) && (!c.lockedUntil || c.lockedUntil < now))
+        .sort((a, b) => (a.paidAt ?? a.createdAt).getTime() - (b.paidAt ?? b.createdAt).getTime())
+        .slice(0, limit)
+        .map(copy);
+    },
+    async listPayable(since, limit) {
+      return [...rows.values()]
+        .filter((c) => !c.paidAt && c.wirePaymentId && (c.status === "AWAITING_PAYMENT" || c.status === "EXPIRED" || c.status === "DELETED") && c.createdAt >= since)
+        .sort((a, b) => (a.wireCheckedAt?.getTime() ?? 0) - (b.wireCheckedAt?.getTime() ?? 0))
+        .slice(0, limit)
+        .map((c) => ({ ...copy(c), input: null, pendingInput: null, result: null, transcript: null }));
+    },
+    async listOwed(limit) {
+      return [...rows.values()]
+        .filter((c) => !c.test && ((c.paidAt && !c.deliveredAt && !c.refundedAt && c.status !== "DONE" && c.status !== "DELETED") || (!c.paidAt && c.error === PAYMENT_MISMATCH)))
+        .sort((a, b) => (a.paidAt ?? a.createdAt).getTime() - (b.paidAt ?? b.createdAt).getTime())
+        .slice(0, limit)
+        .map((c) => ({ ...copy(c), input: null, pendingInput: null, result: null, transcript: null }));
+    },
+    async listPaid(since) {
+      return [...rows.values()]
+        .filter((c) => c.paidAt && c.paidAt >= since)
+        .map((c) => copy({ id: c.id, paidAt: c.paidAt!, priceMnt: c.priceMnt, usage: c.usage, refundedAt: c.refundedAt, test: c.test, door: c.door }));
     },
     async files(id) {
       return copy(files.get(id) ?? []);

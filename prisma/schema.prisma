@@ -59,9 +59,18 @@ model ContractCheck {
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
   doneAt        DateTime?
+  /// AI-ийн ашиглах боломжгүй хариуны тоо (lib/geree/delivery.ts)
+  aiFailures    Int            @default(0)
+  /// Хэрэглэгч үнэгүй дахин илгээсэн тоо
+  resubmits     Int            @default(0)
+  /// Бичиг анх гарсан үе — үүнээс хойш төлбөр буцаахгүй
+  deliveredAt   DateTime?
+  /// Эзэн «Буцаасан» гэж тэмдэглэсэн үе (зөвхөн бичиг гараагүй захиалгад)
+  refundedAt    DateTime?
   files         ContractFile[]
 
   @@index([status, createdAt])
+  @@index([paidAt])
 }
 
 /// Гэрээний зураг/PDF — уншилт дуусмагц устгана
@@ -131,9 +140,20 @@ model Complaint {
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
   doneAt        DateTime?
+  /// AI-ийн ашиглах боломжгүй хариуны тоо (lib/geree/delivery.ts)
+  aiFailures    Int            @default(0)
+  /// Хэрэглэгч үнэгүй дахин илгээсэн тоо
+  resubmits     Int            @default(0)
+  /// Бичиг анх гарсан үе — үүнээс хойш төлбөр буцаахгүй
+  deliveredAt   DateTime?
+  /// Эзэн «Буцаасан» гэж тэмдэглэсэн үе (зөвхөн бичиг гараагүй захиалгад)
+  refundedAt    DateTime?
+  /// Бэлэн бичгийг дахин бичүүлэхээр ирсэн шинэ хариулт — амжилттай болтол өмнөх бичиг хэвээр
+  pendingInput  Json?
   files         ComplaintFile[]
 
   @@index([status, createdAt])
+  @@index([paidAt])
 }
 
 /// «Гэрээ хийсэн» хаалганы гэрээний зураг/PDF — уншилт дуусмагц устгана

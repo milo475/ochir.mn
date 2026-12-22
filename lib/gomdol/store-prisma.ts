@@ -1,6 +1,6 @@
 import { Prisma } from "@prisma/client";
 import type { Complaint, PrismaClient } from "@prisma/client";
-import type { StoredFile, StoredMime } from "@/lib/geree/store";
+import { PAYMENT_MISMATCH, type StoredFile, type StoredMime } from "@/lib/geree/store";
 import type { TranscriptPage, Usage } from "@/lib/geree/types";
 import type { ComplaintPatch, ComplaintRecord, GomdolStore } from "@/lib/gomdol/store";
 import type { ComplaintInputAny, ComplaintResultAny, ComplaintStatus, ComplaintType, Door } from "@/lib/gomdol/types";
@@ -8,7 +8,7 @@ import type { ComplaintInputAny, ComplaintResultAny, ComplaintStatus, ComplaintT
 /** Сайтын Postgres (Prisma) — production adapter */
 
 const jsonOrNull = (v: unknown) => (v === null ? Prisma.DbNull : (v as Prisma.InputJsonValue));
-const JSON_FIELDS = new Set(["input", "result", "usage", "transcript"]);
+const JSON_FIELDS = new Set(["input", "pendingInput", "result", "usage", "transcript"]);
 
 function toRecord(c: Complaint): ComplaintRecord {
   return {
@@ -36,6 +36,11 @@ function toRecord(c: Complaint): ComplaintRecord {
     createdAt: c.createdAt,
     updatedAt: c.updatedAt,
     doneAt: c.doneAt,
+    aiFailures: c.aiFailures,
+    resubmits: c.resubmits,
+    deliveredAt: c.deliveredAt,
+    refundedAt: c.refundedAt,
+    pendingInput: (c.pendingInput as unknown as ComplaintInputAny | null) ?? null,
   };
 }
 
@@ -109,8 +114,47 @@ function storeFor(prisma: PrismaClient): GomdolStore {
       return rows.map(toRecord);
     },
     async listRecent(limit) {
-      const rows = await prisma.complaint.findMany({ orderBy: { createdAt: "desc" }, take: limit, omit: { input: true, result: true, transcript: true } });
-      return rows.map((r) => toRecord({ ...r, input: null, result: null, transcript: null } as Complaint));
+      const rows = await prisma.complaint.findMany({ orderBy: { createdAt: "desc" }, take: limit, omit: { input: true, pendingInput: true, result: true, transcript: true } });
+      return rows.map((r) => toRecord({ ...r, input: null, pendingInput: null, result: null, transcript: null } as Complaint));
+    },
+    async listRunnable(from, now, limit) {
+      const rows = await prisma.complaint.findMany({
+        where: { status: { in: from }, OR: [{ lockedUntil: null }, { lockedUntil: { lt: now } }] },
+        orderBy: [{ paidAt: "asc" }, { createdAt: "asc" }],
+        take: limit,
+      });
+      return rows.map(toRecord);
+    },
+    async listPayable(since, limit) {
+      const rows = await prisma.complaint.findMany({
+        where: { paidAt: null, wirePaymentId: { not: null }, status: { in: ["AWAITING_PAYMENT", "EXPIRED", "DELETED"] }, createdAt: { gte: since } },
+        orderBy: { wireCheckedAt: { sort: "asc", nulls: "first" } },
+        take: limit,
+        omit: { input: true, pendingInput: true, result: true, transcript: true },
+      });
+      return rows.map((r) => toRecord({ ...r, input: null, pendingInput: null, result: null, transcript: null } as Complaint));
+    },
+    async listOwed(limit) {
+      const rows = await prisma.complaint.findMany({
+        where: {
+          test: false,
+          OR: [
+            { paidAt: { not: null }, deliveredAt: null, refundedAt: null, status: { notIn: ["DONE", "DELETED"] } },
+            { paidAt: null, error: PAYMENT_MISMATCH },
+          ],
+        },
+        orderBy: [{ paidAt: "asc" }, { createdAt: "asc" }],
+        take: limit,
+        omit: { input: true, pendingInput: true, result: true, transcript: true },
+      });
+      return rows.map((r) => toRecord({ ...r, input: null, pendingInput: null, result: null, transcript: null } as Complaint));
+    },
+    async listPaid(since) {
+      const rows = await prisma.complaint.findMany({
+        where: { paidAt: { gte: since } },
+        select: { id: true, paidAt: true, priceMnt: true, usage: true, refundedAt: true, test: true, door: true },
+      });
+      return rows.map((r) => ({ ...r, paidAt: r.paidAt!, usage: (r.usage as unknown as Usage | null) ?? null, door: (r.door === "signed" ? "signed" : "none") as Door }));
     },
     async files(id) {
       const rows = await prisma.complaintFile.findMany({ where: { complaintId: id }, orderBy: { index: "asc" } });
@@ -144,6 +188,10 @@ export function prismaGomdolStore(source: () => Promise<PrismaClient>): GomdolSt
     listUnpaidOlderThan: m("listUnpaidOlderThan"),
     listDoneOlderThan: m("listDoneOlderThan"),
     listRecent: m("listRecent"),
+    listRunnable: m("listRunnable"),
+    listPayable: m("listPayable"),
+    listOwed: m("listOwed"),
+    listPaid: m("listPaid"),
     files: m("files"),
     replaceFiles: m("replaceFiles"),
     deleteFiles: m("deleteFiles"),

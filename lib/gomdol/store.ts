@@ -1,4 +1,4 @@
-import type { StoredFile } from "@/lib/geree/store";
+import type { PaidRow, StoredFile } from "@/lib/geree/store";
 import type { TranscriptPage, Usage } from "@/lib/geree/types";
 import type { ComplaintInputAny, ComplaintResultAny, ComplaintStatus, ComplaintType, Door } from "@/lib/gomdol/types";
 
@@ -36,6 +36,15 @@ export interface ComplaintRecord {
   createdAt: Date;
   updatedAt: Date;
   doneAt: Date | null;
+  /** AI-ийн ашиглах боломжгүй хариуны тоо (lib/geree/delivery.ts) */
+  aiFailures: number;
+  /** Хэрэглэгч үнэгүй дахин илгээсэн тоо */
+  resubmits: number;
+  /** Бичиг анх гарсан үе */
+  deliveredAt: Date | null;
+  refundedAt: Date | null;
+  /** Бэлэн бичгийг дахин бичүүлэхээр ирсэн хариулт — амжилттай болтол `input`, `result` хэвээр */
+  pendingInput: ComplaintInputAny | null;
 }
 
 export type ComplaintPatch = Partial<Omit<ComplaintRecord, "id" | "tokenHash" | "createdAt" | "updatedAt">>;
@@ -70,6 +79,14 @@ export interface GomdolStore {
   listDoneOlderThan(t: Date): Promise<ComplaintRecord[]>;
   /** Админд — input/result/transcript-гүй */
   listRecent(limit: number): Promise<ComplaintRecord[]>;
+  /** Дуусаагүй, хэн ч ажиллуулаагүй байгаа (lease чөлөөтэй) захиалгууд, хуучин нь эхэндээ */
+  listRunnable(from: ComplaintStatus[], now: Date, limit: number): Promise<ComplaintRecord[]>;
+  /** Төлбөрийн холбоостой ч төлөгдсөн нь мэдэгдээгүй, `since`-ээс хойш үүссэн — хамгийн удаан асуугаагүй нь эхэндээ. Агуулгагүй */
+  listPayable(since: Date, limit: number): Promise<ComplaintRecord[]>;
+  /** Төлсөн, бичиг гараагүй, буцаагаагүй (туршилт, устгасан ороогүй) + таараагүй төлбөр. Агуулгагүй */
+  listOwed(limit: number): Promise<ComplaintRecord[]>;
+  /** `since`-ээс хойш төлсөн бүгд */
+  listPaid(since: Date): Promise<(PaidRow & { door: Door })[]>;
   files(id: string): Promise<StoredFile[]>;
   replaceFiles(id: string, files: StoredFile[]): Promise<void>;
   deleteFiles(id: string): Promise<void>;

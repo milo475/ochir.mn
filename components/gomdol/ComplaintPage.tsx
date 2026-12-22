@@ -35,9 +35,10 @@ function Progress({ status }: { status: ComplaintStatus }) {
   );
 }
 
-function Contact() {
+function Contact({ orderNo }: { orderNo: string }) {
   return (
-    <p className="text-[15px]">
+    <p className="text-[15px] leading-relaxed">
+      Захиалгын дугаар <b className="font-semibold text-ink">{orderNo}</b>-г хэлээрэй:{" "}
       <a href={messengerUrl} target="_blank" rel="noopener noreferrer" className="link">
         Messenger-ээр бичих
       </a>{" "}
@@ -114,8 +115,10 @@ export function ComplaintPage({ token, initial }: { token: string; initial: Comp
   }
 
   const running = v.status === "PAID" || v.status === "WRITING";
-  const v1Input = isV2Input(v.input) ? null : v.input;
   const v2Input = isV2Input(v.input) ? v.input : null;
+  // Засварын маягтыг бүтээгүй засварынх нь хариултаар бөглөж нээнэ — хүн дахин бичихгүй
+  const v1Revise = isV2Input(v.reviseInput) ? null : v.reviseInput;
+  const v2Revise = isV2Input(v.reviseInput) ? v.reviseInput : null;
   const signed = v.door === "signed";
   /** Гэрээ хийсэн: уншилт + бичилт (12/19 хэмжилт: 3 хуудас уншихад ~25 сек, бичихэд 1.5–2 мин) */
   const minutes = signed ? WAIT_MINUTES.signed : v2Input ? WAIT_MINUTES.none : "1–3";
@@ -125,7 +128,9 @@ export function ComplaintPage({ token, initial }: { token: string; initial: Comp
         ? "Таны бичгүүд бэлэн"
         : "Таны гомдол бэлэн"
       : v.status === "NEEDS_REVISION"
-        ? "Мэдээллээ засна уу"
+        ? v.input
+          ? "Мэдээллээ засаарай"
+          : "Мэдээллээ дахин бөглөөрэй"
         : v.status === "NEEDS_REUPLOAD"
           ? "Гэрээгээ дахин оруулна уу"
           : v.status === "AWAITING_PAYMENT"
@@ -138,7 +143,7 @@ export function ComplaintPage({ token, initial }: { token: string; initial: Comp
     <div className="space-y-6">
       <div className="no-print">
         <p className="text-[13px] font-semibold text-muted">
-          {v.typeLabel} · {dateText(v.createdAt)}
+          {v.typeLabel} · {dateText(v.createdAt)} · Захиалгын дугаар <span className="text-ink">{v.orderNo}</span>
         </p>
         <h1 className="mt-1 text-[28px] font-bold leading-tight tracking-tight sm:text-4xl">{title}</h1>
       </div>
@@ -166,6 +171,11 @@ export function ComplaintPage({ token, initial }: { token: string; initial: Comp
           <p className="text-[17px] font-semibold">
             {v.reading ? `Гэрээг уншиж байна… (${v.pageCount} хуудас)` : v2Input ? "Тайлан, шаардлага, нэхэмжлэлийг бичиж байна…" : "Гомдлыг тань бичиж байна…"}
           </p>
+          {v.delayed && (
+            <p className="mt-3 rounded-lg border border-accent/50 bg-accent-soft p-3.5 text-[15px] leading-relaxed text-ink">
+              Ердийнхөөс удаж байна, уучлаарай. Бичиг тань бэлэн болтол систем өөрөө үргэлжлүүлэн ажиллана. Дахин төлбөр шаардлагагүй.
+            </p>
+          )}
           <p className="mt-1 text-[15px] text-muted">Ихэвчлэн {minutes} минут. Хуудсаа хааж болно. Дараа нь энэ линкээр ороод үзээрэй.</p>
         </section>
       )}
@@ -175,14 +185,16 @@ export function ComplaintPage({ token, initial }: { token: string; initial: Comp
           <div className="rounded-lg border border-accent/50 bg-accent-soft p-4 text-[15px] leading-relaxed text-ink" role="alert">
             {v.message}
           </div>
-          {v.revisionAvailable && (
+          {v.revisionAvailable ? (
             <div className="card p-5 sm:p-8">
-              {v2Input ? (
-                <Wizard priceMnt={v.priceMnt} door={v.door} mode="revise" token={token} initial={v2Input} onDone={() => void refresh()} />
+              {v1Revise ? (
+                <ComplaintForm priceMnt={v.priceMnt} mode="revise" token={token} initial={v1Revise} onDone={() => void refresh()} />
               ) : (
-                <ComplaintForm priceMnt={v.priceMnt} mode="revise" token={token} initial={v1Input} onDone={() => void refresh()} />
+                <Wizard priceMnt={v.priceMnt} door={v.door} mode="revise" type={v.type} token={token} initial={v2Revise} onDone={() => void refresh()} />
               )}
             </div>
+          ) : (
+            <Contact orderNo={v.orderNo} />
           )}
         </section>
       )}
@@ -192,8 +204,14 @@ export function ComplaintPage({ token, initial }: { token: string; initial: Comp
           <div className="rounded-lg border border-accent/50 bg-accent-soft p-4 text-[15px] leading-relaxed text-ink" role="alert">
             {v.message}
           </div>
-          {v.reuploadAvailable && <Reupload token={token} onDone={() => void refresh()} />}
+          {v.reuploadAvailable ? <Reupload token={token} onDone={() => void refresh()} /> : <Contact orderNo={v.orderNo} />}
         </section>
+      )}
+
+      {v.status === "DONE" && v.message && (
+        <p className="no-print rounded-lg border border-accent/50 bg-accent-soft p-4 text-[15px] leading-relaxed text-ink" role="status">
+          {v.message}
+        </p>
       )}
 
       {v.status === "DONE" && isV2Result(v.result) && v2Input && (
@@ -201,6 +219,7 @@ export function ComplaintPage({ token, initial }: { token: string; initial: Comp
           token={token}
           result={v.result}
           input={v2Input}
+          reviseInput={v2Revise ?? v2Input}
           date={v.doneAt ?? v.createdAt}
           priceMnt={v.priceMnt}
           revisionAvailable={v.revisionAvailable}
@@ -218,7 +237,7 @@ export function ComplaintPage({ token, initial }: { token: string; initial: Comp
                   priceMnt={v.priceMnt}
                   mode="revise"
                   token={token}
-                  initial={v1Input}
+                  initial={v1Revise}
                   onDone={() => {
                     setEditing(false);
                     void refresh();
@@ -242,7 +261,7 @@ export function ComplaintPage({ token, initial }: { token: string; initial: Comp
       {v.status === "FAILED" && (
         <section className="card space-y-3 p-5 sm:p-6" role="alert">
           <p className="text-[15px] leading-relaxed">{v.message ?? "Гомдол бичигдсэнгүй."}</p>
-          <Contact />
+          <Contact orderNo={v.orderNo} />
         </section>
       )}
 
@@ -291,7 +310,7 @@ export function ComplaintPage({ token, initial }: { token: string; initial: Comp
   );
 }
 
-/** Гэрээ уншигдсангүй — нэг удаа дахин оруулах (төлбөр дахин авахгүй) */
+/** Гэрээ уншигдсангүй — дахин оруулах (төлбөр дахин авахгүй) */
 function Reupload({ token, onDone }: { token: string; onDone: () => void }) {
   const [items, setItems] = useState<PageItem[]>([]);
   const [busy, setBusy] = useState(false);
@@ -315,7 +334,7 @@ function Reupload({ token, onDone }: { token: string; onDone: () => void }) {
   }
   return (
     <div className="card space-y-4 p-5 sm:p-8">
-      <p className="text-[15px] leading-relaxed">Гэрээний бүх хуудсыг тод, бүтнээр нь дахин оруулна уу. Нэг удаа үнэгүй дахин уншина.</p>
+      <p className="text-[15px] leading-relaxed">Гэрээний бүх хуудсыг тод, бүтнээр нь дахин оруулаарай. Нэмэлт төлбөргүй, уншигдмагц бичгийг тань бичиж эхэлнэ.</p>
       <PagePicker items={items} onChange={setItems} disabled={busy} />
       {error && (
         <p className="rounded-lg border border-tertiary/40 bg-tertiary/10 p-3 text-[15px] text-ink" role="alert">

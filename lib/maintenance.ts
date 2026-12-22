@@ -11,8 +11,14 @@ export interface MaintenanceTask {
 export const MAINTENANCE_FIRST_MS = 30_000;
 export const MAINTENANCE_EVERY_MS = 15 * 60_000;
 
+/**
+ * Төлсөн захиалгын шалгалт (service.ts → sweep): төлбөр орсон эсэх, гацсан, дахин оролдох цаг нь болсон ажил.
+ * Цэвэрлэгээнээс тусдаа, ойрхон — хүн хуудсаа хаасан ч бичиг нь хийгдэж байх ёстой.
+ */
+export const SWEEP = { firstMs: 5_000, everyMs: 60_000 };
+
 /** Буцаах функц нь хуваарийг зогсооно */
-export function startMaintenance(tasks: MaintenanceTask[]): () => void {
+export function startMaintenance(tasks: MaintenanceTask[], when: { firstMs: number; everyMs: number } = { firstMs: MAINTENANCE_FIRST_MS, everyMs: MAINTENANCE_EVERY_MS }): () => void {
   let running = false;
   const tick = async () => {
     if (running) return;
@@ -30,8 +36,8 @@ export function startMaintenance(tasks: MaintenanceTask[]): () => void {
       running = false;
     }
   };
-  const first = setTimeout(() => void tick(), MAINTENANCE_FIRST_MS);
-  const every = setInterval(() => void tick(), MAINTENANCE_EVERY_MS);
+  const first = setTimeout(() => void tick(), when.firstMs);
+  const every = setInterval(() => void tick(), when.everyMs);
   return () => {
     clearTimeout(first);
     clearInterval(every);
