@@ -76,14 +76,8 @@ function add(m: Money, o: MoneyOrder, ai: number, approx: boolean) {
   if (o.refundedAt) m.refunded += 1;
   else m.revenue += o.priceMnt;
   m.ai += ai;
-  m.approx ||= approx;
-}
-
-/** Бутархай төгрөгийг эцэст нь л бүхэлчилнэ — ашиг нь харагдаж буй хоёр тооны яг зөрүү байна */
-function close<T extends Money>(m: T): T {
-  m.ai = Math.round(m.ai);
   m.profit = m.revenue - m.ai;
-  return m;
+  m.approx ||= approx;
 }
 
 export function moneyReport(orders: MoneyOrder[], range: Range, now: Date, rate: number): MoneyReport {
@@ -97,7 +91,8 @@ export function moneyReport(orders: MoneyOrder[], range: Range, now: Date, rate:
     const row = byKey.get(statDay(o.paidAt).slice(0, range === "12m" ? 7 : 10));
     if (!row) continue;
     const cost = aiCost(o.usage, o.model);
-    const ai = (cost?.usd ?? 0) * rate;
+    // Захиалга бүрийг бүхэл төгрөгөөр: өдрүүдийн нийлбэр нийт дүнтэй яг тэнцэнэ
+    const ai = Math.round((cost?.usd ?? 0) * rate);
     if (o.test) {
       testAi += ai;
       continue;
@@ -105,7 +100,7 @@ export function moneyReport(orders: MoneyOrder[], range: Range, now: Date, rate:
     if (!cost && o.usage && o.usage.inputTokens + o.usage.outputTokens > 0) unknownCost += 1;
     for (const m of [row, services.find((s) => s.svc === o.svc)!, total]) add(m, o, ai, cost?.exact === false);
   }
-  return { rows: rows.map(close), total: close(total), services: services.map(close), testAi: Math.round(testAi), unknownCost };
+  return { rows, total, services, testAi, unknownCost };
 }
 
 /** Тэнхлэгийн хуваарь: 1, 2, 5-ын алхамтай, 0-г заавал багтаасан, хамгийн ихдээ 6 шугам */

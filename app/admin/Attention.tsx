@@ -50,14 +50,14 @@ export async function Attention() {
       ) : (
         <ul className="mt-3 space-y-3">
           {items.map((o) => (
-            <li key={`${o.svc}:${o.id}`} className="card flex flex-wrap items-start justify-between gap-4 p-4 text-sm">
-              <div className="min-w-0 max-w-2xl space-y-1">
+            <li key={`${o.svc}:${o.id}`} className="card flex flex-col items-start gap-4 p-4 text-sm lg:flex-row lg:justify-between">
+              <div className="min-w-0 flex-1 space-y-1">
                 <p className="text-base font-bold text-ink">{KIND[o.kind].title}</p>
                 <p className="text-ink">
                   <b className="font-semibold">{o.orderNo}</b> · {SERVICE[o.svc]} · {tg(o.priceMnt)} · {o.paidAt ? "төлснөөс" : "үүссэнээс"} хойш {waited(now.getTime() - (o.paidAt ?? o.createdAt).getTime())}
                 </p>
                 <p>
-                  {[KIND[o.kind].text, o.kind === "customer" ? (o.resubmits > 0 ? `Одоогоор ${o.resubmits} удаа дахин илгээсэн.` : "") : explainError(o.error)].filter(Boolean).join(" ")}
+                  {(o.kind === "customer" ? [KIND.customer.text, o.resubmits > 0 ? `Одоогоор ${o.resubmits} удаа дахин илгээсэн.` : ""] : [explainError(o.error), KIND[o.kind].text]).filter(Boolean).join(" ")}
                 </p>
               </div>
               <OrderActions svc={o.svc === "geree" ? "geree" : "gomdol"} row={orders.get(`${o.svc}:${o.id}`)!} />

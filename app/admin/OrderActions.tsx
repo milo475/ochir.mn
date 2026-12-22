@@ -28,7 +28,7 @@ function Action({ svc, id, action, label, cls = "btn-ghost" }: { svc: "geree" | 
 export function OrderActions({ svc, row }: { svc: "geree" | "gomdol"; row: Row }) {
   if (row.refundedAt) return <Action svc={svc} id={row.id} action={undoRefundOrder} label="Буцаасныг болих" />;
   return (
-    <div className="flex flex-wrap items-start gap-2">
+    <div className="flex flex-wrap items-start gap-2 lg:shrink-0">
       {row.status === "FAILED" && <Action svc={svc} id={row.id} action={retryOrder} label="Дахин ажиллуулах" cls="btn-dark" />}
       {!row.paidAt && row.error === PAYMENT_MISMATCH && (
         <Confirm label="Төлсөн гэж үзэх" text={`Wire дээр ${tg(row.priceMnt)} орсныг шалгасан бол дарна. Бичгийг нь шууд бэлдэж эхэлнэ.`}>

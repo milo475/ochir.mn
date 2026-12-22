@@ -86,7 +86,7 @@ describe("бүтэн мөчлөг", () => {
     expect(v.transcript).toHaveLength(2);
     expect(v.deleteAt).toBe(new Date(s.d.now().getTime() + 30 * DAY).toISOString());
     expect(await s.store.files(id)).toEqual([]);
-    expect(s.notes).toEqual(["💳 Гэрээ шалгалт: 15 000₮ орлоо — Байр түрээс, 2 хуудас"]);
+    expect(s.notes).toEqual([`💳 Гэрээ шалгалт ${orderNo(id)}: 15 000₮ орлоо — Байр түрээс, 2 хуудас`]);
     const rec = (await s.store.getById(id))!;
     expect(rec.tokenHash).toBe(hashToken(token));
     expect(rec.tokenHash).not.toContain(token);

@@ -235,7 +235,7 @@ async function markPaid(d: GereeDeps, c: CheckRecord, now: Date): Promise<CheckR
   const r = await d.store.updateIf(c.id, UNPAID, { status: "PAID", paidAt: now, wireCheckedAt: now, lockedUntil: null, attempts: 0, error: null });
   if (!r) return null;
   if (!r.test) {
-    await d.notify(`💳 Гэрээ шалгалт: ${tg(r.priceMnt)} орлоо — ${CONTRACT_TYPE_LABEL[r.type]}, ${r.pageCount} хуудас`).catch(() => undefined);
+    await d.notify(`💳 Гэрээ шалгалт ${orderNo(r.id)}: ${tg(r.priceMnt)} орлоо — ${CONTRACT_TYPE_LABEL[r.type]}, ${r.pageCount} хуудас`).catch(() => undefined);
     await bumpSafe(d.stats, "geree:paid", now);
   }
   kick(d, r.id);

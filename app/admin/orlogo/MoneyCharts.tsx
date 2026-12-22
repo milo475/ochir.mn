@@ -36,6 +36,8 @@ const short = (n: number) => {
  */
 export function MoneyCharts({ points, ticks, every }: { points: Point[]; ticks: number[]; every: number }) {
   const [at, setAt] = useState<number | null>(null);
+  // Тайлбар хайрцаг зөвхөн заасан график дээр; нөгөө хоёрт гарчгийн хажууд тоо нь гарна
+  const [on, setOn] = useState<Measure>("revenue");
   const lo = ticks[0]!;
   const span = ticks[ticks.length - 1]! - lo;
   const pct = (v: number) => ((v - lo) / span) * 100;
@@ -58,6 +60,8 @@ export function MoneyCharts({ points, ticks, every }: { points: Point[]; ticks: 
             role="img"
             tabIndex={0}
             aria-label={`${m.label}, ${points[0]!.title} – ${points[last]!.title}. Нийт ${money(points.reduce((a, p) => a + p[m.k], 0))}. Сумаар гүйлгэж тоог харна.`}
+            onFocus={() => setOn(m.k)}
+            onPointerEnter={() => setOn(m.k)}
             onKeyDown={(e) => {
               const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
               if (e.key === "Escape") setAt(null);
@@ -69,11 +73,11 @@ export function MoneyCharts({ points, ticks, every }: { points: Point[]; ticks: 
           >
             {ticks.map((t) => (
               <div key={t} aria-hidden className="absolute inset-x-0 flex items-center" style={{ bottom: `${pct(t)}%`, height: 0 }}>
-                <span className="w-16 shrink-0 pr-2 text-right text-[11px] leading-none tabular-nums text-muted">{short(t)}</span>
+                <span className="w-[76px] shrink-0 whitespace-nowrap pr-2 text-right text-[11px] leading-none tabular-nums text-muted">{short(t)}</span>
                 <span className={`h-px flex-1 ${t === 0 ? "bg-muted" : "bg-line"}`} />
               </div>
             ))}
-            <div aria-hidden className="absolute inset-y-0 left-16 right-0 flex">
+            <div aria-hidden className="absolute inset-y-0 left-[76px] right-0 flex">
               {points.map((p, i) => {
                 const v = p[m.k];
                 return (
@@ -94,9 +98,9 @@ export function MoneyCharts({ points, ticks, every }: { points: Point[]; ticks: 
                 );
               })}
             </div>
-            {active && at !== null && <Tip point={active} left={((at + 0.5) / points.length) * 100} />}
+            {active && at !== null && on === m.k && <Tip point={active} left={((at + 0.5) / points.length) * 100} />}
           </div>
-          <div aria-hidden className="ml-16 mt-2 flex text-[11px] leading-none text-muted">
+          <div aria-hidden className="ml-[76px] mt-2 flex text-[11px] leading-none text-muted">
             {points.map((p, i) => (
               <span key={p.key} className="relative h-3 min-w-0 flex-1">
                 {(last - i) % every === 0 && <span className="absolute left-1/2 -translate-x-1/2 whitespace-nowrap">{p.label}</span>}
@@ -113,7 +117,7 @@ function Tip({ point, left }: { point: Point; left: number }) {
   // Захад нь хайрцаг хуудаснаас гарахгүй: зүүн хагаст баруун тийш, баруун хагаст зүүн тийш нээгдэнэ
   const side = left < 50 ? { left: `calc(${left}% + 12px)` } : { right: `calc(${100 - left}% + 12px)` };
   return (
-    <div className="pointer-events-none absolute inset-y-0 left-16 right-0 z-10">
+    <div className="pointer-events-none absolute inset-y-0 left-[76px] right-0 z-10">
       <div className="absolute top-0 w-max rounded-lg border border-line bg-surface p-3 text-[13px] shadow-lg" style={side}>
         <p className="font-bold text-ink">{point.title}</p>
         <dl className="mt-1.5 grid grid-cols-[auto_auto] gap-x-5 gap-y-1 tabular-nums">

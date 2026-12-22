@@ -288,7 +288,7 @@ async function markPaid(d: GomdolDeps, c: ComplaintRecord, now: Date): Promise<C
   const r = await d.store.updateIf(c.id, UNPAID, { status: "PAID", paidAt: now, wireCheckedAt: now, lockedUntil: null, attempts: 0, error: null });
   if (!r) return null;
   if (!r.test) {
-    await d.notify(`💳 ${serviceName(r.door)}: ${tg(r.priceMnt)} орлоо — ${COMPLAINT_TYPE_LABEL[r.type]}`).catch(() => undefined);
+    await d.notify(`💳 ${serviceName(r.door)} ${orderNo(r.id)}: ${tg(r.priceMnt)} орлоо — ${COMPLAINT_TYPE_LABEL[r.type]}`).catch(() => undefined);
     await bumpSafe(d.stats, statKey(r.door, "paid"), now);
   }
   kick(d, r.id);

@@ -53,6 +53,17 @@ describe("орлого, AI зардал, ашиг", () => {
     expect(r.testAi).toBe(7200);
   });
 
+  it("өдрүүдийн, үйлчилгээний нийлбэр нийт дүнтэй яг тэнцэнэ (тоймлолтоос 1₮ зөрөхгүй)", () => {
+    const list = Array.from({ length: 40 }, (_, i) =>
+      order({ svc: (["geree", "margaan", "gomdol"] as const)[i % 3]!, paidAt: new Date(now.getTime() - (i % 7) * 86_400_000), usage: { inputTokens: 1, outputTokens: 1, costUsd: 0.3333 + i / 7000 } }),
+    );
+    const r = moneyReport(list, "7", now, 3625.47);
+    for (const part of [r.rows, r.services]) {
+      expect(part.reduce((a, x) => a + x.ai, 0)).toBe(r.total.ai);
+      expect(part.reduce((a, x) => a + x.profit, 0)).toBe(r.total.profit);
+    }
+  });
+
   it("өртөг нь тодорхойгүйг нуухгүй: ойролцоо, мэдэгдэхгүйн тоо", () => {
     const old = moneyReport([order({ usage: { inputTokens: 100_000, outputTokens: 10_000 } })], "7", now, RATE);
     expect(old.total).toMatchObject({ ai: 2160, approx: true });
