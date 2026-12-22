@@ -32,10 +32,10 @@ export const metadata: Metadata = {
   alternates: { canonical: "/" },
   icons: {
     icon: [
-      { url: "/brand/ochir-icon-32.png", sizes: "32x32", type: "image/png" },
-      { url: "/brand/ochir-icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/brand/logo-icon-32.png", sizes: "32x32", type: "image/png" },
+      { url: "/brand/logo-icon-192.png", sizes: "192x192", type: "image/png" },
     ],
-    apple: [{ url: "/brand/ochir-apple-180.png", sizes: "180x180", type: "image/png" }],
+    apple: [{ url: "/brand/logo-apple-180.png", sizes: "180x180", type: "image/png" }],
   },
   manifest: "/manifest.webmanifest",
 };

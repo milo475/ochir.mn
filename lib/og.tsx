@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
-import { BRAND } from "@/lib/site";
+import { BRAND, LOGO_SRC } from "@/lib/site";
 
 export const OG_SIZE = { width: 1200, height: 630 };
 
@@ -32,7 +32,7 @@ export async function renderOg({ title, subtitle, tag, steps = DEFAULT_STEPS }: 
     font("inter-cyrillic-ext-400-normal.woff"),
     font("inter-cyrillic-ext-800-normal.woff"),
   ]);
-  const logo = `data:image/png;base64,${(await readFile(join(process.cwd(), "public/brand/ochir-logo-128.png"))).toString("base64")}`;
+  const logo = `data:image/png;base64,${(await readFile(join(process.cwd(), "public", LOGO_SRC))).toString("base64")}`;
   return new ImageResponse(
     (
       <div
@@ -49,7 +49,6 @@ export async function renderOg({ title, subtitle, tag, steps = DEFAULT_STEPS }: 
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-          {/* public/brand/ochir-logo-128.png */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={logo} width={64} height={64} alt="" style={{ borderRadius: 14 }} />
           <span style={{ fontSize: 40, fontWeight: 800, color: "#0D0D0D", letterSpacing: 5 }}>{BRAND}</span>

@@ -4,6 +4,7 @@ import { adminConfigured, isAdmin } from "@/lib/auth";
 import { Logo } from "@/components/Logo";
 import { logout } from "./actions";
 import { LoginForm } from "./LoginForm";
+import { LOGO_SRC } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Админ", robots: { index: false, follow: false } };
@@ -35,7 +36,7 @@ export default function AdminPage() {
       <Shell>
         <div className="card mx-auto mt-20 max-w-sm p-8">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/ochir-logo-128.png" width={64} height={64} alt="Ochir" className="mx-auto block rounded-xl" />
+          <img src={LOGO_SRC} width={64} height={64} alt="Ochir" className="mx-auto block rounded-xl" />
           <h1 className="mt-6 text-center text-xl font-bold">Админ нэвтрэх</h1>
           <LoginForm />
         </div>
