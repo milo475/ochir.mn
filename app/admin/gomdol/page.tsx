@@ -38,7 +38,7 @@ const yes = (ok: boolean) => (ok ? "✓ бэлэн" : "✗ алга");
 
 /** Гомдол бичихийн админ — гомдлын агуулга (бичсэн текст, гомдол) ЭНД ХЭЗЭЭ Ч ХАРАГДАХГҮЙ */
 export default async function GomdolAdminPage() {
-  if (!isAdmin()) redirect("/admin");
+  if (!(await isAdmin())) redirect("/admin");
   const gc = gereeConfig();
   const c = gomdolConfig();
   const d = getGomdolDeps();

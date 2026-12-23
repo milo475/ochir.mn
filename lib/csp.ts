@@ -1,5 +1,5 @@
 /**
- * Content-Security-Policy (middleware.ts). Хөтөч зөвхөн манай өөрийн скрипт, файлыг ажиллуулж, хуудсыг өөр сайтын
+ * Content-Security-Policy (proxy.ts). Хөтөч зөвхөн манай өөрийн скрипт, файлыг ажиллуулж, хуудсыг өөр сайтын
  * хүрээнд (iframe) оруулахгүй. HSTS, nosniff, X-Frame-Options нь next.config.mjs-д — бүх хариуд.
  */
 

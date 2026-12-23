@@ -5,7 +5,7 @@ type Browser = { jar: Map<string, string>; ip: string };
 const h = vi.hoisted(() => ({ browser: { jar: new Map<string, string>(), ip: "" } as { jar: Map<string, string>; ip: string }, notes: [] as string[], checked: 0 }));
 
 vi.mock("next/headers", () => ({
-  cookies: () => {
+  cookies: async () => {
     const { jar } = h.browser;
     return {
       get: (name: string) => (jar.has(name) ? { name, value: jar.get(name)! } : undefined),
@@ -13,7 +13,7 @@ vi.mock("next/headers", () => ({
       delete: (o: { name: string }) => void jar.delete(o.name),
     };
   },
-  headers: () => new Headers({ "x-forwarded-for": h.browser.ip }),
+  headers: async () => new Headers({ "x-forwarded-for": h.browser.ip }),
 }));
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {

@@ -1,6 +1,6 @@
 # Ochir — хүргэлт, вэб, AI автоматжуулалтын үйлчилгээний сайт
 
-Next.js 14 (App Router) · TypeScript (strict) · Tailwind CSS · Framer Motion · GSAP · Prisma + PostgreSQL
+Next.js 16 (App Router) · TypeScript (strict) · Tailwind CSS · GSAP · Prisma + PostgreSQL
 
 ## Хуудсууд
 
@@ -84,7 +84,7 @@ Webhook алдаа гарсан ч захиалга хадгалагдана, а
 | Хаяг | Railway service | Cloudflare DNS |
 | --- | --- | --- |
 | `ochirservice.com` | ochir (энэ сайт) | CNAME → Railway-ийн өгсөн `*.up.railway.app`, Proxied |
-| `www.ochirservice.com` | ochir | CNAME, Proxied — `middleware.ts` үндсэн домэйн руу 308 |
+| `www.ochirservice.com` | ochir | CNAME, Proxied — `proxy.ts` үндсэн домэйн руу 308 |
 | `app.ochirservice.com` | ochir-delivery → web (port 8080) | CNAME, Proxied |
 
 1. Railway → service → **Settings → Networking → Custom Domain**-оор хаягаа нэмэхэд Railway CNAME болон `_railway-verify` TXT бичлэг өгнө.
@@ -92,7 +92,7 @@ Webhook алдаа гарсан ч захиалга хадгалагдана, а
 3. Cloudflare → **SSL/TLS → Full** (Full (strict) биш — Railway-ийн зөвлөмж; эс бөгөөс redirect давталт гарна).
 4. Railway-ийн `NEXT_PUBLIC_SITE_URL=https://ochirservice.com` (build-ийн үед уншина), системийн api-д `PUBLIC_APP_URL=https://app.ochirservice.com`, `OCHIR_SITE_URL=https://ochirservice.com`.
 
-Хуучин `ochir-production.up.railway.app` хаяг ажилласаар; хуудас үзэх хүсэлтийг `middleware.ts` шинэ домэйн руу шилжүүлнэ (`/api`, `/_next`-ийг хөндөхгүй).
+Хуучин `ochir-production.up.railway.app` хаяг ажилласаар; хуудас үзэх хүсэлтийг `proxy.ts` шинэ домэйн руу шилжүүлнэ (`/api`, `/_next`-ийг хөндөхгүй).
 
 ## Анхаарах
 

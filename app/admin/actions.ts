@@ -10,10 +10,10 @@ const DEVICE_DAYS = 180;
 
 export async function login(_prev: { error?: string } | undefined, formData: FormData) {
   const password = String(formData.get("password") ?? "");
-  const jar = cookies();
+  const jar = await cookies();
   const visitor = {
     device: knownDevice(jar.get(DEVICE_COOKIE)?.value),
-    ip: headers().get("x-forwarded-for")?.split(",")[0]?.trim() || "local",
+    ip: (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() || "local",
   };
   const attempt = takeAttempt(visitor, Date.now());
   // brute-force-ийг удаашруулна
@@ -31,6 +31,6 @@ export async function login(_prev: { error?: string } | undefined, formData: For
 }
 
 export async function logout() {
-  cookies().delete({ name: ADMIN_COOKIE, path: "/admin" });
+  (await cookies()).delete({ name: ADMIN_COOKIE, path: "/admin" });
   redirect("/admin");
 }

@@ -47,8 +47,9 @@ export function knownDevice(value: string | undefined): string | null {
   return pw && id && mark && safeEqual(mark, deviceMark(id, pw)) ? id : null;
 }
 
-export function isAdmin(): boolean {
+/** Дуудахдаа заавал `await` — эс бөгөөс шалгалт үргэлж «нэвтэрсэн» болно (tests/admin/guard.test.ts) */
+export async function isAdmin(): Promise<boolean> {
   const expected = sessionValue();
-  const got = cookies().get(ADMIN_COOKIE)?.value;
+  const got = (await cookies()).get(ADMIN_COOKIE)?.value;
   return Boolean(expected && got && safeEqual(got, expected));
 }

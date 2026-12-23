@@ -5,7 +5,7 @@ export const BRAND = "OCHIR SERVICE";
 export const LOGO_SRC = "/brand/logo-128.png";
 // canonical, og:url, sitemap энэ хаягаар. Домэйн: ochirservice.com (12/12, Cloudflare → Railway; Railway-д
 // NEXT_PUBLIC_SITE_URL нь build-ийн үед уншигдана). ochir.mn нь Ochir-ийнх БИШ — тийш холбохгүй.
-// www болон хуучин Railway хаягийг middleware.ts энэ домэйн руу шилжүүлнэ.
+// www болон хуучин Railway хаягийг proxy.ts энэ домэйн руу шилжүүлнэ.
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://ochirservice.com").replace(/\/$/, "");
 /**
  * Хүргэлтийн сайт (2026-12-19-нөөс тусдаа: repo milo475/huuli, Railway project «hurgelt»). Домэйнгүй тул одоохондоо

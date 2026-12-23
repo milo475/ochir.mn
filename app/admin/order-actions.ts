@@ -18,23 +18,23 @@ async function run(form: FormData, op: Op) {
 }
 
 export async function retryOrder(form: FormData) {
-  if (!isAdmin()) redirect("/admin");
+  if (!(await isAdmin())) redirect("/admin");
   await run(form, "adminRetry");
 }
 
 /** Зөвхөн тэмдэглэнэ — мөнгийг эзэн Wire/QPay-ээс өөрөө буцаана */
 export async function refundOrder(form: FormData) {
-  if (!isAdmin()) redirect("/admin");
+  if (!(await isAdmin())) redirect("/admin");
   await run(form, "markRefunded");
 }
 
 export async function undoRefundOrder(form: FormData) {
-  if (!isAdmin()) redirect("/admin");
+  if (!(await isAdmin())) redirect("/admin");
   await run(form, "undoRefund");
 }
 
 /** Таараагүй төлбөрийг эзэн шалгаад хүлээн авна */
 export async function acceptOrder(form: FormData) {
-  if (!isAdmin()) redirect("/admin");
+  if (!(await isAdmin())) redirect("/admin");
   await run(form, "acceptPayment");
 }

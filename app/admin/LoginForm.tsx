@@ -1,6 +1,7 @@
 "use client";
 
-import { useFormState, useFormStatus } from "react-dom";
+import { useActionState } from "react";
+import { useFormStatus } from "react-dom";
 import { login } from "./actions";
 
 function Submit() {
@@ -13,7 +14,7 @@ function Submit() {
 }
 
 export function LoginForm() {
-  const [state, action] = useFormState(login, undefined);
+  const [state, action] = useActionState(login, undefined);
   return (
     <form action={action} className="mt-6 space-y-4">
       <div>

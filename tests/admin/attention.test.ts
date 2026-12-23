@@ -55,7 +55,7 @@ describe("админ хуудас", () => {
     const src = readFileSync(new URL("../../app/admin/order-actions.ts", import.meta.url), "utf8");
     const fns = src.split(/export async function /).slice(1);
     expect(fns.map((f) => f.slice(0, f.indexOf("(")))).toEqual(["retryOrder", "refundOrder", "undoRefundOrder", "acceptOrder"]);
-    for (const f of fns) expect(f).toMatch(/^\w+\(form: FormData\) \{\n\s+if \(!isAdmin\(\)\) redirect\("\/admin"\);/);
+    for (const f of fns) expect(f).toMatch(/^\w+\(form: FormData\) \{\n\s+if \(!\(await isAdmin\(\)\)\) redirect\("\/admin"\);/);
   });
 
   it("гэрээ, гомдлын агуулгыг админ хуудас уншдаггүй", () => {

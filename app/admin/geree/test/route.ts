@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
  * /admin доор байгаа тул админы cookie (Path=/admin) энд ирнэ.
  */
 export async function POST(req: Request) {
-  if (!isAdmin()) return NextResponse.json({ error: "Нэвтрээгүй" }, { status: 401 });
+  if (!(await isAdmin())) return NextResponse.json({ error: "Нэвтрээгүй" }, { status: 401 });
   let form: FormData;
   try {
     form = await req.formData();

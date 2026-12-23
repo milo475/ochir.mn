@@ -8,7 +8,8 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /** Дутуу мэдээллээ нөхөх, эсвэл бэлэн бичгийг нэг удаа үнэгүй засуулах — төлсөн гомдолд (үйлчилгээ олон нийтэд хаалттай ч ажиллана) */
-export async function POST(req: Request, { params }: { params: { token: string } }) {
+export async function POST(req: Request, { params }: { params: Promise<{ token: string }> }) {
+  const { token } = await params;
   const d = getGomdolDeps();
   if (!d.configured) return json({ error: CLOSED }, 503);
   const body = await readJson(req);
@@ -24,7 +25,7 @@ export async function POST(req: Request, { params }: { params: { token: string }
     input = p.data;
   }
   try {
-    await revise(d, params.token, input);
+    await revise(d, token, input);
     return json({ ok: true }, 202);
   } catch (e) {
     return errorResponse(e, "revise");

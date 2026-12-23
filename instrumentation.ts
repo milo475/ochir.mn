@@ -1,6 +1,6 @@
-/** Next сервер асахад нэг удаа дуудагдана (next.config.mjs → experimental.instrumentationHook) */
+/** Next сервер асахад нэг удаа дуудагдана */
 export async function register() {
-  // Нөхцөл бүтнээрээ энд байх ёстой: edge (middleware) багцад DB, "server-only" модуль орохгүй
+  // Нөхцөл бүтнээрээ энд байх ёстой: edge багцад DB, "server-only" модуль орохгүй
   if (process.env.NEXT_RUNTIME === "nodejs" && process.env.NODE_ENV === "production" && process.env.NEXT_PHASE !== "phase-production-build") {
     const [{ SWEEP, startMaintenance }, gomdol, gomdolDeps, geree, gereeDeps] = await Promise.all([
       import("@/lib/maintenance"),

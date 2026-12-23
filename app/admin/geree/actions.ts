@@ -10,7 +10,7 @@ import type { LawCode } from "@/lib/geree/types";
 
 /** legalinfo.mn-ээс хуулийн санг одоо шинэчлэх (нэг эсвэл бүгд) */
 export async function syncLawsNow(formData: FormData) {
-  if (!isAdmin()) redirect("/admin");
+  if (!(await isAdmin())) redirect("/admin");
   const code = String(formData.get("code") ?? "");
   const d = getDeps();
   const codes = LAW_SOURCES.some((s) => s.code === code) ? [code as LawCode] : undefined;

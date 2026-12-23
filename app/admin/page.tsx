@@ -21,7 +21,7 @@ const SECTIONS = [
   { href: "/admin/stats", title: "Тоо", text: "Сүүлийн 14 хоногийн нээсэн, эхэлсэн, төлсөн тоо" },
 ];
 
-export default function AdminPage() {
+export default async function AdminPage() {
   if (!adminConfigured()) {
     return (
       <Shell>
@@ -33,7 +33,7 @@ export default function AdminPage() {
     );
   }
 
-  if (!isAdmin()) {
+  if (!(await isAdmin())) {
     return (
       <Shell>
         <div className="card mx-auto mt-20 max-w-sm p-8">

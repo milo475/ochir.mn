@@ -4,7 +4,7 @@ import type { LawArticleData, LawCode } from "@/lib/geree/types";
 import { fakeWire } from "@/lib/geree/wire";
 import { fakeGomdolAi, type GomdolAi } from "@/lib/gomdol/ai";
 import { gomdolRequiredIds } from "@/lib/gomdol/selection";
-import { adminRetry, cleanup, createComplaint, deleteComplaint, gomdolOpen, jobsIdle, markRefunded, revise, runJob, startPayment, sweep, undoRefund, viewByToken, type GomdolDeps } from "@/lib/gomdol/service";
+import { adminRetry, cleanup, createComplaint, deleteComplaint, gomdolOpen, jobsIdle, markRefunded, revise, startPayment, sweep, undoRefund, viewByToken, type GomdolDeps } from "@/lib/gomdol/service";
 import { AiOutputError } from "@/lib/geree/ai";
 import { orderNo } from "@/lib/order-no";
 import { memoryGomdolStore } from "@/lib/gomdol/store-memory";

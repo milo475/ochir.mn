@@ -16,7 +16,7 @@ function createReq(o: { consent?: boolean; type?: string; ip?: string } = {}) {
   f.append("files", new File([jpeg()], "a.jpg", { type: "image/jpeg" }));
   return new Request("https://ochirservice.com/api/geree", { method: "POST", body: f, headers: { "x-forwarded-for": o.ip ?? "1.1.1.1" } });
 }
-const ctx = (token: string) => ({ params: { token } });
+const ctx = (token: string) => ({ params: Promise.resolve({ token }) });
 
 async function seedLibrary() {
   const byLaw = new Map<LawCode, LawArticleData[]>();

@@ -29,7 +29,7 @@ function withCsp(req: NextRequest) {
   return res;
 }
 
-export function middleware(req: NextRequest) {
+export function proxy(req: NextRequest) {
   if (req.method !== "GET" && req.method !== "HEAD") return withCsp(req);
   const { pathname, search } = req.nextUrl;
 

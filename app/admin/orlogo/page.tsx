@@ -18,9 +18,10 @@ const money = (n: number) => (n < 0 ? `−${tg(-n)}` : tg(n));
 const ai = (m: Money) => `${m.approx ? "≈ " : ""}${money(m.ai)}`;
 
 /** Орлого, AI зардал, ашиг — графикаар. Туршилт ороогүй, «Буцаасан» захиалгын орлогыг хассан */
-export default async function MoneyAdminPage({ searchParams }: { searchParams: { hugatsaa?: string | string[] } }) {
-  if (!isAdmin()) redirect("/admin");
-  const range: Range = isRange(searchParams.hugatsaa) ? searchParams.hugatsaa : "30";
+export default async function MoneyAdminPage({ searchParams }: { searchParams: Promise<{ hugatsaa?: string | string[] }> }) {
+  if (!(await isAdmin())) redirect("/admin");
+  const { hugatsaa } = await searchParams;
+  const range: Range = isRange(hugatsaa) ? hugatsaa : "30";
   const now = new Date();
   const rate = usdMntRate();
   const orders = await paidOrders(new Date(Math.min(rangeStart(range, now).getTime(), rangeStart("30", now).getTime())));

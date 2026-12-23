@@ -4,9 +4,9 @@ import { devFakeWire } from "@/lib/geree/deps";
 export const dynamic = "force-dynamic";
 
 /** ЗӨВХӨН локал туршилт (GEREE_DEV_FAKES=1 + GEREE_WIRE=fake) — жинхэнэ төлбөр биш */
-export default async function DevPayPage({ searchParams }: { searchParams: { pi?: string } }) {
+export default async function DevPayPage({ searchParams }: { searchParams: Promise<{ pi?: string }> }) {
   const wire = devFakeWire();
-  const pi = searchParams.pi;
+  const pi = (await searchParams).pi;
   if (!wire || !pi) notFound();
   const intent = await wire.retrievePaymentIntent(pi).catch(() => null);
   if (!intent) notFound();

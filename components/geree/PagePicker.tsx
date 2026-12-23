@@ -46,7 +46,9 @@ export function PagePicker({ items, onChange, disabled }: { items: PageItem[]; o
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const latest = useRef(items);
-  latest.current = items;
+  useEffect(() => {
+    latest.current = items;
+  }, [items]);
 
   // Гарахдаа урьдчилсан зургийн URL-уудыг суллана
   useEffect(() => () => latest.current.forEach((i) => i.url && URL.revokeObjectURL(i.url)), []);

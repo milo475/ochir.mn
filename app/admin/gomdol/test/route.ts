@@ -16,7 +16,7 @@ const json = (body: unknown, status: number) => NextResponse.json(body, { status
  * Үйлчилгээ олон нийтэд хаалттай (GOMDOL_ENABLED биш) үед ч ажиллана. /admin доор тул админы cookie ирнэ.
  */
 export async function POST(req: Request) {
-  if (!isAdmin()) return json({ error: "Нэвтрээгүй" }, 401);
+  if (!(await isAdmin())) return json({ error: "Нэвтрээгүй" }, 401);
   const d = getGomdolDeps();
   if (!d.configured) return json({ error: "ANTHROPIC_API_KEY / WIRE_API_KEY дутуу" }, 503);
   const body = await readJson(req, 200_000);

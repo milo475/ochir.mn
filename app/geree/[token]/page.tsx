@@ -7,12 +7,13 @@ import { viewByToken } from "@/lib/geree/service";
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
-export default async function GereeCheckPage({ params }: { params: { token: string } }) {
-  const v = await viewByToken(getDeps(), params.token);
+export default async function GereeCheckPage({ params }: { params: Promise<{ token: string }> }) {
+  const { token } = await params;
+  const v = await viewByToken(getDeps(), token);
   if (!v) notFound();
   return (
     <div className="mx-auto max-w-3xl">
-      <CheckPage token={params.token} initial={v} proposal={gereeConfig().v2} />
+      <CheckPage token={token} initial={v} proposal={gereeConfig().v2} />
     </div>
   );
 }

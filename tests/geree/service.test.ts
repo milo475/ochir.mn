@@ -527,8 +527,7 @@ describe("устгасан шалгалтын AI дуудлага", () => {
   });
 
   it("өөр процесс устгасан бол (lease сунгаж чадахгүй) review дуудахгүй", async () => {
-    let s!: Awaited<ReturnType<typeof setup>>;
-    s = await setup({
+    const s: Awaited<ReturnType<typeof setup>> = await setup({
       ai: {
         analyze: async (i) => {
           await s.store.update("chk1", { status: "DELETED", lockedUntil: null });

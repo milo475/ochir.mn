@@ -7,7 +7,8 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /** «Гэрээ хийсэн»: гэрээ уншигдаагүй (NEEDS_REUPLOAD) үед дахин оруулах — multipart `files` */
-export async function POST(req: Request, { params }: { params: { token: string } }) {
+export async function POST(req: Request, { params }: { params: Promise<{ token: string }> }) {
+  const { token } = await params;
   const d = getGomdolDeps();
   if (!d.configured) return json({ error: CLOSED }, 503);
   let form: FormData;
@@ -19,7 +20,7 @@ export async function POST(req: Request, { params }: { params: { token: string }
   const up = await parseUpload(form);
   if (!up.ok) return json({ error: up.error }, up.status);
   try {
-    await reuploadComplaint(d, params.token, up.files, up.pageCount);
+    await reuploadComplaint(d, token, up.files, up.pageCount);
     return json({ ok: true }, 202);
   } catch (e) {
     return errorResponse(e, "reupload");

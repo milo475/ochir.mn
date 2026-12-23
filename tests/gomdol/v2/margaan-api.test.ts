@@ -85,7 +85,7 @@ describe("POST /api/gomdol — «Гэрээ хийсэн» (multipart)", () => {
     const r = await create(formReq({ ip: "6.6.6.6" }));
     const { token } = (await r.json()) as { token: string };
     const url = `https://ochirservice.com/api/gomdol/${token}/reupload`;
-    expect((await reupload(formReq({ url }), { params: { token } })).status).toBe(409);
-    expect((await reupload(formReq({ url }), { params: { token: "x".repeat(43) } })).status).toBe(404);
+    expect((await reupload(formReq({ url }), { params: Promise.resolve({ token }) })).status).toBe(409);
+    expect((await reupload(formReq({ url }), { params: Promise.resolve({ token: "x".repeat(43) }) })).status).toBe(404);
   });
 });

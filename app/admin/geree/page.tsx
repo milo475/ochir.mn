@@ -39,7 +39,7 @@ const yes = (ok: boolean) => (ok ? "✓ бэлэн" : "✗ алга");
 
 /** Гэрээ шалгагчийн админ — гэрээний агуулга (текст, тайлан) ЭНД ХЭЗЭЭ Ч ХАРАГДАХГҮЙ */
 export default async function GereeAdminPage() {
-  if (!isAdmin()) redirect("/admin");
+  if (!(await isAdmin())) redirect("/admin");
   const c = gereeConfig();
   const d = getDeps();
   const [open, lib, checks] = await Promise.all([gereeOpen(d), lawLibraryStatus(d.store), d.store.listRecent(100)]);

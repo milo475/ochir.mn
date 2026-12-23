@@ -3,12 +3,12 @@ import type { NextConfig } from "next";
 import { NextRequest } from "next/server";
 import { describe, expect, it } from "vitest";
 import { contentSecurityPolicy, usesNonce } from "@/lib/csp";
-import { middleware } from "@/middleware";
+import { config as proxyConfig, proxy } from "@/proxy";
 // @ts-expect-error — .mjs тохиргоонд төрлийн файл байхгүй
 import config from "@/next.config.mjs";
 
 const nextConfig = config as NextConfig;
-const get = (path: string, init?: { method: string }) => middleware(new NextRequest(`https://ochirservice.com${path}`, { headers: { host: "ochirservice.com" }, ...init }));
+const get = (path: string, init?: { method: string }) => proxy(new NextRequest(`https://ochirservice.com${path}`, { headers: { host: "ochirservice.com" }, ...init }));
 const directives = (csp: string | null) => Object.fromEntries((csp ?? "").split("; ").map((d) => [d.split(" ")[0]!, d.split(" ").slice(1)]));
 const nonceOf = (csp: string | null) => /'nonce-([^']+)'/.exec(csp ?? "")?.[1];
 
@@ -80,4 +80,10 @@ describe("Бүх хариуд (хуудас, API, файл)", () => {
     const all = Object.fromEntries((rules.find((r) => r.source === "/:path*")?.headers ?? []).map((h) => [h.key, h.value]));
     expect(all).toEqual({ "Strict-Transport-Security": "max-age=15552000", "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY" });
   });
+});
+
+it("proxy нь /api-г барихгүй — Next барьсан хүсэлтийн биеийг 10 МБ-аар тасалдаг тул том гэрээний файл эвдэрнэ", () => {
+  const covered = (p: string) => proxyConfig.matcher.some((m) => new RegExp(`^${m}$`).test(p));
+  for (const p of ["/api/geree", "/api/geree/abc/files", "/api/gomdol", "/api/gomdol/abc/reupload", "/_next/static/x.js"]) expect(covered(p), p).toBe(false);
+  for (const p of ["/", "/geree", "/admin", "/geree/abc"]) expect(covered(p), p).toBe(true);
 });

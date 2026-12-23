@@ -47,26 +47,26 @@ describe("movedTo — хасагдсан хуудсуудын шилжүүлэл
   });
 });
 
-describe("middleware — шилжүүлэлтийн дараалал", async () => {
+describe("proxy — шилжүүлэлтийн дараалал", async () => {
   const { NextRequest } = await import("next/server");
-  const { middleware } = await import("@/middleware");
+  const { proxy } = await import("@/proxy");
   const req = (url: string, init: { method?: string; host?: string } = {}) =>
     new NextRequest(url, { method: init.method ?? "GET", headers: init.host ? { host: init.host } : {} });
 
   it("хүргэлтийн зам → 307, Location = хүргэлтийн сайт + зам + query", () => {
-    const r = middleware(req("https://ochirservice.com/services/delivery?x=1"));
+    const r = proxy(req("https://ochirservice.com/services/delivery?x=1"));
     expect(r.status).toBe(307);
     expect(r.headers.get("location")).toBe(`${D}/services/delivery?x=1`);
   });
 
   it("www-ээр орвол эхлээд үндсэн домэйн руу (дараагийн хүсэлтэд хүргэлтийн сайт руу)", () => {
-    const r = middleware(req("https://www.ochirservice.com/services/delivery", { host: "www.ochirservice.com" }));
+    const r = proxy(req("https://www.ochirservice.com/services/delivery", { host: "www.ochirservice.com" }));
     expect(r.status).toBe(308);
     expect(r.headers.get("location")).toBe("https://ochirservice.com/services/delivery");
   });
 
   it("/services/huvi-hund → 308 нүүр рүү; Location заавал бүтэн URL (Next-ийн middleware adapter харьцангуйг `new URL`-ээр уншиж 500 өгдөг)", () => {
-    const r = middleware(req("https://ochirservice.com/services/huvi-hund?a=1"));
+    const r = proxy(req("https://ochirservice.com/services/huvi-hund?a=1"));
     expect(r.status).toBe(308);
     const loc = r.headers.get("location")!;
     expect(() => new URL(loc)).not.toThrow();
@@ -74,14 +74,14 @@ describe("middleware — шилжүүлэлтийн дараалал", async () 
   });
 
   it("GET/HEAD-ээс бусад хүсэлтийг хөндөхгүй", () => {
-    const r = middleware(req("https://ochirservice.com/order", { method: "POST" }));
+    const r = proxy(req("https://ochirservice.com/order", { method: "POST" }));
     expect(r.headers.get("location")).toBeNull();
     expect(r.headers.get("x-middleware-next")).toBe("1");
   });
 
   it("нүүр, гэрээ шалгах хэвийн", () => {
     for (const p of ["/", "/geree", "/services/web"]) {
-      const r = middleware(req(`https://ochirservice.com${p}`));
+      const r = proxy(req(`https://ochirservice.com${p}`));
       expect(r.headers.get("location")).toBeNull();
     }
   });

@@ -6,8 +6,6 @@ import { SAMPLE_V2_COURT, SAMPLE_V2_INPUT, SAMPLE_V2_ME, SAMPLE_V2_RESULT } from
 import { ClaimDocument } from "@/components/gomdol/v2/ClaimDocument";
 import { claimModel, demandLetter } from "@/lib/gomdol/v2/docs";
 
-/** React 18-ийн төрөлд inert алга; хоосон мөрөөр өгвөл HTML-д зөв бичигдэнэ */
-const INERT = { inert: "" } as object;
 const DATE = new Date("2026-12-16T03:00:00Z");
 
 /**
@@ -16,7 +14,7 @@ const DATE = new Date("2026-12-16T03:00:00Z");
  */
 function Thumb({ children }: { children: React.ReactNode }) {
   return (
-    <div data-thumb aria-hidden="true" {...INERT} className="relative h-[250px] overflow-hidden rounded-t-xl border-b border-line bg-bg sm:h-[290px]">
+    <div data-thumb aria-hidden="true" inert className="relative h-[250px] overflow-hidden rounded-t-xl border-b border-line bg-bg sm:h-[290px]">
       <div className="absolute left-1/2 top-5 w-[640px] origin-top -translate-x-1/2 scale-50">{children}</div>
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-surface to-transparent" />
     </div>

@@ -9,15 +9,16 @@ export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 /** Хэвлэх хувилбар — хөтчийн «Save as PDF»-ээр PDF болгоно */
-export default async function GereePrintPage({ params }: { params: { token: string } }) {
-  const v = await viewByToken(getDeps(), params.token);
+export default async function GereePrintPage({ params }: { params: Promise<{ token: string }> }) {
+  const { token } = await params;
+  const v = await viewByToken(getDeps(), token);
   if (!v) notFound();
-  if (v.status !== "DONE" || !v.report) redirect(`/geree/${params.token}`);
+  if (v.status !== "DONE" || !v.report) redirect(`/geree/${token}`);
   return (
     <div className="geree-print mx-auto max-w-3xl space-y-6">
       <div className="no-print flex flex-wrap items-center gap-3">
         <PrintButton />
-        <a href={`/geree/${params.token}`} className="link text-[15px]">
+        <a href={`/geree/${token}`} className="link text-[15px]">
           Буцах
         </a>
       </div>

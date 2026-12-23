@@ -35,7 +35,7 @@ const short = (day: string) => `${day.slice(5, 7)}/${day.slice(8, 10)}`;
 
 /** Хэмжилт: өдрийн нийлбэр тоо — хэн болохыг хадгалдаггүй, туршилт ороогүй */
 export default async function StatsAdminPage() {
-  if (!isAdmin()) redirect("/admin");
+  if (!(await isAdmin())) redirect("/admin");
   const days = lastDays(statDay(new Date()), DAYS);
   const rows = await getStats().range(days[days.length - 1]!, days[0]!);
 

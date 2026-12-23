@@ -2,7 +2,7 @@
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
-  /** Бүх хариуд (хуудас, API, файл). CSP нь хуудас бүрт өөр тул middleware.ts-д */
+  /** Бүх хариуд (хуудас, API, файл). CSP нь хуудас бүрт өөр тул proxy.ts-д */
   headers: async () => [
     {
       source: "/:path*",
@@ -14,10 +14,11 @@ const nextConfig = {
       ],
     },
   ],
-  experimental: {
-    // instrumentation.ts — цагийн хуваарьт цэвэрлэгээ (Next 14-д туг хэрэгтэй)
-    instrumentationHook: true,
-  },
+  // next/image хэрэглэдэггүй: зураг хувиргадаг нээлттэй хаягийг (/_next/image) хаана
+  images: { unoptimized: true },
+  // `next dev` нь AGENTS.md файл өөрөө үүсгэдгийг унтраав
+  agentRules: false,
+  experimental: { agentUpgrade: false },
 };
 
 export default nextConfig;
