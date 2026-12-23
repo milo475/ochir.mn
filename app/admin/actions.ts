@@ -1,21 +1,32 @@
 "use server";
 
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { ADMIN_COOKIE, checkPassword, sessionValue } from "@/lib/auth";
+import { forgetAttempts, takeAttempt } from "@/lib/admin/login-limit";
+import { ADMIN_COOKIE, checkPassword, DEVICE_COOKIE, knownDevice, newDevice, sessionValue } from "@/lib/auth";
+import { notifyText } from "@/lib/notify";
+
+const DEVICE_DAYS = 180;
 
 export async function login(_prev: { error?: string } | undefined, formData: FormData) {
   const password = String(formData.get("password") ?? "");
+  const jar = cookies();
+  const visitor = {
+    device: knownDevice(jar.get(DEVICE_COOKIE)?.value),
+    ip: headers().get("x-forwarded-for")?.split(",")[0]?.trim() || "local",
+  };
+  const attempt = takeAttempt(visitor, Date.now());
   // brute-force-ийг удаашруулна
   await new Promise((r) => setTimeout(r, 400));
+  if (!attempt.ok) {
+    if (attempt.notice) void notifyText("🔐 Админ руу олон удаа буруу нууц үгээр нэвтрэх гэж оролдсон тул түр хаалаа. Та биш бол нууц үгээ урт, таахад хэцүү болгоорой");
+    return { error: `Олон удаа буруу оруулсан байна. ${Math.ceil(attempt.waitMs / 60_000)} минутын дараа дахин оролдоно уу` };
+  }
   if (!checkPassword(password)) return { error: "Нууц үг буруу байна" };
-  cookies().set(ADMIN_COOKIE, sessionValue()!, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/admin",
-    maxAge: 60 * 60 * 12,
-  });
+  forgetAttempts(visitor);
+  const cookie = { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/admin" } as const;
+  jar.set(ADMIN_COOKIE, sessionValue()!, { ...cookie, maxAge: 60 * 60 * 12 });
+  if (!visitor.device) jar.set(DEVICE_COOKIE, newDevice()!, { ...cookie, maxAge: 60 * 60 * 24 * DEVICE_DAYS });
   redirect("/admin");
 }
 

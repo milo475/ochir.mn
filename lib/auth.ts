@@ -1,8 +1,10 @@
 import "server-only";
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 
 export const ADMIN_COOKIE = "ochir_admin";
+/** Урьд зөв нэвтэрсэн төхөөрөмж. Нэвтрүүлэхгүй — зөвхөн өөрийн гэсэн оролдлогын тоотой болгоно (lib/admin/login-limit.ts) */
+export const DEVICE_COOKIE = "ochir_admin_device";
 
 function token(password: string): string {
   return createHmac("sha256", password).update("ochir-admin-session-v1").digest("hex");
@@ -27,6 +29,22 @@ export function checkPassword(input: string): boolean {
 export function sessionValue(): string | null {
   const pw = process.env.ADMIN_PASSWORD;
   return pw ? token(pw) : null;
+}
+
+const deviceMark = (id: string, password: string) => createHmac("sha256", password).update(`ochir-admin-device-v1:${id}`).digest("hex");
+
+/** Шинэ төхөөрөмжийн тэмдэг: нууц үгээр баталгаажсан тул хуурамчаар хийх боломжгүй, нууц үг солигдоход хүчингүй болно */
+export function newDevice(): string | null {
+  const pw = process.env.ADMIN_PASSWORD;
+  const id = randomUUID();
+  return pw ? `${id}.${deviceMark(id, pw)}` : null;
+}
+
+/** Тэмдэг жинхэнэ бол төхөөрөмжийн дугаар, үгүй бол null */
+export function knownDevice(value: string | undefined): string | null {
+  const pw = process.env.ADMIN_PASSWORD;
+  const [id, mark] = value?.split(".") ?? [];
+  return pw && id && mark && safeEqual(mark, deviceMark(id, pw)) ? id : null;
 }
 
 export function isAdmin(): boolean {
