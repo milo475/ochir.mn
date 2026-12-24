@@ -3,19 +3,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { faqCategories } from "@/data/faq";
 import { FaqAccordion } from "@/components/FaqAccordion";
-
-/** Монгол кирилл/латин жижиг үсгээр, илүү зайгүйгээр харьцуулна */
-const norm = (s: string) => s.toLocaleLowerCase("mn").replace(/\s+/g, " ").trim();
+import { FAQ_EXAMPLES, searchFaq } from "@/lib/faq-search";
 
 export function FaqBrowser() {
   const [query, setQuery] = useState("");
   const [active, setActive] = useState<string>(faqCategories[0]!.id);
 
-  const filtered = useMemo(() => {
-    const q = norm(query);
-    if (!q) return faqCategories;
-    return faqCategories.map((c) => ({ ...c, items: c.items.filter((it) => norm(it.q).includes(q)) })).filter((c) => c.items.length > 0);
-  }, [query]);
+  const filtered = useMemo(() => searchFaq(faqCategories, query), [query]);
   const total = filtered.reduce((n, c) => n + c.items.length, 0);
 
   // Scroll-spy: одоо харагдаж буй ангиллыг цэсэнд тодруулна
@@ -48,13 +42,13 @@ export function FaqBrowser() {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Жишээ нь: төлбөр, хугацаа, нэхэмжлэл…"
+            placeholder={`Жишээ нь: ${FAQ_EXAMPLES.join(", ")}…`}
             className="field h-14 pl-12 text-[16px]"
             autoComplete="off"
           />
         </div>
         <p className="mt-2 text-center text-xs text-muted" aria-live="polite">
-          {query ? `${total} асуулт олдлоо` : `Нийт ${total} асуулт`}
+          {query.trim() ? `${total} асуулт олдлоо` : `Нийт ${total} асуулт`}
         </p>
       </div>
 

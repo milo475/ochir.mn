@@ -48,7 +48,7 @@ function Lens() {
         </span>
       </span>
       <span className="absolute -bottom-[12%] left-[2%] h-[13%] w-[30%] origin-right rotate-[-42deg] rounded-full bg-ink" aria-hidden="true" />
-      <span className="absolute -bottom-12 right-[4%] whitespace-nowrap rounded-lg bg-ink px-3 py-1.5 font-sans text-[12px] font-semibold text-surface sm:text-[13px]">
+      <span className="absolute -bottom-12 right-[4%] whitespace-nowrap rounded-lg bg-ink px-3 py-1.5 font-sans text-[clamp(10.5px,3.2vw,12px)] font-semibold text-surface sm:text-[13px]">
         Иргэний хууль 232.6: хоногт 0,5% хүртэл
       </span>
     </span>

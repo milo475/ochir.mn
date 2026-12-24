@@ -14,7 +14,7 @@ const DATE = new Date("2026-12-16T03:00:00Z");
  */
 function Thumb({ children }: { children: React.ReactNode }) {
   return (
-    <div data-thumb aria-hidden="true" inert className="relative h-[250px] overflow-hidden rounded-t-xl border-b border-line bg-bg sm:h-[290px]">
+    <div data-thumb aria-hidden="true" inert className="relative h-[180px] overflow-hidden rounded-t-xl border-b border-line bg-bg sm:h-[290px]">
       <div className="absolute left-1/2 top-5 w-[640px] origin-top -translate-x-1/2 scale-50">{children}</div>
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-surface to-transparent" />
     </div>
@@ -60,7 +60,7 @@ export function DocSamples() {
               </h3>
               <p className="mt-2 flex-1 text-[15px] leading-relaxed">{d.text}</p>
               {d.href && (
-                <Link href={d.href} className="link mt-4 self-start text-[15px]">
+                <Link href={d.href} className="link mt-2 self-start py-2 text-[15px]">
                   {d.link}
                 </Link>
               )}

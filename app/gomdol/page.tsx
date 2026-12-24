@@ -6,11 +6,12 @@ import { tg } from "@/data/prices";
 import { gomdolConfig } from "@/lib/gomdol/config";
 import { getGomdolDeps } from "@/lib/gomdol/deps";
 import { gomdolOpen } from "@/lib/gomdol/service";
+import { complaintTypeParam, type TypeQuery } from "@/lib/home/type-param";
 import { Hit } from "@/components/stats/Hit";
 
 export const dynamic = "force-dynamic";
 
-export default async function GomdolFormPage() {
+export default async function GomdolFormPage({ searchParams }: { searchParams: TypeQuery }) {
   const d = getGomdolDeps();
   const { open } = await gomdolOpen(d);
   return (
@@ -31,7 +32,7 @@ export default async function GomdolFormPage() {
       />
       {open ? (
         <div className="card p-5 sm:p-8">
-          {d.v2 ? <Wizard priceMnt={d.priceMnt} /> : <ComplaintForm priceMnt={d.priceMnt} />}
+          {d.v2 ? <Wizard priceMnt={d.priceMnt} preset={complaintTypeParam((await searchParams).type, "none")} /> : <ComplaintForm priceMnt={d.priceMnt} />}
         </div>
       ) : (
         <div className="card p-5 sm:p-8" role="status">

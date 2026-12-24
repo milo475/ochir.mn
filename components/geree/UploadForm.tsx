@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { priceForPages, tierLabels, type Pricing } from "@/lib/geree/price";
 import { missingBeforePay } from "@/lib/geree/ready";
 import { CONTEXT_LIMITS, CONTRACT_SIDES } from "@/lib/geree/context";
@@ -15,10 +15,19 @@ const chip = (on: boolean) =>
 const priceText = (n: number) => `${String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ")}₮`;
 
 /** /geree — төрөл сонгох → (GEREE_V2: 4 асуулт) → хуудас оруулах → зөвшөөрөл → төлөх */
-export function UploadForm({ pricing, ask = false }: { pricing: Pricing; ask?: boolean }) {
-  const [type, setType] = useState<ContractType | null>(null);
+export function UploadForm({ pricing, ask = false, initialType = null }: { pricing: Pricing; ask?: boolean; initialType?: ContractType | null }) {
+  const [type, setType] = useState<ContractType | null>(initialType);
   /** Хэмжилт: гэрээний төрөл анх сонгоход «эхэлсэн» нэг удаа */
   const started = useRef(false);
+  const hitStart = () => {
+    if (started.current) return;
+    started.current = true;
+    sendHit("geree:start");
+  };
+  // Нүүрнээс төрлөө сонгоод ирсэн бол аль хэдийн эхэлсэн
+  useEffect(() => {
+    if (initialType) hitStart();
+  }, [initialType]);
   const [party, setParty] = useState("");
   const [partyKind, setPartyKind] = useState<"org" | "person" | "">("");
   const [side, setSide] = useState("");
@@ -91,10 +100,7 @@ export function UploadForm({ pricing, ask = false }: { pricing: Pricing; ask?: b
                   className="sr-only"
                   checked={on}
                   onChange={() => {
-                    if (!started.current) {
-                      started.current = true;
-                      sendHit("geree:start");
-                    }
+                    hitStart();
                     setType(t);
                     setSide("");
                   }}

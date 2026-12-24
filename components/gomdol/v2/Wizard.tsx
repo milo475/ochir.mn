@@ -9,6 +9,7 @@ import { MONEY_DEMANDS, complaintInputV2Z, normalizeAnswer, parseMoney, type Com
 import { preSummary } from "@/lib/gomdol/v2/presummary";
 import { clearWizard, loadMe, readWizard, saveMe, saveWizard, wizardKey } from "@/lib/gomdol/v2/local";
 import { LIMITS_V2, UNKNOWN, YES_NO, evidenceFor, type Question } from "@/lib/gomdol/v2/questions";
+import { startWizard, withType } from "@/lib/gomdol/v2/start";
 import { needsContract, typeChoices, wizardProgress, wizardSteps, type Step, type StepsInput } from "@/lib/gomdol/v2/steps";
 import { PagePicker, appendPages, pageTotal, type PageItem } from "../../geree/PagePicker";
 import { PreSummaryCard } from "./PreSummaryCard";
@@ -124,6 +125,7 @@ export function Wizard({
   door = "none",
   mode = "create",
   type = null,
+  preset = null,
   token,
   initial,
   followUps,
@@ -135,6 +137,8 @@ export function Wizard({
   mode?: "create" | "revise";
   /** Засварт төрөл сонгох алхам байхгүй — хариулт нь устсан (`initial` null) ч төрөл нь мэдэгдэнэ */
   type?: WizardState["type"];
+  /** Нүүрний дүрстэй товчноос сонгосон төрөл (`?type=`) — төрлийн алхмыг давтан асуухгүй */
+  preset?: ComplaintType | null;
   token?: string;
   initial?: ComplaintInputV2 | null;
   /** Засварт: AI-ийн нэмэлт асуултын хариу (заавал биш) */
@@ -147,8 +151,8 @@ export function Wizard({
   const withContract = needsContract({ door, mode });
   /** Маягтын анхны байдал — үүнээс өөрчлөгдсөн үед л ноорог хадгална */
   const [base] = useState<WizardState>(() => (initial ? fromInput(initial) : { ...EMPTY, type }));
-  const [s, setS] = useState<WizardState>(base);
-  const [i, setI] = useState(0);
+  const [s, setS] = useState<WizardState>(() => (preset ? withType(base, preset, door) : base));
+  const [i, setI] = useState(preset ? 1 : 0);
   /** Гэрээгээ дахин оруулаад буцаж очих алхам */
   const [resume, setResume] = useState<number | null>(null);
   const [me, setMe] = useState<Me>(EMPTY_ME);
@@ -164,13 +168,23 @@ export function Wizard({
   useEffect(() => {
     setMe(loadMe());
     const d = readWizard<WizardState>(key, base);
-    if (d) {
-      setS({ ...EMPTY, ...d.state, party: { ...EMPTY.party, ...d.state.party } });
-      setI(d.step);
-      setRestored(true);
+    const draft = d && { step: d.step, state: { ...EMPTY, ...d.state, party: { ...EMPTY.party, ...d.state.party } } };
+    const from = startWizard({ draft, preset, base, door });
+    if (from) {
+      setS(from.state);
+      setI(from.step);
+      setRestored(from.restored);
+    }
+    if (preset) {
+      if (!started.current) {
+        started.current = true;
+        sendHit(door === "signed" ? "margaan:start" : "gomdol:start");
+      }
+      // Дахин ачаалахад нүүрнээс сонгосон төрөл дараа нь сольсон төрлийг дарахгүй
+      window.history.replaceState(null, "", window.location.pathname);
     }
     setHydrated(true);
-  }, [key, base]);
+  }, [key, base, preset, door]);
 
   const flow: StepsInput = useMemo(() => ({ type: s.type, answers: s.answers, door, mode }), [s.type, s.answers, door, mode]);
   const steps = useMemo(() => wizardSteps(flow), [flow]);
@@ -212,7 +226,7 @@ export function Wizard({
   };
   /** Төрлөө дармагц шууд дараагийн алхам — утсанд «Цааш» товч урт жагсаалтын доор харагдахгүй байсан */
   const pickType = (t: ComplaintType) => {
-    setS((x) => ({ ...x, type: t, demands: x.demands.filter((d) => DEMANDS_FOR[t].includes(d)), evidence: x.evidence.filter((e) => evidenceFor(t, door).includes(e)) }));
+    setS((x) => withType(x, t, door));
     hitStart();
     setError(null);
     setResume(null);

@@ -6,11 +6,12 @@ import { SITE_URL } from "@/lib/site";
 const REMOVED = /^\/(pricing|order)(\/|$)|^\/services\/(delivery|fleet|subscription|web|system|automation|huvi-hund)(\/|$)/;
 
 describe("цэс — зөвхөн хувь хүнд (12/19)", () => {
-  it("үндсэн цэс: Нүүр · Гэрээ шалгах · Гомдол бичих · Асуулт", () => {
+  it("үндсэн цэс: Нүүр · Гэрээ шалгах · Гомдол бичих · Миний бичгүүд · Асуулт", () => {
     expect(mainNav.map(({ href, label }) => ({ href, label }))).toEqual([
       { href: "/", label: "Нүүр" },
       { href: "/services/geree", label: "Гэрээ шалгах" },
       { href: "/services/gomdol", label: "Гомдол бичих" },
+      { href: "/minii-bichig", label: "Миний бичгүүд" },
       { href: "/faq", label: "Асуулт" },
     ]);
   });

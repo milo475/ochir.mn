@@ -6,11 +6,12 @@ import { gereeConfig } from "@/lib/geree/config";
 import { getDeps } from "@/lib/geree/deps";
 import { tierLabels } from "@/lib/geree/price";
 import { gereeOpen } from "@/lib/geree/service";
+import { contractTypeParam, type TypeQuery } from "@/lib/home/type-param";
 import { Hit } from "@/components/stats/Hit";
 
 export const dynamic = "force-dynamic";
 
-export default async function GereeUploadPage() {
+export default async function GereeUploadPage({ searchParams }: { searchParams: TypeQuery }) {
   const d = getDeps();
   const { open } = await gereeOpen(d);
   return (
@@ -27,7 +28,7 @@ export default async function GereeUploadPage() {
       />
       {open ? (
         <div className="card p-5 sm:p-8">
-          <UploadForm pricing={d.pricing} ask={gereeConfig().v2} />
+          <UploadForm pricing={d.pricing} ask={gereeConfig().v2} initialType={contractTypeParam((await searchParams).type)} />
         </div>
       ) : (
         <div className="card p-5 sm:p-8" role="status">

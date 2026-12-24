@@ -1,6 +1,10 @@
 import Link from "next/link";
 import { FinePrint } from "@/components/geree/landing/FinePrint";
+import { ClauseFix } from "@/components/home/ClauseFix";
 import { DocSamples } from "@/components/home/DocSamples";
+import { FeeCalculator } from "@/components/home/FeeCalculator";
+import { Laws } from "@/components/home/Laws";
+import { TypeIcon } from "@/components/home/TypeIcon";
 import { DoorChooser } from "@/components/huvi/DoorChooser";
 import { Hit } from "@/components/stats/Hit";
 import { TalkEnd } from "@/components/TalkEnd";
@@ -8,6 +12,7 @@ import { tg } from "@/data/prices";
 import { gereeConfig } from "@/lib/geree/config";
 import { tierLabels } from "@/lib/geree/price";
 import { gomdolConfig } from "@/lib/gomdol/config";
+import { DOOR_CHOICES, restOf, type ChoiceDoor } from "@/lib/home/choices";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 
 // Үнэ env-ээс (gereeConfig, gomdolConfig) ажиллах үед уншигдана
@@ -20,10 +25,9 @@ export const dynamic = "force-dynamic";
  * GEREE_V2=0 (яаралтай буцаалт) үед ч нүүр нээлттэй.
  */
 interface Door {
-  href: string;
+  href: ChoiceDoor;
   name: string;
   does: string;
-  examples: string[];
   get: string[];
   price: string;
   priceNote?: string;
@@ -38,7 +42,7 @@ const STEPS = [
 
 const FACTS = [
   { t: "Бичгийг хуульч биш, AI бэлддэг", d: "Тиймээс загвар, мэдээлэл гэж үзээрэй. Хуулийн зөвлөгөөг орлохгүй тул чухал шийдвэр гаргахаасаа өмнө хуульчаас асуугаарай." },
-  { t: "Хуулийн заалт албан эхээс", d: "Хуулийн ишлэл бүрийг legalinfo.mn-ийн албан ёсны тексттэй програм тулгана. Таараагүй ишлэлийг бичигт оруулдаггүй." },
+  { t: "Гомдлоо нэг удаа үнэгүй дахин бичүүлнэ", d: "Бичгүүд бэлэн болсны дараа хариултаа засаж, эсвэл AI-ийн нэмэлт асуултад хариулаад дахин бичүүлж болно." },
   { t: "Бичгүүд тань 30 хоногийн дараа устна", d: "Зөвхөн танд өгсөн нууц линкээр нээгдэнэ. Хүссэн үедээ «Одоо устгах» дарж болно." },
   { t: "Бичиг гарахгүй бол мөнгийг тань буцаана", d: "Зураг уншигдахгүй, мэдээлэл дутуу бол үнэгүй дахин илгээж болно. Тэгээд ч бичиг гарахгүй бол бидэнд хэлээрэй, төлбөрийг тань буцаана. Бэлэн болсон бичгийн төлбөрийг буцаадаггүй." },
 ];
@@ -49,19 +53,31 @@ function DoorCard({ d }: { d: Door }) {
   return (
     <li className="card flex min-w-0 flex-col p-5 sm:p-6">
       <h4 className="text-[22px] font-bold leading-tight tracking-tight text-ink">{d.name}</h4>
-      <p className="mt-2 text-[15px] leading-relaxed">{d.does}</p>
-      <ul aria-label="Жишээ нь" className="mt-4 flex-1 space-y-1.5 border-l-2 border-line pl-3.5 text-[15px] leading-snug text-muted">
-        {d.examples.map((x) => (
-          <li key={x}>{x}</li>
+      <p className="mt-2 flex-1 text-[15px] leading-relaxed">{d.does}</p>
+      <ul aria-label="Төрлөө сонгох" className="mt-4 grid grid-cols-3 gap-2">
+        {DOOR_CHOICES[d.href].map((x) => (
+          <li key={x.type} className="min-w-0">
+            <Link
+              href={`${d.href}?type=${x.type}`}
+              aria-label={`${x.label}: ${d.name}`}
+              className="flex h-full min-h-[108px] flex-col items-center gap-2 rounded-lg border border-line px-1 pb-2.5 pt-3 text-center text-[13px] font-semibold leading-tight text-ink transition-colors hover:border-ink hover:bg-bg"
+            >
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent-soft text-accent-strong">
+                <TypeIcon type={x.type} className="h-[22px] w-[22px]" />
+              </span>
+              {x.label}
+            </Link>
+          </li>
         ))}
       </ul>
+      <p className="mt-3 text-[14px] leading-snug text-muted lg:min-h-[2.75em]">Бас: {restOf(d.href).join(" · ")}</p>
       <p className="mt-4 text-[15px] leading-snug">
         <span className="font-semibold text-ink">Та авна: </span>
         {d.get.join(", ")}
       </p>
       <p className="mt-4 flex flex-wrap items-baseline gap-x-2 text-2xl font-bold text-ink">
         {d.price}
-        {d.priceNote && <span className="text-[14px] font-normal text-muted">{d.priceNote}</span>}
+        {d.priceNote && <span className="text-[14px] font-normal leading-none text-muted">{d.priceNote}</span>}
       </p>
       <Link href={d.href} className="btn-primary mt-4 w-full">
         {d.cta}
@@ -93,7 +109,6 @@ export default function HomePage() {
           href: "/geree",
           name: "Гэрээ хийх гэж байна",
           does: "Гэрээнийхээ зургийг оруулаарай. Эрсдэлтэй заалт, дутуу зүйлийг олж, яаж засуулахыг хэлж өгнө.",
-          examples: ["Байр түрээслэх гэрээ", "Зээлийн гэрээ", "Орон сууц захиалах гэрээ", "Хөдөлмөрийн гэрээ"],
           get: ["тайлан", "гэрээг засуулах санал"],
           price: tg(pricing.baseMnt),
           priceNote: `${tierLabels(pricing).large} бол ${tg(pricing.largeMnt)}`,
@@ -109,7 +124,6 @@ export default function HomePage() {
           href: "/margaan",
           name: "Гэрээ хийсэн, асуудал гарсан",
           does: "Гэрээгээ оруулаад асуултад хариулаарай. Гэрээний заалтыг тань иш татсан бичиг бэлдэж өгнө.",
-          examples: ["Захиалсан байраа хугацаандаа аваагүй", "Түрээслүүлэгч барьцаа буцаахгүй", "Гэрээнд заасан цалинг өгөхгүй", "Засварчин ажлаа дуусгаагүй"],
           get: three,
           price: tg(c.signedPriceMnt),
           cta: "Гэрээгээ оруулж эхлэх",
@@ -118,7 +132,6 @@ export default function HomePage() {
           href: "/gomdol",
           name: "Гэрээ хийгээгүй, асуудал гарсан",
           does: "Юу болсныг асуултад хариулж хэлээрэй. Бичгээр хийсэн гэрээ байхгүй ч зүгээр.",
-          examples: ["Гэмтэлтэй бараа солихгүй", "Үйлчилгээний мөнгийг буцаахгүй", "Амаар тохирсон ажлын хөлс өгөхгүй", "Интернэт байнга тасардаг"],
           get: three,
           price: tg(c.priceMnt),
           cta: "Асуултад хариулж эхлэх",
@@ -131,8 +144,8 @@ export default function HomePage() {
       <Hit k="view:/" />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       <section className="overflow-hidden">
-        <div className="container-page grid items-center gap-12 pt-8 sm:pt-14 lg:grid-cols-[1.1fr_1fr]">
-          <div>
+        <div className="container-page grid gap-x-12 pt-6 sm:pt-14 lg:grid-cols-[1.1fr_1fr] lg:grid-rows-[1fr_auto_auto_1fr]">
+          <div className="lg:col-start-1 lg:row-start-2">
             <h1 className="text-[clamp(27px,8.8vw,38px)] font-bold leading-[1.08] tracking-tight sm:text-5xl xl:text-[52px]">
               <span className="block">Гэрээг тань шалгаж,</span> <span className="block">гомдол бичиж өгье.</span>
             </h1>
@@ -140,18 +153,23 @@ export default function HomePage() {
               Гэрээнийхээ зургийг оруулах эсвэл хэдэн асуултад хариулахад AI хуулийн үндэслэлтэй тайлан, нөгөө талд болон шүүхэд өгөх бичгийг бэлдэж
               өгнө.
             </p>
-            <div className="mt-8 hidden gap-3 sm:flex">
+          </div>
+          {/* Утас, таблетад томруулсан заалт орчмын хэсэг л харагдана — товч эхний дэлгэцэд багтана */}
+          <div className="mt-3 h-[286px] overflow-hidden [mask-image:linear-gradient(to_bottom,transparent,#000_5%,#000_94%,transparent)] sm:h-[306px] lg:col-start-2 lg:row-span-4 lg:row-start-1 lg:mt-0 lg:h-auto lg:self-center lg:overflow-visible lg:[mask-image:none]">
+            <div className="-mt-[84px] sm:-mt-[70px] lg:mt-0">
+              <FinePrint />
+            </div>
+          </div>
+          <div className="mt-3 lg:col-start-1 lg:row-start-3 lg:mt-8">
+            <div className="flex flex-col gap-3 sm:flex-row">
               <a href="#songolt" className="btn-primary">
                 Өөрт тохирохыг сонгох
               </a>
-              <a href="#jishee" className="btn-ghost">
+              <a href="#jishee" className="btn-ghost hidden sm:inline-flex">
                 Жишээ бичиг үзэх
               </a>
             </div>
             <p className="mt-4 text-[14px] text-muted">{tg(Math.min(pricing.baseMnt, c.priceMnt))}-өөс. Бүртгэл хэрэггүй. AI-ийн бэлдсэн загвар, хуулийн зөвлөгөө биш.</p>
-          </div>
-          <div className="hidden lg:block">
-            <FinePrint />
           </div>
         </div>
       </section>
@@ -176,9 +194,20 @@ export default function HomePage() {
             </div>
           ))}
         </div>
-        <div className="mt-6">
+        <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-4">
           <DoorChooser />
+          <Link href="/minii-bichig" className="link inline-block py-2 text-[15px]">
+            Өмнө захиалсан бичгээ нээх
+          </Link>
         </div>
+      </section>
+
+      <section aria-labelledby="fee-h" className="container-page mt-16 sm:mt-24">
+        <p className="text-[15px] font-semibold text-accent-strong">Үнэгүй тооцоолуур</p>
+        <h2 id="fee-h" className={`mt-1 ${H2}`}>
+          Шүүхэд өгвөл хураамж хэд вэ?
+        </h2>
+        <FeeCalculator />
       </section>
 
       <section aria-labelledby="steps-h" className="container-page mt-16 sm:mt-24">
@@ -200,11 +229,34 @@ export default function HomePage() {
         </ol>
       </section>
 
+      <section aria-labelledby="fix-h" className="mt-16 border-y border-line bg-surface py-14 sm:mt-24 sm:py-20">
+        <div className="container-page">
+          <h2 id="fix-h" className={H2}>
+            Гэрээний нэг заалт ингэж засагдана
+          </h2>
+          <p className="mt-2 max-w-3xl text-[16px] leading-relaxed text-text">Тайланд анхаарах заалтыг энгийн үгээр тайлбарлаж, хуульд хамаатай бол албан эхийг нь, засуулах үгийг нь хамт бичиж өгнө.</p>
+          <ClauseFix />
+        </div>
+      </section>
+
       <section id="jishee" aria-labelledby="jishee-h" className="container-page mt-16 scroll-mt-20 sm:mt-24">
         <h2 id="jishee-h" className={H2}>
           Та юу авах вэ?
         </h2>
         <DocSamples />
+      </section>
+
+      <section aria-labelledby="laws-h" className="mt-16 bg-ink py-14 text-surface sm:mt-24 sm:py-20">
+        <div className="container-page">
+          <h2 id="laws-h" className={`${H2} text-surface`}>
+            Ямар хуульд үндэслэдэг вэ?
+          </h2>
+          <p className="mt-2 max-w-3xl text-[16px] leading-relaxed text-surface/85">
+            AI-ийн иш татсан заалт бүрийг legalinfo.mn дээрх албан ёсны тексттэй програм тулгана. Таараагүйг нь бичигт оруулдаггүй. Нэр дээр нь дарвал албан эх нь
+            нээгдэнэ.
+          </p>
+          <Laws />
+        </div>
       </section>
 
       <section aria-labelledby="facts-h" className="container-page mt-16 sm:mt-24">
@@ -219,7 +271,7 @@ export default function HomePage() {
             </div>
           ))}
         </dl>
-        <Link href="/faq" className="link mt-6 inline-block text-[15px]">
+        <Link href="/faq" className="link mt-4 inline-block py-2 text-[15px]">
           Бусад асуулт, хариулт
         </Link>
       </section>

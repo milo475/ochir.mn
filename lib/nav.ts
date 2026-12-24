@@ -15,6 +15,7 @@ export const mainNav: NavLink[] = [
   { href: "/", label: "Нүүр" },
   { href: "/services/geree", label: "Гэрээ шалгах", hint: "Гарын үсэг зурахаас өмнө" },
   { href: "/services/gomdol", label: "Гомдол бичих", hint: "Асуудал гарсны дараа" },
+  { href: "/minii-bichig", label: "Миний бичгүүд" },
   { href: "/faq", label: "Асуулт" },
 ];
 

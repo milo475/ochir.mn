@@ -1,3 +1,5 @@
+import { parseMoney } from "@/lib/gomdol/v2/money";
+
 /**
  * Улсын тэмдэгтийн хураамж — шүүхэд нэхэмжлэл гаргах (Улсын тэмдэгтийн хураамжийн тухай хуулийн 7.1.1, 7.1.2).
  * legalinfo.mn (lawId 515, «Эрх зүйн акт»)-ээс 2026-12-16-нд уншиж шалгасан. Хууль өөрчлөгдвөл энд шинэчилнэ.
@@ -28,4 +30,14 @@ export function courtFeeMnt(valueMnt: number): number {
   if (!Number.isInteger(valueMnt) || valueMnt < 0) throw new RangeError("value");
   const [, base, rate, from] = TABLE.find(([max]) => valueMnt <= max)!;
   return Math.round(base + (valueMnt - from) * rate);
+}
+
+/** Их наядаас дээш бол бичихдээ алдсан гэж үзнэ */
+const MAX_VALUE = 1_000_000_000_000;
+
+/** Нүүрний тооцоолуур: бичсэн дүнгээс хураамж; дүн биш, тэг, хэт том бол null */
+export function feeEstimate(raw: string): { valueMnt: number; feeMnt: number } | null {
+  const valueMnt = parseMoney(raw);
+  if (!valueMnt || valueMnt > MAX_VALUE) return null;
+  return { valueMnt, feeMnt: courtFeeMnt(valueMnt) };
 }

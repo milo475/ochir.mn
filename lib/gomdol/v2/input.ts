@@ -2,6 +2,7 @@ import { z } from "zod";
 import { numbersIn } from "@/lib/gomdol/verify";
 import { COMPLAINT_TYPES, DEMANDS, DEMANDS_FOR, DOOR_TYPES, DOORS, type ComplaintType, type Demand } from "@/lib/gomdol/types";
 import { UB_DISTRICTS } from "@/lib/gomdol/v2/courts";
+import { parseMoney } from "@/lib/gomdol/v2/money";
 import { CONTRACT_QUESTIONS, LIMITS_V2, QUESTIONS, UNKNOWN, YES_NO, evidenceFor, visibleQuestions, type Question } from "@/lib/gomdol/v2/questions";
 
 /**
@@ -16,16 +17,7 @@ const clean = (s: string) => s.replace(/\r\n?/g, "\n").trim();
 const text = (max: number) => z.string().transform(clean).pipe(z.string().max(max));
 
 /** «450 000₮», «450,000», «450.000 төгрөг» → 450000; таних боломжгүй бол null */
-export function parseMoney(s: string): number | null {
-  const t = s
-    .replace(/төгрөг|төг|₮|mnt/giu, "")
-    .replace(/[\s  ]/g, "")
-    .trim();
-  if (!t || t === UNKNOWN) return null;
-  if (/^\d+$/.test(t)) return Number(t);
-  if (/^\d{1,3}([.,]\d{3})+$/.test(t)) return Number(t.replace(/[.,]/g, ""));
-  return null;
-}
+export { parseMoney };
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
