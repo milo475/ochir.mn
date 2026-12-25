@@ -13,7 +13,7 @@ import { gereeConfig } from "@/lib/geree/config";
 import { tierLabels } from "@/lib/geree/price";
 import { gomdolConfig } from "@/lib/gomdol/config";
 import { DOOR_CHOICES, restOf, type ChoiceDoor } from "@/lib/home/choices";
-import { SITE_NAME, SITE_URL } from "@/lib/site";
+import { SITE_NAME, SITE_URL, phone, phoneHref } from "@/lib/site";
 
 // Үнэ env-ээс (gereeConfig, gomdolConfig) ажиллах үед уншигдана
 export const dynamic = "force-dynamic";
@@ -47,6 +47,14 @@ const FACTS = [
   { t: "Бичиг гарахгүй бол мөнгийг тань буцаана", d: "Зураг уншигдахгүй, мэдээлэл дутуу бол үнэгүй дахин илгээж болно. Тэгээд ч бичиг гарахгүй бол бидэнд хэлээрэй, төлбөрийг тань буцаана. Бэлэн болсон бичгийн төлбөрийг буцаадаггүй." },
 ];
 
+/** Эхний дэлгэцийн гурван баталгаа — доорх «Ямар хуульд үндэслэдэг вэ?», FACTS-ийн товчлол. Шинэ амлалт энд нэмэхгүй */
+const ASSURANCES = [
+  "Хуулийн ишлэл бүрийг legalinfo.mn-тэй тулгадаг",
+  "Бичиг гарахгүй бол бидэнд хэлээрэй, төлбөрийг буцаана",
+  "Бичиг тань 30 хоногийн дараа устна",
+];
+
+const HERO_BTN = "min-h-[64px] w-full flex-col !gap-0.5 py-2.5 text-center";
 const H2 = "text-[28px] font-bold leading-tight tracking-tight sm:text-4xl";
 
 function DoorCard({ d }: { d: Door }) {
@@ -100,7 +108,7 @@ export default function HomePage() {
   };
   // Бүгд нэг хэрэгт гардаг бичгүүд — нэрсийг доорх «Та юу авах вэ?» хэсэг тайлбарлана
   const three = ["тайлан", "шаардлага", "нэхэмжлэл"];
-  const groups: { service: string; when: string; doors: Door[] }[] = [
+  const groups: { id?: string; service: string; when: string; doors: Door[] }[] = [
     {
       service: "Гэрээ шалгах",
       when: "Гарын үсэг зурахаас өмнө",
@@ -117,6 +125,7 @@ export default function HomePage() {
       ],
     },
     {
+      id: "gomdol-bichih",
       service: "Гомдол бичих",
       when: "Асуудал гарсны дараа",
       doors: [
@@ -144,33 +153,49 @@ export default function HomePage() {
       <Hit k="view:/" />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       <section className="overflow-hidden">
-        <div className="container-page grid gap-x-12 pt-6 sm:pt-14 lg:grid-cols-[1.1fr_1fr] lg:grid-rows-[1fr_auto_auto_1fr]">
-          <div className="lg:col-start-1 lg:row-start-2">
+        <div className="container-page grid gap-x-12 gap-y-8 pt-6 sm:pt-14 lg:grid-cols-[1.1fr_1fr] lg:items-center">
+          <div>
             <h1 className="text-[clamp(27px,8.8vw,38px)] font-bold leading-[1.08] tracking-tight sm:text-5xl xl:text-[52px]">
               <span className="block">Гэрээг тань шалгаж,</span> <span className="block">гомдол бичиж өгье.</span>
             </h1>
-            <p className="mt-5 max-w-xl text-[17px] leading-relaxed text-text sm:text-lg">
-              Гэрээнийхээ зургийг оруулах эсвэл хэдэн асуултад хариулахад AI хуулийн үндэслэлтэй тайлан, нөгөө талд болон шүүхэд өгөх бичгийг бэлдэж
-              өгнө.
+            <p className="mt-3 max-w-xl text-[16px] leading-relaxed text-text sm:mt-5 sm:text-lg">
+              Зургаа оруулах эсвэл асуултад хариулахад AI хуулийн үндэслэлтэй бичгийг бэлдэж өгнө.
             </p>
-          </div>
-          {/* Утас, таблетад томруулсан заалт орчмын хэсэг л харагдана — товч эхний дэлгэцэд багтана */}
-          <div className="mt-3 h-[286px] overflow-hidden [mask-image:linear-gradient(to_bottom,transparent,#000_5%,#000_94%,transparent)] sm:h-[306px] lg:col-start-2 lg:row-span-4 lg:row-start-1 lg:mt-0 lg:h-auto lg:self-center lg:overflow-visible lg:[mask-image:none]">
-            <div className="-mt-[84px] sm:-mt-[70px] lg:mt-0">
-              <FinePrint />
-            </div>
-          </div>
-          <div className="mt-3 lg:col-start-1 lg:row-start-3 lg:mt-8">
-            <div className="flex flex-col gap-3 sm:flex-row">
-              <a href="#songolt" className="btn-primary">
-                Өөрт тохирохыг сонгох
+            {/* Утсанд товчнууд зургийн өмнө — жижиг дэлгэцэд ч хоёулаа эхний дэлгэцэд багтана */}
+            <div className="mt-4 grid max-w-md gap-3 sm:mt-7 md:max-lg:max-w-none md:max-lg:grid-cols-2">
+              <Link href="/geree" className={`btn-primary ${HERO_BTN}`}>
+                <span className="block text-[17px] font-bold leading-tight">Гэрээ шалгуулах</span>{" "}
+                <span className="block text-[13px] font-medium leading-snug">Гарын үсэг зурахаас өмнө · {tg(Math.min(pricing.baseMnt, pricing.largeMnt))}-өөс</span>
+              </Link>
+              <a href="#gomdol-bichih" className={`btn-dark ${HERO_BTN}`}>
+                <span className="block text-[17px] font-bold leading-tight">Гомдол бичүүлэх</span>{" "}
+                <span className="block text-[13px] font-medium leading-snug">Асуудал гарсны дараа · {tg(Math.min(c.priceMnt, c.signedPriceMnt))}-өөс</span>
               </a>
-              <a href="#jishee" className="btn-ghost hidden sm:inline-flex">
+            </div>
+            <ul className="mt-4 space-y-1.5 text-[15px] leading-snug text-ink sm:mt-6">
+              {ASSURANCES.map((x) => (
+                <li key={x} className="flex gap-2.5">
+                  <svg viewBox="0 0 20 20" className="mt-px h-[18px] w-[18px] shrink-0 text-accent-strong" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="m4 10.5 4 4 8-9" />
+                  </svg>
+                  {x}
+                </li>
+              ))}
+            </ul>
+            <p className="mt-1 flex flex-wrap items-center gap-x-6 text-[15px] text-ink sm:mt-3">
+              <span>
+                Асуух зүйл байвал:{" "}
+                <a href={phoneHref} className="link inline-flex min-h-[44px] items-center whitespace-nowrap px-1">
+                  {phone}
+                </a>
+              </span>
+              <a href="#jishee" className="link hidden min-h-[44px] items-center sm:inline-flex">
                 Жишээ бичиг үзэх
               </a>
-            </div>
-            <p className="mt-4 text-[14px] text-muted">{tg(Math.min(pricing.baseMnt, c.priceMnt))}-өөс. Бүртгэл хэрэггүй. AI-ийн бэлдсэн загвар, хуулийн зөвлөгөө биш.</p>
+            </p>
+            <p className="text-[14px] leading-snug text-muted">Бүртгэл хэрэггүй. AI-ийн бэлдсэн загвар, хуулийн зөвлөгөө биш.</p>
           </div>
+          <FinePrint crop />
         </div>
       </section>
 
@@ -181,7 +206,7 @@ export default function HomePage() {
         <p className="mt-2 text-[16px] text-text">Өөрт тохирохоо сонгоорой, шууд эхэлнэ.</p>
         <div className="mt-6 grid gap-8 lg:grid-cols-3 lg:gap-4">
           {groups.map((g) => (
-            <div key={g.service} data-service={g.service} className={`flex flex-col ${g.doors.length > 1 ? "lg:col-span-2" : ""}`}>
+            <div key={g.service} id={g.id} data-service={g.service} className={`scroll-mt-20 flex flex-col ${g.doors.length > 1 ? "lg:col-span-2" : ""}`}>
               <h3 className="flex flex-wrap items-baseline gap-x-2.5 border-t-2 border-ink pt-3 text-[17px] font-bold">
                 {g.service}
                 <span className="text-[15px] font-semibold text-accent-strong">{g.when}</span>

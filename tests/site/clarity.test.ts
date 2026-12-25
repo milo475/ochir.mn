@@ -44,8 +44,9 @@ describe("нүүр: юу хийдэг сайт вэ", () => {
   });
 
   it("гурван байдал тус бүр өөрийн маягт руу нэг товчтой, үнэтэй", () => {
+    const chooser = home.slice(home.indexOf('id="songolt"'));
     for (const href of ["/geree", "/margaan", "/gomdol"]) {
-      expect(home.match(new RegExp(`<a[^>]*href="${href}"`, "g")) ?? []).toHaveLength(1);
+      expect(chooser.match(new RegExp(`<a[^>]*href="${href}"`, "g")) ?? []).toHaveLength(1);
     }
     const t = text(home);
     for (const n of [gereeConfig().pricing.baseMnt, gereeConfig().pricing.largeMnt, gomdolConfig().signedPriceMnt, gomdolConfig().priceMnt]) expect(t).toContain(plain(n));

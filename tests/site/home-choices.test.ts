@@ -35,7 +35,7 @@ describe("нүүр: дүрстэй сонголт (2026-12-24)", () => {
 });
 
 describe("нүүр: утасны эхний дэлгэц", () => {
-  it("зураг, улбар шар товч хоёрыг утсанд нуухгүй", () => {
+  it("зураг, хоёр үйлчилгээний товчийг утсанд нуухгүй", () => {
     const at = (s: string) => {
       const i = hero.indexOf(s);
       expect(i, s).toBeGreaterThan(-1);
@@ -48,7 +48,7 @@ describe("нүүр: утасны эхний дэлгэц", () => {
       return open.join(" ");
     };
     expect(at("<figure")).not.toMatch(/(?<![-\w])hidden(?![-\w])/);
-    expect(at('href="#songolt"')).not.toMatch(/(?<![-\w])hidden(?![-\w])/);
+    for (const b of ['href="/geree"', 'href="#gomdol-bichih"', 'href="tel:']) expect(at(b)).not.toMatch(/(?<![-\w])hidden(?![-\w])/);
   });
 });
 

@@ -1,11 +1,7 @@
 import type { ReactNode } from "react";
+import { CONTRACT_PERCENT, LEGAL_PERCENT, SAMPLE_LATE_DAYS, SAMPLE_RENT_MNT, lateFee } from "@/components/geree/landing/late-fee";
 import { SAMPLE_REPORT } from "@/components/geree/landing/sample";
 import { tg } from "@/data/prices";
-
-/** Жишээ гэрээний түрээс (FinePrint 2.1) ба хоцорсон хоног — мөнгөний зөрүүг харуулахад */
-const RENT = 1_200_000;
-const DAYS = 30;
-const late = (percentPerDay: number) => tg(Math.round((RENT * percentPerDay * DAYS) / 100));
 
 /** Текст доторх нэг хэсгийг тодруулна; олдохгүй бол текстээ хэвээр нь үлдээнэ */
 function Marked({ text, part, className }: { text: string; part: string; className: string }) {
@@ -42,13 +38,13 @@ export function ClauseFix() {
   const rule = law.paragraphs.find((p) => p.num === "232.6")!;
   const loss = (n: string, className = "") => (
     <>
-      {DAYS} хоног хоцорвол <span className={`mt-1 block text-[28px] font-bold leading-tight tracking-tight ${className}`}>{n}</span>
+      {SAMPLE_LATE_DAYS} хоног хоцорвол <span className={`mt-1 block text-[28px] font-bold leading-tight tracking-tight ${className}`}>{n}</span>
     </>
   );
   return (
     <>
       <ol className="mt-6 grid gap-3 sm:gap-4 lg:grid-cols-3">
-        <Panel step={1} title="Гэрээнд ингэж бичсэн байсан" tone="border-tertiary/50 bg-surface" foot={loss(late(1), "text-tertiary")}>
+        <Panel step={1} title="Гэрээнд ингэж бичсэн байсан" tone="border-tertiary/50 bg-surface" foot={loss(lateFee(CONTRACT_PERCENT), "text-tertiary")}>
           «…
           <Marked text={f.quotes[0]!.text} part="1 хувиар" className="bg-tertiary/20 text-ink" />»
         </Panel>
@@ -64,12 +60,12 @@ export function ClauseFix() {
         >
           <Marked text={rule.text} part="0,5 хувиас хэтрэхгүй" className="bg-accent-soft text-ink" />
         </Panel>
-        <Panel step={3} title="Ингэж засуулахыг санал болгоно" tone="border-ink bg-surface" foot={loss(late(0.5), "text-ink")}>
+        <Panel step={3} title="Ингэж засуулахыг санал болгоно" tone="border-ink bg-surface" foot={loss(lateFee(LEGAL_PERCENT), "text-ink")}>
           <Marked text={f.suggestedText!} part="0,5 хувиар" className="bg-accent text-accent-ink" />
         </Panel>
       </ol>
       <p className="mt-4 max-w-3xl text-[14px] leading-relaxed text-muted">
-        Жишээ гэрээ зохиомол. Сарын {tg(RENT)} түрээсээ {DAYS} хоног хоцроосон үеийн алдангийг тооцов.
+        Жишээ гэрээ зохиомол. Сарын {tg(SAMPLE_RENT_MNT)} түрээсээ {SAMPLE_LATE_DAYS} хоног хоцроосон үеийн алдангийг тооцов.
       </p>
     </>
   );
