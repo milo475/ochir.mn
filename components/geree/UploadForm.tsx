@@ -6,6 +6,7 @@ import { priceForPages, tierLabels, type Pricing } from "@/lib/geree/price";
 import { missingBeforePay } from "@/lib/geree/ready";
 import { CONTEXT_LIMITS, CONTRACT_SIDES } from "@/lib/geree/context";
 import { CONTRACT_TYPE_LABEL, CONTRACT_TYPES, type ContractType } from "@/lib/geree/types";
+import { PayNote } from "../PayNote";
 import { PagePicker, appendPages, pageTotal, type PageItem } from "./PagePicker";
 import { sendHit } from "@/components/stats/Hit";
 import { saveCheck } from "./storage";
@@ -176,11 +177,12 @@ export function UploadForm({ pricing, ask = false, initialType = null }: { prici
         <label className="flex cursor-pointer items-start gap-3 text-[15px] leading-snug">
           <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-[rgb(var(--ink-rgb))]" checked={termsOk} onChange={(e) => setTermsOk(e.target.checked)} />
           <span>
-            <Link href="/terms#geree" className="link">
+            {/* Шинэ цонх: энэ цонхонд нээвэл сонголт, хариулт, оруулсан зургууд арилна */}
+            <Link href="/terms#geree" className="link" target="_blank" rel="noopener noreferrer">
               Үйлчилгээний нөхцөл
             </Link>
             ,{" "}
-            <Link href="/privacy#geree" className="link">
+            <Link href="/privacy#geree" className="link" target="_blank" rel="noopener noreferrer">
               Нууцлалын бодлого
             </Link>
             -ыг зөвшөөрч байна.
@@ -203,6 +205,9 @@ export function UploadForm({ pricing, ask = false, initialType = null }: { prici
             Төлөхийн өмнө: {missing.join(", ")}.
           </p>
         )}
+        <div className="mt-3">
+          <PayNote before />
+        </div>
         <p className="mt-2 text-[13px] text-muted">
           Үнэ: {tiers.base} {priceText(pricing.baseMnt)}, {tiers.large} {priceText(pricing.largeMnt)}. QPay эсвэл банкны аппаар төлнө. Төлбөрийн дараа
           шалгалт автоматаар эхэлнэ (ихэвчлэн хэдэн минут).

@@ -11,6 +11,7 @@ import { clearWizard, loadMe, readWizard, saveMe, saveWizard, wizardKey } from "
 import { LIMITS_V2, UNKNOWN, YES_NO, evidenceFor, type Question } from "@/lib/gomdol/v2/questions";
 import { startWizard, withType } from "@/lib/gomdol/v2/start";
 import { needsContract, typeChoices, wizardProgress, wizardSteps, type Step, type StepsInput } from "@/lib/gomdol/v2/steps";
+import { PayNote } from "../../PayNote";
 import { PagePicker, appendPages, pageTotal, type PageItem } from "../../geree/PagePicker";
 import { PreSummaryCard } from "./PreSummaryCard";
 import { sendHit } from "@/components/stats/Hit";
@@ -573,6 +574,7 @@ export function Wizard({
             )
           )}
         </div>
+        {step.key === "review" && mode === "create" && <PayNote before />}
       </form>
     </div>
   );
