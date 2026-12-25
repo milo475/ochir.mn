@@ -3,10 +3,12 @@
 import { PRINT_A4_CSS, PrintStyle } from "@/components/PrintStyle";
 import { useEffect, useMemo, useState } from "react";
 import { CopyButton } from "@/components/geree/CopyButton";
+import { PdfButtons } from "@/components/PdfButtons";
 import { lawHeading } from "@/lib/geree/mn";
 import type { VerifiedLawRef } from "@/lib/geree/types";
 import { letterModel, renderLetter, type Sender } from "@/lib/gomdol/letter";
 import type { ComplaintResult } from "@/lib/gomdol/types";
+import { letterPdf } from "@/lib/pdf/document";
 import { LetterDocument } from "./LetterDocument";
 import { loadSender, saveSender } from "./storage";
 
@@ -39,6 +41,8 @@ export function LetterView({ result, date }: { result: ComplaintResult; date: st
     });
   const text = useMemo(() => renderLetter(result, sender, new Date(date)), [result, sender, date]);
   const model = useMemo(() => letterModel(result, sender, new Date(date)), [result, sender, date]);
+  // PDF файл одоохондоо зөвхөн шаардлагад
+  const pdf = useMemo(() => (model.title === "ШААРДЛАГА" ? letterPdf(model) : null), [model]);
 
   return (
     <div className="space-y-6">
@@ -76,6 +80,11 @@ export function LetterView({ result, date }: { result: ComplaintResult; date: st
       </section>
 
       <div>
+        {pdf && (
+          <div className="mb-4">
+            <PdfButtons doc={pdf} />
+          </div>
+        )}
         <div className="no-print mb-3 flex flex-wrap items-center gap-2">
           <CopyButton text={text} label="Гомдлыг хуулах" />
           <button

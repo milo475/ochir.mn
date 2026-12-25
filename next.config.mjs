@@ -13,6 +13,8 @@ const nextConfig = {
         { key: "X-Frame-Options", value: "DENY" },
       ],
     },
+    // PDF-ийн фонт: хавтасны нэр нь хувилбартай тул хөтөч дахин татахгүй
+    { source: "/fonts/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
   ],
   // next/image хэрэглэдэггүй: зураг хувиргадаг нээлттэй хаягийг (/_next/image) хаана
   images: { unoptimized: true },

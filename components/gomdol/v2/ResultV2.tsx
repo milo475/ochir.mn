@@ -3,10 +3,12 @@
 import { PRINT_A4_CSS, PrintStyle } from "@/components/PrintStyle";
 import { useEffect, useMemo, useState } from "react";
 import { CopyButton } from "@/components/geree/CopyButton";
+import { PdfButtons } from "@/components/PdfButtons";
 import { claimModel, demandLetter, EMPTY_ME, renderClaim, renderDemandLetter, renderReport, reportModel, type Me } from "@/lib/gomdol/v2/docs";
 import type { ComplaintInputV2 } from "@/lib/gomdol/v2/input";
 import { loadCourt, loadMe, saveCourt, saveMe } from "@/lib/gomdol/v2/local";
 import type { ComplaintResultV2 } from "@/lib/gomdol/v2/types";
+import { claimPdf, letterPdf } from "@/lib/pdf/document";
 import { LetterDocument } from "../LetterDocument";
 import { ClaimDocument } from "./ClaimDocument";
 import { ReportDocument } from "./ReportDocument";
@@ -66,6 +68,8 @@ export function ResultV2({
   const claim = useMemo(() => claimModel(r, input, me, when, court || null), [r, input, me, when, court]);
   const letter = useMemo(() => demandLetter(r, me, when), [r, me, when]);
   const text = tab === "report" ? renderReport(report) : tab === "letter" ? renderDemandLetter(r, me, when) : renderClaim(claim);
+  // PDF файл одоохондоо шаардлага, нэхэмжлэлд (хөдөлмөрийн өргөдөл, тайланг хэвлэнэ)
+  const pdf = useMemo(() => (tab === "letter" ? letterPdf(letter) : tab === "claim" && r.kind === "court" ? claimPdf(claim) : null), [tab, letter, claim, r.kind]);
   const thirdLabel = r.kind === "labor" ? "Өргөдөл" : "Нэхэмжлэл";
   const courts = r.courts ? [r.courts.civil, ...(r.courts.simplified ? [r.courts.simplified] : [])] : [];
 
@@ -169,6 +173,7 @@ export function ResultV2({
           </section>
         )}
 
+        {pdf && <PdfButtons doc={pdf} />}
         <div className="no-print mb-3 mt-4 flex flex-wrap items-center gap-2">
           <CopyButton text={text} label="Хуулах" />
           <button
