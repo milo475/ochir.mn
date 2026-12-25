@@ -6,7 +6,9 @@ import type { CheckView } from "@/lib/geree/service";
 import { messengerUrl, phone, phoneHref } from "@/lib/site";
 import { dateMn as dateText } from "@/lib/geree/date";
 import type { CheckStatus } from "@/lib/geree/types";
-import { CopyButton } from "./CopyButton";
+import { InAppHint } from "../InAppHint";
+import { PayNote } from "../PayNote";
+import { SaveLink } from "../SaveLink";
 import { PagePicker, appendPages, type PageItem } from "./PagePicker";
 import { ProposalPanel } from "./ProposalPanel";
 import { proposalModel } from "@/lib/geree/proposal";
@@ -135,6 +137,7 @@ export function CheckPage({ token, initial, proposal = false }: { token: string;
 
   return (
     <div className="space-y-6">
+      {v.status !== "DELETED" && v.status !== "EXPIRED" && <InAppHint />}
       <div>
         <p className="text-[13px] font-semibold text-muted">
           {v.typeLabel} · {v.pageCount} хуудас · {dateText(v.createdAt)} · Захиалгын дугаар <span className="text-ink">{v.orderNo}</span>
@@ -144,12 +147,7 @@ export function CheckPage({ token, initial, proposal = false }: { token: string;
         </h1>
       </div>
 
-      {v.status !== "DELETED" && v.status !== "EXPIRED" && (
-        <div className="no-print flex flex-wrap items-center gap-3 rounded-lg border border-line bg-surface p-3.5 text-[14px] leading-snug text-ink">
-          <span className="min-w-0 flex-1">Энэ линкээ хадгалаарай. Тайлан тань зөвхөн энэ линкээр нээгдэнэ.</span>
-          <CopyButton text={typeof window === "undefined" ? "" : location.href} label="Линк хуулах" />
-        </div>
-      )}
+      {v.status !== "DELETED" && v.status !== "EXPIRED" && <SaveLink what="Тайлан" />}
 
       {v.status === "AWAITING_PAYMENT" && (
         <section className="card space-y-4 p-5 sm:p-6">
@@ -161,6 +159,7 @@ export function CheckPage({ token, initial, proposal = false }: { token: string;
           <button type="button" className="btn-primary w-full sm:w-auto" disabled={busy} onClick={pay}>
             {busy ? "Нээж байна…" : `${priceText(v.priceMnt)} төлөх`}
           </button>
+          <PayNote />
           {v.deleteAt && <p className="text-[13px] text-muted">Төлбөр хийгдээгүй бол оруулсан хуудсуудыг тань {dateText(v.deleteAt)}-нд автоматаар устгана.</p>}
         </section>
       )}

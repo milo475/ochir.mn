@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-export function CopyButton({ text, label = "Хуулах", className = "" }: { text: string; label?: string; className?: string }) {
+export function CopyButton({ text, label = "Хуулах", className = "", onResult }: { text: string; label?: string; className?: string; onResult?: (ok: boolean) => void }) {
   const [done, setDone] = useState(false);
   return (
     <button
@@ -13,8 +13,10 @@ export function CopyButton({ text, label = "Хуулах", className = "" }: { t
           await navigator.clipboard.writeText(text);
           setDone(true);
           setTimeout(() => setDone(false), 2000);
+          onResult?.(true);
         } catch {
-          /* clipboard хориглогдсон */
+          // clipboard хориглогдсон
+          onResult?.(false);
         }
       }}
     >

@@ -1,4 +1,5 @@
 import { FormIntro } from "@/components/FormIntro";
+import { InAppHint } from "@/components/InAppHint";
 import { ComplaintForm } from "@/components/gomdol/ComplaintForm";
 import { Wizard } from "@/components/gomdol/v2/Wizard";
 import { SavedComplaints } from "@/components/gomdol/SavedComplaints";
@@ -14,9 +15,11 @@ export const dynamic = "force-dynamic";
 export default async function GomdolFormPage({ searchParams }: { searchParams: TypeQuery }) {
   const d = getGomdolDeps();
   const { open } = await gomdolOpen(d);
+  const type = complaintTypeParam((await searchParams).type, "none");
   return (
     <div className="mx-auto max-w-3xl space-y-8">
       <Hit k="view:/gomdol" />
+      <InAppHint type={type} />
       <FormIntro
         title={d.v2 ? "Гэрээ хийгээгүй, асуудал гарсан" : "Гомдол бичүүлэх"}
         lead={
@@ -32,7 +35,7 @@ export default async function GomdolFormPage({ searchParams }: { searchParams: T
       />
       {open ? (
         <div className="card p-5 sm:p-8">
-          {d.v2 ? <Wizard priceMnt={d.priceMnt} preset={complaintTypeParam((await searchParams).type, "none")} /> : <ComplaintForm priceMnt={d.priceMnt} />}
+          {d.v2 ? <Wizard priceMnt={d.priceMnt} preset={type} /> : <ComplaintForm priceMnt={d.priceMnt} />}
         </div>
       ) : (
         <div className="card p-5 sm:p-8" role="status">

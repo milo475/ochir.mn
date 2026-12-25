@@ -1,4 +1,5 @@
 import { FormIntro } from "@/components/FormIntro";
+import { InAppHint } from "@/components/InAppHint";
 import { SavedChecks } from "@/components/geree/SavedChecks";
 import { UploadForm } from "@/components/geree/UploadForm";
 import { tg } from "@/data/prices";
@@ -14,9 +15,11 @@ export const dynamic = "force-dynamic";
 export default async function GereeUploadPage({ searchParams }: { searchParams: TypeQuery }) {
   const d = getDeps();
   const { open } = await gereeOpen(d);
+  const type = contractTypeParam((await searchParams).type);
   return (
     <div className="mx-auto max-w-3xl space-y-8">
       <Hit k="view:/geree" />
+      <InAppHint type={type} />
       <FormIntro
         title="Гэрээгээ шалгуулах"
         lead="Гарын үсэг зурахаас өмнө гэрээнийхээ хуудсуудыг зураг авч оруулаарай. AI заалт бүрийг уншиж, юунд анхаарах, юуг яаж засуулахыг хэлж өгнө."
@@ -28,7 +31,7 @@ export default async function GereeUploadPage({ searchParams }: { searchParams: 
       />
       {open ? (
         <div className="card p-5 sm:p-8">
-          <UploadForm pricing={d.pricing} ask={gereeConfig().v2} initialType={contractTypeParam((await searchParams).type)} />
+          <UploadForm pricing={d.pricing} ask={gereeConfig().v2} initialType={type} />
         </div>
       ) : (
         <div className="card p-5 sm:p-8" role="status">

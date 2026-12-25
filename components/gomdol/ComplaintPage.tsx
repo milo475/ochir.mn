@@ -7,6 +7,9 @@ import { clearDraft, draftKey, readDraft } from "@/lib/gomdol/draft";
 import type { ComplaintView } from "@/lib/gomdol/service";
 import { isV2Input, isV2Result, type ComplaintStatus } from "@/lib/gomdol/types";
 import { messengerUrl, phone, phoneHref } from "@/lib/site";
+import { InAppHint } from "../InAppHint";
+import { PayNote } from "../PayNote";
+import { SaveLink } from "../SaveLink";
 import { PagePicker, appendPages, type PageItem } from "../geree/PagePicker";
 import { ComplaintForm } from "./ComplaintForm";
 import { LetterView } from "./LetterView";
@@ -141,6 +144,7 @@ export function ComplaintPage({ token, initial }: { token: string; initial: Comp
 
   return (
     <div className="space-y-6">
+      {v.status !== "DELETED" && v.status !== "EXPIRED" && <InAppHint />}
       <div className="no-print">
         <p className="text-[13px] font-semibold text-muted">
           {v.typeLabel} · {dateText(v.createdAt)} · Захиалгын дугаар <span className="text-ink">{v.orderNo}</span>
@@ -148,6 +152,8 @@ export function ComplaintPage({ token, initial }: { token: string; initial: Comp
         <h1 className="mt-1 text-[28px] font-bold leading-tight tracking-tight sm:text-4xl">{title}</h1>
       </div>
       {!["EXPIRED", "DELETED", "FAILED"].includes(v.status) && <Progress status={v.status} />}
+      {/* Устсан, хугацаа нь дууссан бичгийн линк хэрэггүй */}
+      {v.status !== "DELETED" && v.status !== "EXPIRED" && <SaveLink what="Бичиг" />}
 
       {v.status === "AWAITING_PAYMENT" && (
         <section className="card space-y-4 p-5 sm:p-6">
@@ -162,6 +168,7 @@ export function ComplaintPage({ token, initial }: { token: string; initial: Comp
           <button type="button" className="btn-primary w-full sm:w-auto" onClick={pay} disabled={busy}>
             {busy ? "Нээж байна…" : "QPay эсвэл банкны аппаар төлөх"}
           </button>
+          <PayNote />
           <p className="text-[13px] text-muted">Бичсэн мэдээллийг тань 24 цаг хадгална. Энэ хугацаанд төлбөр хийгдээгүй бол автоматаар устна.</p>
         </section>
       )}
@@ -288,7 +295,7 @@ export function ComplaintPage({ token, initial }: { token: string; initial: Comp
 
       {v.status !== "DELETED" && v.status !== "EXPIRED" && (
         <section className="no-print space-y-2 text-[13px] text-muted">
-          {v.deleteAt && <p>Энэ гомдол {dateText(v.deleteAt)}-нд автоматаар устна. Линкээр нь таны бичиг нээгддэг тул бусадтай хуваалцахгүй байхыг хүсье.</p>}
+          {v.deleteAt && <p>Энэ гомдол {dateText(v.deleteAt)}-нд автоматаар устна.</p>}
           {confirmDelete ? (
             <p className="flex flex-wrap items-center gap-3">
               <span className="text-ink">Одоо устгах уу? Устгасны дараа сэргээх боломжгүй.</span>

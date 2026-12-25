@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ImageDecodeError, resizeToJpeg } from "./resize";
+import { PageViewer, openPageViewer } from "./PageViewer";
+import { resizeToJpeg, type PreparedPage } from "./resize";
 
 export interface PageItem {
   key: string;
@@ -12,8 +13,11 @@ export interface PageItem {
   name: string;
   /** Хуудасны тоо: зураг 1, PDF хөтөч дээр тоолсон — үнэ тооцоход (lib/geree/price.ts) */
   pages: number;
+  /** Илт бүдэг, харанхуй зураг — зөвхөн сануулна, төлөхийг хаахгүй */
+  unclear?: boolean;
 }
 
+const UNCLEAR_NOTE = "Энэ хуудас уншигдахгүй байж магадгүй, дахин аваарай";
 const MAX_PAGES = 20;
 const MAX_PDF_BYTES = 15 * 1024 * 1024;
 
@@ -45,6 +49,8 @@ export function PagePicker({ items, onChange, disabled }: { items: PageItem[]; o
   const picker = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Томруулж үзэж байгаа хуудас (PageItem.key) */
+  const [viewing, setViewing] = useState<string | null>(null);
   const latest = useRef(items);
   useEffect(() => {
     latest.current = items;
@@ -77,13 +83,13 @@ export function PagePicker({ items, onChange, disabled }: { items: PageItem[]; o
         }
         if (next.some((i) => i.kind === "pdf")) throw new Error(PICK_ERRORS.mixed);
         if (next.length >= MAX_PAGES) throw new Error(PICK_ERRORS.tooMany);
-        let blob: Blob;
+        let page: PreparedPage;
         try {
-          blob = await resizeToJpeg(f);
-        } catch (e) {
-          throw new Error(e instanceof ImageDecodeError ? PICK_ERRORS.decode : PICK_ERRORS.decode);
+          page = await resizeToJpeg(f);
+        } catch {
+          throw new Error(PICK_ERRORS.decode);
         }
-        next = [...next, { key: `i${++seq}`, kind: "image", blob, url: URL.createObjectURL(blob), name: f.name, pages: 1 }];
+        next = [...next, { key: `i${++seq}`, kind: "image", ...page, url: URL.createObjectURL(page.blob), name: f.name, pages: 1 }];
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : PICK_ERRORS.decode);
@@ -93,6 +99,29 @@ export function PagePicker({ items, onChange, disabled }: { items: PageItem[]; o
       if (camera.current) camera.current.value = "";
       if (picker.current) picker.current.value = "";
     }
+  }
+
+  /** «Дахин авах»: зөвхөн энэ хуудсыг сольж, дарааллыг хэвээр үлдээнэ. Шинэ зураг нээгдэхгүй бол хуучин нь үлдэнэ */
+  async function retake(key: string, f: File) {
+    setError(null);
+    setBusy(true);
+    try {
+      const page = await resizeToJpeg(f);
+      const old = latest.current.find((i) => i.key === key);
+      if (!old) return;
+      onChange(latest.current.map((i) => (i.key === key ? { ...i, ...page, url: URL.createObjectURL(page.blob), name: f.name } : i)));
+      if (old.url) URL.revokeObjectURL(old.url);
+    } catch {
+      setError(PICK_ERRORS.decode);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function view(key: string) {
+    setError(null);
+    openPageViewer();
+    setViewing(key);
   }
 
   function move(i: number, d: -1 | 1) {
@@ -111,6 +140,8 @@ export function PagePicker({ items, onChange, disabled }: { items: PageItem[]; o
   }
 
   const hasPdf = items.some((i) => i.kind === "pdf");
+  const viewedAt = items.findIndex((i) => i.key === viewing);
+  const viewed = items[viewedAt];
   return (
     <div>
       <div className="grid grid-cols-2 gap-3">
@@ -138,13 +169,30 @@ export function PagePicker({ items, onChange, disabled }: { items: PageItem[]; o
         </p>
       )}
 
+      {items.length > 0 && !hasPdf && (
+        <p className="mt-4 text-[14px] leading-snug text-ink">Зураг дээр дарж томруулаад, үсэг нь уншигдаж байгааг шалгаарай.</p>
+      )}
       {items.length > 0 && (
-        <ol className="mt-4 grid grid-cols-3 gap-3 sm:grid-cols-5" aria-label="Оруулсан хуудсууд">
+        <ol className="mt-3 grid grid-cols-3 gap-3 sm:grid-cols-5" aria-label="Оруулсан хуудсууд">
           {items.map((it, i) => (
-            <li key={it.key} className="relative overflow-hidden rounded-lg border border-line bg-surface">
+            <li key={it.key} className="relative flex flex-col overflow-hidden rounded-lg border border-line bg-surface">
               {it.url ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={it.url} alt={`${i + 1}-р хуудас`} className="aspect-[3/4] w-full object-cover" />
+                <button
+                  type="button"
+                  className="relative block w-full cursor-zoom-in focus-visible:-outline-offset-2"
+                  onClick={() => view(it.key)}
+                  aria-label={`${i + 1}-р хуудсыг томруулж үзэх`}
+                  aria-describedby={it.unclear ? `unclear-${it.key}` : undefined}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={it.url} alt="" className="aspect-[3/4] w-full object-cover" />
+                  <span className="absolute bottom-1.5 right-1.5 grid h-7 w-7 place-items-center rounded-md bg-ink text-surface" aria-hidden="true">
+                    <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+                      <circle cx="8.5" cy="8.5" r="5.5" />
+                      <path d="M12.8 12.8 17 17M8.5 6v5M6 8.5h5" />
+                    </svg>
+                  </span>
+                </button>
               ) : (
                 <div className="grid aspect-[3/4] place-items-center bg-bg p-2 text-center">
                   <span className="text-lg font-bold text-ink">PDF</span>
@@ -152,8 +200,13 @@ export function PagePicker({ items, onChange, disabled }: { items: PageItem[]; o
                   <span className="line-clamp-2 break-all text-[11px] text-muted">{it.name}</span>
                 </div>
               )}
-              <span className="absolute left-1.5 top-1.5 rounded-md bg-ink px-1.5 py-0.5 text-[11px] font-bold text-surface">{i + 1}</span>
-              <div className="flex border-t border-line">
+              <span className="pointer-events-none absolute left-1.5 top-1.5 rounded-md bg-ink px-1.5 py-0.5 text-[11px] font-bold text-surface">{i + 1}</span>
+              {it.unclear && (
+                <p id={`unclear-${it.key}`} className="border-t border-accent/50 bg-accent-soft px-1 py-1.5 text-[11px] leading-tight text-ink [overflow-wrap:anywhere] sm:px-1.5 sm:text-[12px]">
+                  {UNCLEAR_NOTE}
+                </p>
+              )}
+              <div className="mt-auto flex border-t border-line">
                 <button type="button" className="min-h-[36px] flex-1 text-sm text-ink disabled:opacity-30" disabled={disabled || i === 0} onClick={() => move(i, -1)} aria-label={`${i + 1}-р хуудсыг өмнө нь`}>
                   ←
                 </button>
@@ -167,6 +220,19 @@ export function PagePicker({ items, onChange, disabled }: { items: PageItem[]; o
             </li>
           ))}
         </ol>
+      )}
+
+      {viewed?.url && (
+        <PageViewer
+          url={viewed.url}
+          title={`${viewedAt + 1}-р хуудас`}
+          note={viewed.unclear ? UNCLEAR_NOTE : null}
+          error={error}
+          busy={busy}
+          disabled={disabled}
+          onRetake={(f) => void retake(viewed.key, f)}
+          onClose={() => setViewing(null)}
+        />
       )}
     </div>
   );

@@ -1,4 +1,5 @@
 import { FormIntro } from "@/components/FormIntro";
+import { InAppHint } from "@/components/InAppHint";
 import { SavedComplaints } from "@/components/gomdol/SavedComplaints";
 import { Wizard } from "@/components/gomdol/v2/Wizard";
 import { tg } from "@/data/prices";
@@ -14,9 +15,11 @@ export default async function MargaanPage({ searchParams }: { searchParams: Type
   const d = getGomdolDeps();
   const { open } = await gomdolOpen(d, "signed");
   const price = d.signedPriceMnt ?? 25000;
+  const type = complaintTypeParam((await searchParams).type, "signed");
   return (
     <div className="mx-auto max-w-3xl space-y-8">
       <Hit k="view:/margaan" />
+      <InAppHint type={type} />
       <FormIntro
         title="Гэрээ хийсэн, асуудал гарсан"
         lead="Гэрээгээ зураг эсвэл PDF-ээр оруулаад асуултад хариулаарай. AI гэрээг уншиж, холбогдох заалтыг иш татсан бичгүүдийг бэлдэж өгнө. Та уншиж шалгаад, өөрөө өгөөрэй."
@@ -28,7 +31,7 @@ export default async function MargaanPage({ searchParams }: { searchParams: Type
       />
       {open ? (
         <div className="card p-5 sm:p-8">
-          <Wizard priceMnt={price} door="signed" preset={complaintTypeParam((await searchParams).type, "signed")} />
+          <Wizard priceMnt={price} door="signed" preset={type} />
         </div>
       ) : (
         <div className="card p-5 sm:p-8" role="status">

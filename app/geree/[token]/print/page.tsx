@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { InAppHint } from "@/components/InAppHint";
 import { PRINT_GEREE_CSS, PrintStyle } from "@/components/PrintStyle";
 import { PrintButton } from "@/components/geree/PrintButton";
 import { ReportView } from "@/components/geree/ReportView";
@@ -16,6 +17,7 @@ export default async function GereePrintPage({ params }: { params: Promise<{ tok
   if (v.status !== "DONE" || !v.report) redirect(`/geree/${token}`);
   return (
     <div className="geree-print mx-auto max-w-3xl space-y-6">
+      <InAppHint />
       <div className="no-print flex flex-wrap items-center gap-3">
         <PrintButton />
         <a href={`/geree/${token}`} className="link text-[15px]">
