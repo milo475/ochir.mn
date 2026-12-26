@@ -71,6 +71,12 @@ export const clauseLabel = (t: Pick<ContractTerm, "clause" | "page">) => (t.clau
 const clauseSentence = (t: ContractTerm, lead = "Гэрээний") =>
   `${lead} ${t.clause ? `${t.clause} дахь заалтад` : `${pageLabel(t.page)}нд`.replace(/хуудаснд$/, "хуудсанд")} «${t.quote}» гэж заасан.`;
 
+/**
+ * Хөөн хэлэлцэх хугацаа нь хүнд өөрт нь өгөх сануулга («удаан хойшлуулахгүй байх нь зүйтэй») тул зөвхөн тайланд
+ * гарна — нөгөө тал, шүүхэд өгөх бичигт орохгүй.
+ */
+const formalLegal = (r: ComplaintResultV2) => r.legal.filter((l) => !l.law.paragraphs.some((p) => /хөөн\s+хэлэлцэх/iu.test(p.text)));
+
 function asV1(r: ComplaintResultV2): ComplaintResult {
   return {
     version: 1,
@@ -79,7 +85,7 @@ function asV1(r: ComplaintResultV2): ComplaintResult {
     subject: r.letter.subject,
     // Хаалга 2: фактын дараа гэрээний гол заалтууд (3 хүртэл) — ишлэл гэрээний уншилттай тулгагдсан
     facts: [...r.facts, ...(r.contract?.terms ?? []).slice(0, 3).map((t) => clauseSentence(t))],
-    legal: r.legal,
+    legal: formalLegal(r),
     demands: r.letter.demands,
     deadlineDays: r.letter.deadlineDays,
     escalation: r.escalation,
@@ -142,7 +148,7 @@ export function claimModel(r: ComplaintResultV2, input: ComplaintInputV2, me: Me
     ...r.facts,
     ...(r.contract?.terms ?? []).map((t) => clauseSentence(t, "Талуудын байгуулсан гэрээний")),
     ...(labor ? [] : ["Би хариуцагчид [огноо]-нд шаардлага хүргүүлсэн боловч [хариу өгөөгүй / шаардлагыг хүлээн аваагүй]."]),
-    ...r.legal.map((l) => `${citationLead(l.law, l.paragraph)} «${l.quote}» гэж заасан. ${l.claim}`.trim()),
+    ...formalLegal(r).map((l) => `${citationLead(l.law, l.paragraph)} «${l.quote}» гэж заасан. ${l.claim}`.trim()),
   ].map(nb);
   const evidence = r.evidence.have.map((h) => nb(h.proves ? `${h.item} — ${h.proves}` : h.item));
   let value: string;

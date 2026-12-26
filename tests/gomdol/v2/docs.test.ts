@@ -115,3 +115,26 @@ describe("тайлан", () => {
     expect(l.attachments).toEqual(["Баталгаат хуудас"]);
   });
 });
+
+describe("хөөн хэлэлцэх хугацааны сануулга", () => {
+  const IH75 = art("IH-75", [["75.2.1", "гэрээний үүрэгтэй холбоотой шаардлага гаргах хөөн хэлэлцэх хугацаа гурван жил;"]]);
+  const advice = "Шүүхэд хандахыг удаан хойшлуулахгүй байх нь зүйтэй.";
+
+  it("тайланд гарна, шаардлага, нэхэмжлэлд орохгүй; бусад үндэслэл гурвууланд нь үлдэнэ", async () => {
+    const { input, r } = await result();
+    expect(r.legal.length).toBeGreaterThan(0);
+    const other = r.legal[0]!;
+    const law = { articleId: IH75.id, lawTitle: "Иргэний хууль", articleNumber: IH75.number, articleTitle: IH75.title, paragraphs: IH75.paragraphs, sourceUrl: IH75.sourceUrl };
+    const withLimit = { ...r, legal: [...r.legal, { claim: advice, quote: "хөөн хэлэлцэх хугацаа гурван жил", paragraph: "75.2.1", law }] };
+
+    const report = JSON.stringify(reportModel(withLimit, input, date));
+    const letter = JSON.stringify(demandLetter(withLimit, me, date));
+    const claim = JSON.stringify(claimModel(withLimit, input, me, date, null));
+    expect(report).toContain(advice);
+    for (const doc of [letter, claim]) {
+      expect(doc).not.toContain(advice);
+      expect(doc).not.toContain("хөөн хэлэлцэх");
+      expect(doc).toContain(other.quote);
+    }
+  });
+});
