@@ -63,7 +63,7 @@ export interface DraftView {
   /** Засварын маягтад: бүтээгүй дахин найруулалтынх нь, үгүй бол `input` */
   reviseInput: DraftInput | null;
   result: DraftResult | null;
-  /** Нөхцлөө AI-гүй засах */
+  /** Нөхцөлөө AI-гүй засах */
   editable: boolean;
   /** AI-аар дахин найруулуулах үнэгүй боломж */
   redraftAvailable: boolean;
@@ -96,7 +96,7 @@ const RUNNABLE: DraftStatus[] = ["PAID", "WRITING"];
 const UNPAID: DraftStatus[] = ["AWAITING_PAYMENT", "EXPIRED", "DELETED"];
 const WIRE_DEAD = new Set(["canceled", "cancelled", "failed", "expired"]);
 const INPUT_GONE = "Төлбөр тань орсон байна. Харин бөглөсөн мэдээллийг тань хадгалах хугацаа дууссан тул дахин нэг бөглөж өгөөрэй. Дахин төлбөр авахгүй.";
-const KEPT = "Уучлаарай, шинэ нөхцлөөр тань дахин найруулж чадсангүй. Өмнөх гэрээ тань хэвээр байгаа. Хэсэг хугацааны дараа дахин илгээгээрэй.";
+const KEPT = "Уучлаарай, шинэ нөхцөлөөр тань дахин найруулж чадсангүй. Өмнөх гэрээ тань хэвээр байгаа. Хэсэг хугацааны дараа дахин илгээгээрэй.";
 
 const todayUb = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ulaanbaatar" }).format(d);
 
@@ -280,7 +280,7 @@ export async function reviseDraft(d: DraftDeps, token: string, input: DraftInput
   if (!canEdit(c) || input.type !== c.type) throw new DraftError("bad_state");
   if (c.status === "DONE" && c.input && c.result && !redraft && input.situation === c.input.situation) {
     const same = JSON.stringify(input.answers) === JSON.stringify(c.input.answers);
-    if (!same && !(await d.store.updateIf(c.id, ["DONE"], { input, pendingInput: null, result: refit(c.result, input), message: null }))) throw new DraftError("bad_state");
+    if (!same && !(await d.store.updateIf(c.id, ["DONE"], { input, pendingInput: null, result: refit(c.result, input, c.input), message: null }))) throw new DraftError("bad_state");
     return;
   }
   if (!canRedraft(c)) throw new DraftError("bad_state");
@@ -383,14 +383,16 @@ export async function runJob(d: DraftDeps, id: string): Promise<void> {
     const stored = await d.laws.articles(wanted);
     if (stored.length < wanted.length) throw jobError("LawLibraryIncomplete");
     const articles = inForce(stored, d.now());
-    const a = await d.ai.draft({ input, articles, today: todayUb(d.now()), signal });
+    const a = await d.ai.draft({ input, last: rewriting, articles, today: todayUb(d.now()), signal });
     usage = addUsage(usage, a.usage);
     let result = verifyExtra(a.raw, input, articles);
-    if (result.clauses.length + result.cautions.length + result.explanation.length) {
+    // Эхний AI юу ч буцаагаагүй ч бичсэн хүсэлт байвал хоёр дахь AI орхигдсоныг хайна
+    if (input.situation || result.clauses.length + result.unused.length + result.questions.length + result.cautions.length + result.explanation.length) {
       if (!(await renew())) return;
-      const r = await d.ai.review({ input, items: result, articles, signal });
+      const r = await d.ai.review({ input, last: rewriting, items: result, articles, signal });
       usage = addUsage(usage, r.usage);
-      result = applyReview(result, r.decisions);
+      result = applyReview(result, r.review, input);
+      if (c.test) for (const x of r.review.decisions) if (!x.keep) console.warn(`[bichuuleh-test] ${id} ${x.id} rejected: ${x.reason}`);
     }
     if (c.test) console.warn(`[bichuuleh-test] ${id} clauses ${result.clauses.length}, unused ${result.unused.length}, dropped ${JSON.stringify(result.dropped)}`);
     const now = d.now();

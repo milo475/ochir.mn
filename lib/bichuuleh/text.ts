@@ -52,6 +52,8 @@ export function dayMn(iso: string): string {
   const [month, day] = [Number(m[2]), Number(m[3])];
   return `${m[1]} оны ${month} ${ordinalSuffix(String(month))} сарын ${day}-${daySuffix(day)} өдөр`;
 }
+/** Сар бүр давтагдах өдөр: «15-ны өдөр» */
+export const monthlyDayMn = (iso: string) => dayMn(iso).split(" сарын ").at(-1)!;
 /** «… 15-ны өдрийн дотор» */
 export const byDayMn = (iso: string) => dayMn(iso).replace(/өдөр$/, "өдрийн дотор");
 
@@ -78,8 +80,13 @@ export function monthsBetween(from: string, to: string): { months: number; days:
   return { months, days: Math.round((toUtc(to).getTime() - toUtc(addMonths(from, months)).getTime()) / 86_400_000) };
 }
 
-/** Сарын хувиар хүү; бүтэн бус сарыг хоногоор (сарын хүү / 30) */
-export function interestFor(balance: number, monthlyPercent: number, from: string, to: string): number {
+/**
+ * Сарын хувиар хүү; бүтэн бус сарыг хоногоор (сарын хүү / 30). `freeMonths` — эхний хүүгүй сар: мөнгө өгсөн өдрөөс
+ * тоолж хасна (31-нд өгсөн мөнгөний хүүгүй сар 28-нд дууссан ч дараагийн сарууд илүү хоног болохгүй).
+ */
+export function interestFor(balance: number, monthlyPercent: number, from: string, to: string, freeMonths = 0): number {
   const { months, days } = monthsBetween(from, to);
-  return Math.round((balance * monthlyPercent * (months + days / 30)) / 100);
+  return months < freeMonths ? 0 : Math.round((balance * monthlyPercent * (months - freeMonths + days / 30)) / 100);
 }
+
+export const daysBetween = (from: string, to: string) => Math.round((toUtc(to).getTime() - toUtc(from).getTime()) / 86_400_000);

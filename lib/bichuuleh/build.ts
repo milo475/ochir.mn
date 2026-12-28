@@ -2,7 +2,7 @@ import { chapterWord } from "@/lib/geree/mn";
 import { BLANK } from "@/lib/bichuuleh/input";
 import { contractDef } from "@/lib/bichuuleh/registry";
 import { LINE, dayMn, orLine } from "@/lib/bichuuleh/text";
-import { EMPTY_DETAILS, type AiClause, type BuildContext, type Details, type DraftInput } from "@/lib/bichuuleh/types";
+import { EMPTY_DETAILS, type AiClause, type BuildContext, type Details, type DraftInput, type Note } from "@/lib/bichuuleh/types";
 
 /**
  * Хариулт → бүтэн гэрээ. Цэвэр функц: серверт (AI-д, нэргүй), хөтөчид (нэр, хаягтай) хоёуланд ижил.
@@ -29,6 +29,13 @@ export interface ContractModel {
   sections: { no: string; heading: string; clauses: ClauseModel[] }[];
   signatures: SignatureModel[];
   attachments: { no: number; title: string; paragraphs: string[]; items: string[]; signatures: { role: string; name: string }[] }[];
+}
+
+/** Кодоор бичсэн тайлбар, анхааруулга — AI бүтэлгүйтсэн, хүн нөхцөлөө зассан үед ч гэрээтэйгээ таарна */
+export function contractNotes(input: DraftInput): { explanation: string[]; cautions: Note[] } {
+  const def = contractDef(input.type);
+  const [c, side] = [context(input), def.side(input.answers)];
+  return { explanation: def.explain(c, side), cautions: def.warnings(c, side) };
 }
 
 export const context = (input: DraftInput, details: Details = EMPTY_DETAILS): BuildContext => ({

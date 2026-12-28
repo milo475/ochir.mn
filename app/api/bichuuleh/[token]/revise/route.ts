@@ -6,7 +6,7 @@ import { CLOSED, errorResponse, json, readJson } from "../../http";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** Төлсөн гэрээний нөхцлийг засах (олон нийтэд хаалттай үед ч ажиллана). `redraft: true` — AI-аар дахин найруулуулах */
+/** Төлсөн гэрээний нөхцөлийг засах (олон нийтэд хаалттай үед ч ажиллана). `redraft: true` — AI-аар дахин найруулуулах */
 export async function POST(req: Request, { params }: { params: Promise<{ token: string }> }) {
   const d = getDraftDeps();
   if (!d.configured) return json({ error: CLOSED }, 503);

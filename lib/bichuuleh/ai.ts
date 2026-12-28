@@ -2,14 +2,16 @@ import "server-only";
 import { anthropicClient, jsonCaller, type AnthropicLike } from "@/lib/geree/ai";
 import { articleBlocks } from "@/lib/geree/prompts";
 import type { LawArticleData, Usage } from "@/lib/geree/types";
-import { DRAFT_SCHEMA, DRAFT_SYSTEM, REVIEW_SCHEMA, REVIEW_SYSTEM, draftTask, draftZ, reviewTask, reviewZ, type Decisions, type RawExtra } from "@/lib/bichuuleh/prompts";
-import type { AiCaution, AiClause, DraftInput } from "@/lib/bichuuleh/types";
+import { DRAFT_SCHEMA, DRAFT_SYSTEM, REVIEW_SCHEMA, REVIEW_SYSTEM, draftTask, draftZ, reviewTask, reviewZ, type RawExtra, type Review } from "@/lib/bichuuleh/prompts";
+import type { DraftInput, DraftResult } from "@/lib/bichuuleh/types";
+
+export type ReviewItems = Pick<DraftResult, "clauses" | "unused" | "questions" | "cautions" | "explanation">;
 
 export interface DraftAi {
-  /** Нэмэлт заалт, тайлбар, анхааруулга */
-  draft(i: { input: DraftInput; articles: LawArticleData[]; today: string; signal?: AbortSignal }): Promise<{ raw: RawExtra; usage: Usage }>;
+  /** Нэмэлт заалт, тайлбар, анхааруулга. `last` — дахин үнэгүй найруулах боломжгүй сүүлийн удаа */
+  draft(i: { input: DraftInput; last?: boolean; articles: LawArticleData[]; today: string; signal?: AbortSignal }): Promise<{ raw: RawExtra; usage: Usage }>;
   /** Хоёр дахь AI: зүйл бүрийг үлдээх, хасах */
-  review(i: { input: DraftInput; items: { clauses: AiClause[]; cautions: AiCaution[]; explanation: string[] }; articles: LawArticleData[]; signal?: AbortSignal }): Promise<{ decisions: Decisions; usage: Usage }>;
+  review(i: { input: DraftInput; last?: boolean; items: ReviewItems; articles: LawArticleData[]; signal?: AbortSignal }): Promise<{ review: Review; usage: Usage }>;
 }
 
 const MAX_TOKENS = 20_000;
@@ -22,13 +24,12 @@ export function anthropicDraftAi(o: { apiKey: string; model: string; client?: An
         system: DRAFT_SYSTEM,
         content: [
           { type: "text", text: `Laws:\n\n${articleBlocks(i.articles)}` },
-          { type: "text", text: draftTask(i.input, i.today) },
+          { type: "text", text: draftTask(i.input, i.today, i.last) },
         ],
         schema: DRAFT_SCHEMA,
         zod: draftZ,
         maxTokens: MAX_TOKENS,
         effort: "high",
-        check: (v) => (v.explanation.length ? null : "no_explanation"),
         signal: i.signal,
       });
       return { raw: r.data, usage: r.usage };
@@ -38,16 +39,16 @@ export function anthropicDraftAi(o: { apiKey: string; model: string; client?: An
         system: REVIEW_SYSTEM,
         content: [
           { type: "text", text: `Laws:\n\n${articleBlocks(i.articles)}` },
-          { type: "text", text: reviewTask(i.input, i.items) },
+          { type: "text", text: reviewTask(i.input, i.items, i.last) },
         ],
         schema: REVIEW_SCHEMA,
         zod: reviewZ,
         maxTokens: MAX_TOKENS,
         effort: "high",
-        check: (v) => (v.decisions.length ? null : "no_decisions"),
+        check: (v) => (v.decisions.length || ![i.items.clauses, i.items.unused, i.items.questions, i.items.cautions, i.items.explanation].some((x) => x.length) ? null : "no_decisions"),
         signal: i.signal,
       });
-      return { decisions: r.data.decisions, usage: r.usage };
+      return { review: r.data, usage: r.usage };
     },
   };
 }
@@ -72,18 +73,23 @@ export function fakeDraftAi(script: Partial<DraftAi> = {}): DraftAi {
             { text: "Мөнгө өгсөн баримтаа заавал хадгалаарай.", lawRefs: [] },
             ...(art && para ? [{ text: "Энэ заалт таны гэрээнд хамаарна.", lawRefs: [{ articleId: art.id, paragraph: para.num, quote: para.text.split(/\s+/).slice(0, 5).join(" ") }] }] : []),
           ],
-          explanation: ["Нэг тал мөнгө өгч, нөгөө тал тохирсон хугацаанд буцааж төлнө.", "Гарын үсэг зурсны дараа хоёулаа гэрээгээ биелүүлэх үүрэгтэй."],
+          explanation: ["Нэмэлт нөхцөлийг хоёулаа биелүүлнэ."],
         },
         usage: ZERO,
       };
     },
     async review({ items }) {
       return {
-        decisions: [
-          ...items.clauses.map((c) => ({ id: c.id, keep: !c.text.includes("ТЕСТ_ХАСАХ"), reason: "" })),
-          ...items.cautions.map((_, i) => ({ id: `W${i + 1}`, keep: true, reason: "" })),
-          ...items.explanation.map((_, i) => ({ id: `E${i + 1}`, keep: true, reason: "" })),
-        ],
+        review: {
+          missing: [],
+          decisions: [
+            ...items.clauses.map((c) => ({ id: c.id, keep: !c.text.includes("ТЕСТ_ХАСАХ"), reason: "", note: "" })),
+            ...items.unused.map((_, i) => ({ id: `U${i + 1}`, keep: true, reason: "", note: "" })),
+            ...items.questions.map((_, i) => ({ id: `Q${i + 1}`, keep: true, reason: "", note: "" })),
+            ...items.cautions.map((_, i) => ({ id: `W${i + 1}`, keep: true, reason: "", note: "" })),
+            ...items.explanation.map((_, i) => ({ id: `E${i + 1}`, keep: true, reason: "", note: "" })),
+          ],
+        },
         usage: ZERO,
       };
     },

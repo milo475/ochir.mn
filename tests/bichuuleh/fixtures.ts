@@ -14,7 +14,9 @@ export const FULL_ANSWERS: Record<string, string> = {
   interest: "Тийм",
   regular: "Үгүй",
   rate: "2,5",
+  interestFrom: "Мөнгө авсан өдрөөс",
   early: "Болно, тэр өдрийг хүртэлх хүүг л төлнө",
+  defer: "Үгүй",
   penalty: "Тийм",
   penaltyRate: "0,1",
 };
@@ -26,6 +28,7 @@ export const MIN_ANSWERS: Record<string, string> = {
   handoverDate: "Хоосон үлдээх",
   repay: "Нэг дор бүгдийг",
   dueDate: "Хоосон үлдээх",
+  callback: "Болохгүй, тохирсон хугацаандаа",
   interest: "Үгүй",
   penalty: "Үгүй",
 };

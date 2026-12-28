@@ -32,6 +32,7 @@ const display = (q: DraftQuestion, raw: string | undefined): string => {
   if (v === BLANK) return "Хоосон — гэрээн дээр гараар бөглөнө";
   if (q.kind === "money") return `${group(Number(v))}₮`;
   if (q.kind === "percent") return `${percent(v)} хувь`;
+  if (q.kind === "count") return `${v} ${q.unit ?? "сар"}`;
   return q.kind === "date" ? v.replace(/-/g, ".") : v;
 };
 
@@ -182,7 +183,7 @@ export function DraftWizard(p: Props) {
         : step.key === "situation"
           ? "Өөр юу тохирсон бэ?"
           : editing
-            ? "Гэрээний нөхцлөө засах"
+            ? "Гэрээний нөхцөлөө засах"
             : "Шалгаад илгээх";
 
   return (
@@ -413,7 +414,7 @@ function QuestionInput({ q, value, onChange }: { q: DraftQuestion; value: string
         <div className="flex items-center gap-3">
           <input {...common} inputMode={q.kind === "percent" ? "decimal" : "numeric"} placeholder={`Жишээ: ${q.example}`} onChange={(e) => onChange(e.target.value)} />
           <span className="shrink-0 text-[15px] font-semibold" aria-hidden>
-            {q.kind === "money" ? "₮" : q.kind === "percent" ? "%" : "сар"}
+            {q.kind === "money" ? "₮" : q.kind === "percent" ? "%" : (q.unit ?? "сар")}
           </span>
         </div>
       )}

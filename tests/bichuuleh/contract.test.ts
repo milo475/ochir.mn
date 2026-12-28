@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { ContractDocument } from "@/components/bichuuleh/ContractDocument";
 import { schedule } from "@/lib/bichuuleh/contracts/loan";
-import { buildContract, context, contractText, hasBlanks } from "@/lib/bichuuleh/build";
+import { buildContract, context, contractNotes, contractText, hasBlanks } from "@/lib/bichuuleh/build";
 import { draftInputError, visibleDraftQuestions } from "@/lib/bichuuleh/input";
 import { CONTRACTS } from "@/lib/bichuuleh/registry";
 import { addMonths, dayMn, interestFor, numberWords } from "@/lib/bichuuleh/text";
@@ -53,15 +53,23 @@ describe("зээлийн гэрээ", () => {
   it("бүх хослолд эвдэрсэн текст, давхар дугаар гарахгүй", () => {
     const pick = (q: ReturnType<typeof visibleDraftQuestions>[number]): string[] => {
       if (q.options) return q.options.filter((o) => o !== q.stop?.is);
-      if (q.kind === "date") return [q.id === "handoverDate" ? "2027-01-10" : "2027-02-10", "Хоосон үлдээх"];
-      return [q.kind === "money" ? "1000001" : q.kind === "count" ? "7" : String(q.max)];
+      if (q.kind === "date") return [q.id === "handoverDate" ? "2027-01-10" : "2027-04-10", "Хоосон үлдээх"];
+      return [q.kind === "money" ? "1000001" : q.kind === "count" ? (q.id === "freeMonths" ? "2" : "7") : String(q.max)];
     };
     let n = 0;
     const walk = (a: Record<string, string>) => {
       const q = visibleDraftQuestions("loan", a).find((x) => a[x.id] === undefined);
       if (q) return pick(q).forEach((v) => walk({ ...a, [q.id]: v }));
       n += 1;
-      const m = buildContract(make(a));
+      const parsed = parse(a);
+      // Хүүгүй эхлэлтэй хуваарьт хоёр өдөр хэрэгтэй — маягт үүнийг хэлж зогсооно
+      if (!parsed.success) return expect(draftInputError(parsed.error)).toContain("Эхний саруудыг хүүгүй");
+      const m = buildContract(parsed.data);
+      const notes = contractNotes(parsed.data);
+      const said = [...notes.explanation, ...notes.cautions.map((x) => x.text)];
+      expect(said.join("\n")).not.toMatch(/undefined|null|NaN|\$\{| {2}/);
+      expect(new Set(said).size).toBe(said.length);
+      for (const x of notes.cautions) if (x.law) expect(CONTRACTS[0]!.noteLaws).toContain(x.law);
       const t = contractText(m);
       expect(t).not.toMatch(/undefined|null|NaN|\$\{| {2}/);
       const nos = m.sections.flatMap((s) => s.clauses.map((c) => c.no));
@@ -69,6 +77,8 @@ describe("зээлийн гэрээ", () => {
       // Байхгүй хавсралтыг заахгүй
       const has2 = m.attachments.length === 2;
       expect(/Хавсралт 2/.test(m.sections.flatMap((s) => s.clauses.map((c) => c.text)).join())).toBe(has2);
+      if (/Хавсралт 2/.test(said.join())) expect(has2).toBe(true);
+      if (t.includes("1.2-т заасан")) expect(m.sections[0]!.clauses[1]!.key).toBe("interest");
       if (t.includes("3.1-д заасан")) expect(m.sections[2]!.clauses[0]!.key).toBe("term");
     };
     walk({});
@@ -88,8 +98,8 @@ describe("зээлийн гэрээ", () => {
     const m = buildContract(min);
     const t = contractText(m);
     expect(t).toContain("хүүгүй");
-    expect(t).toContain("анз тохироогүй");
-    expect(t).not.toMatch(/алданги|сард/);
+    expect(t).toContain("анз (торгууль, алданги) тохироогүй");
+    expect(t).not.toMatch(/сард/);
     expect(hasBlanks(m)).toBe(true);
   });
 
@@ -100,9 +110,95 @@ describe("зээлийн гэрээ", () => {
     expect(rows.map((r) => r.interest)).toEqual([87_500, 83_333, 41_667]);
   });
 
+  it("алдангийг хүүгээс тооцохгүй (222.6)", () => {
+    const text = (a: Record<string, string>) => buildContract(make(a)).sections.flatMap((s) => s.clauses).find((c) => c.key === "penalty")!;
+    const p = text(FULL_ANSWERS);
+    expect(p.text).toContain("хугацаа хэтэрсэн үндсэн зээлийн дүнгийн 0,1 хувиар");
+    expect(p.text).toContain("Хүүгээс алданги тооцохгүй");
+    expect(p.law).toContain("222.6");
+    expect(contractText(buildContract(full))).toContain("Алдангийн нийт дүн хугацаа хэтэрсэн үндсэн зээлийн дүнгийн 50 хувиас");
+    expect(contractNotes(full).explanation.join(" ")).toContain("100\u00a0000 төгрөг хоцорвол хоногт 100 төгрөг");
+  });
+
+  it("эхний саруудыг хүүгүй: хуваарь, хязгаар", () => {
+    const free = { ...FULL_ANSWERS, months: "4", interestFrom: "Эхний хэдэн сарыг хүүгүй", freeMonths: "2" };
+    const i = make(free);
+    // 1/10 + 2 сар = 3/10: 1, 2-р төлөлт хүүгүй, 3-рт 21 хоног, 4-рт бүтэн сар
+    expect(schedule(context(i)).map((r) => r.interest)).toEqual([0, 0, interestFor(2_500_000, 2.5, "2027-03-10", "2027-03-31"), 31_250]);
+    expect(contractText(buildContract(i))).toContain("эхний 2 сард хүү тооцохгүй");
+    expect(error({ ...free, freeMonths: "4" })).toContain("богино");
+    expect(error({ ...free, handoverDate: "Хоосон үлдээх" })).toContain("өдрөө сонгоорой");
+    // Хүүгүй хугацаа төлөлтийн өдөр дуусвал дараагийн сар бүтэн хүүтэй
+    expect(schedule(context(make({ ...free, handoverDate: "2027-01-30", firstPay: "2027-02-28", freeMonths: "1" }))).map((r) => r.interest)).toEqual([0, 93_750, 62_500, 31_250]);
+    // 31-нд өгсөн мөнгө: хүүгүй сар богино сард дууссан ч илүү хоногийн хүү нэмэгдэхгүй
+    expect(interestFor(1_000_000, 3, "2027-01-31", "2027-07-31", 1)).toBe(150_000);
+    expect(interestFor(1_000_000, 3, "2027-01-31", "2027-02-27", 1)).toBe(0);
+    expect(schedule(context(make({ ...free, handoverDate: "2027-01-31", firstPay: "2027-03-31", freeMonths: "1" })))[0]!.interest).toBe(125_000);
+    const once = { ...MIN_ANSWERS, amount: "1000000", handoverDate: "2027-01-01", dueDate: "2027-07-01", interest: "Тийм", regular: "Үгүй", rate: "3", interestFrom: "Эхний хэдэн сарыг хүүгүй", freeMonths: "2", interestPay: "Зээлээ буцааж төлөхдөө хамт", early: "Зөвхөн зээлдүүлэгч зөвшөөрвөл" };
+    expect(contractText(buildContract(make(once)))).toContain("хүү 120\u00a0000 төгрөг болох бөгөөд зээл, хүү хоёрын нийлбэр 1\u00a0120\u00a0000 төгрөг");
+  });
+
+  it("эрт буцааж авах, ажилгүй болбол хойшлуулах", () => {
+    const t = contractText(buildContract(make({ ...MIN_ANSWERS, callback: "Болно, урьдчилж мэдэгдээд", callbackDays: "10" })));
+    expect(t).toContain("10 хоногийн дотор");
+    const i = make({ ...FULL_ANSWERS, side: "Мөнгө зээлж авч байна", recall: "Ийм нөхцөл оруулахгүй", defer: "Тийм", deferMonths: "2", deferNotice: "7", deferInterest: "Үгүй" });
+    const d = contractText(buildContract(i));
+    expect(d).toContain("2 сараар хойшлуулах эрхтэй");
+    expect(d).toContain("дангаараа ийм нөхцөл байдалд тооцогдохгүй");
+    // Зээлдэгчид 284.1-ийн эрсдэлийг үргэлж хэлнэ
+    expect(contractNotes(i).cautions.find((x) => x.law === "284.1")!.text).toContain("нөхцөл гэрээнд байхгүй. Харин таны эд хөрөнгийн");
+    expect(error({ ...MIN_ANSWERS, callback: "Болно, урьдчилж мэдэгдээд", callbackDays: "1" })).toContain("3–180");
+    expect(error({ ...MIN_ANSWERS, handoverDate: "2027-01-31", dueDate: "2027-02-10", callback: "Болно, урьдчилж мэдэгдээд", callbackDays: "10" })).toContain("богино");
+    const both = contractText(buildContract(make({ ...FULL_ANSWERS, months: "6", interestFrom: "Эхний хэдэн сарыг хүүгүй", freeMonths: "2", defer: "Тийм", deferMonths: "2", deferNotice: "7", deferInterest: "Тийм" })));
+    // Хүүгүй сард таарсан төлөлт хойшилбол хуваарийн «0 хүү» хэвээр үлдэж 1.2-той зөрөхгүй
+    expect(both).toContain("Хавсралт 2-т заасан дүнгийн оронд шинэ төлөх өдрүүдээр");
+    expect(both).not.toContain("заасан бусад дүн өөрчлөгдөхгүй");
+    for (const x of [d, both]) expect(x).toContain("хоцорсон эсэхийг шинэ төлөх өдрөөс");
+    // Аль хэдийн хоцорсон төлөлт хойшлохгүй
+    for (const x of [d, both]) expect(x).toContain("өмнө төлөх өдөр нь болсон төлөлт хойшлохгүй");
+  });
+
+  it("хугацаагүй зээлийг зээлдэгч хэзээ ч төлж болно: гэрээ, хоёр талын тайлбар", () => {
+    const base = { ...MIN_ANSWERS, repay: "Хугацаа тогтоохгүй, шаардахад нь" };
+    const paid = { ...base, interest: "Тийм", regular: "Үгүй", rate: "1", interestFrom: "Мөнгө авсан өдрөөс", interestPay: "Сар бүр" };
+    for (const [a, withInterest] of [[base, false], [paid, true]] as const)
+      for (const side of ["Мөнгө зээлж авч байна", "Мөнгө зээлдүүлж байна"]) {
+        const i = make({ ...a, side });
+        const early = buildContract(i).sections.flatMap((s) => s.clauses).find((c) => c.key === "early")!;
+        expect(early.text).toContain("шаардлагыг хүлээлгүй");
+        expect(early.text.includes("төлсөн өдрийг хүртэл")).toBe(withInterest);
+        expect(contractNotes(i).explanation.join(" ")).toContain("хүссэн үедээ төлж болно");
+      }
+  });
+
+  it("илүү төлсөн мөнгийг хуваарийн сүүлээс хасна", () => {
+    expect(contractText(buildContract(full))).toContain("Ээлжит төлөлтөөс илүү төлсөн мөнгийг");
+    expect(contractText(buildContract(min))).not.toContain("Ээлжит төлөлтөөс");
+    // Эрт төлөхөд зөвшөөрөл хэрэгтэй бол илүү төлөхөд ч мөн адил: гэрээ, тайлбар, анхааруулга зөрөхгүй
+    const consent = (side: string) => make({ ...FULL_ANSWERS, side, early: "Зөвхөн зээлдүүлэгч зөвшөөрвөл" });
+    expect(contractText(buildContract(consent("Мөнгө зээлж авч байна")))).toContain("Зээлдүүлэгчийн зөвшөөрснөөр ээлжит төлөлтөөс");
+    expect(contractNotes(consent("Мөнгө зээлж авч байна")).cautions.map((x) => x.law)).toContain("222.8");
+    for (const side of ["Мөнгө зээлж авч байна", "Мөнгө зээлдүүлж байна"]) expect(contractNotes(consent(side)).explanation.join(" ")).toContain("илүү төлөхөд ч");  });
+
+  it("аль хэдийн өгсөн зээлийг бичгээр баталгаажуулна", () => {
+    const i = make({ ...FULL_ANSWERS, handover: "Аль хэдийн өгсөн", handoverDate: "2026-11-15" });
+    expect(buildContract(i).sections[1]!.clauses.map((c) => c.key)).toContain("confirmed");
+    expect(buildContract(i).sections[1]!.clauses.map((c) => c.key)).toContain("paidBefore");
+    // Өнгөрсөн хугацааны хүүг хоёр талд хоёуланд нь анхааруулна
+    for (const side of ["Мөнгө зээлж авч байна", "Мөнгө зээлдүүлж байна"])
+      expect(contractNotes(make({ ...FULL_ANSWERS, side, handover: "Аль хэдийн өгсөн", handoverDate: "2026-11-15" })).cautions.some((c) => c.law === "282.3" && c.text.includes("өмнөх хугацааны хүү"))).toBe(true);
+    const monthly = make({ ...MIN_ANSWERS, handover: "Аль хэдийн өгсөн", handoverDate: "2026-11-15", repay: "Хугацаа тогтоохгүй, шаардахад нь", interest: "Тийм", regular: "Үгүй", rate: "1", interestFrom: "Мөнгө авсан өдрөөс", interestPay: "Сар бүр" });
+    expect(contractText(buildContract(monthly))).toContain("хүүг сар бүрийн 15-ны өдөр төлнө. Сүүлийн");
+  });
+
+  it("гол үүрэг тайлбарт үргэлж бий: дүн, хугацаа, хүү, алданги", () => {
+    const t = contractNotes(full).explanation.join(" ").replace(/\u00a0/g, " ");
+    for (const x of ["5 000 000", "3 удаа", "2027 оны 1 дүгээр сарын 31-ний", "5 212 500", "2,5 хувийн", "0,1 хувийн", "30 хоногоос"]) expect(t).toContain(x);
+  });
+
   it("заалт бүрийн эшлэл AI-д өгөх зүйлсийн жагсаалтад эсвэл мэдэгдэж буй зүйлд", () => {
     for (const d of CONTRACTS)
-      for (const s of buildContract(full).sections) for (const c of s.clauses) for (const l of c.law) expect([...d.articles, "IH-42"]).toContain(`IH-${l.split(".")[0]}`);
+      for (const s of buildContract(full).sections) for (const c of s.clauses) for (const l of [...c.law, ...d.noteLaws]) expect([...d.articles, "IH-42"]).toContain(`IH-${l.split(".")[0]}`);
   });
 });
 

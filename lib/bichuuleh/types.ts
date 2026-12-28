@@ -28,6 +28,8 @@ export interface DraftQuestion {
   /** percent, count */
   min?: number;
   max?: number;
+  /** count: тооны хажууд бичих нэгж, өгөхгүй бол «сар» */
+  unit?: string;
   /** Энэ хариултад манай загвар тохирохгүй — цааш явуулахгүй */
   stop?: { is: string; message: string };
 }
@@ -79,6 +81,12 @@ export interface AttachmentSource {
   sign: ("a" | "b")[];
 }
 
+/** Кодоор бичсэн анхааруулга; `law` — «284.1» */
+export interface Note {
+  text: string;
+  law?: string;
+}
+
 export interface BuildContext {
   /** Хариулт; хоосон үлдээсэн бол "" */
   get(id: string): string;
@@ -105,6 +113,14 @@ export interface ContractDef {
   situationExamples: string[];
   sections(c: BuildContext): SectionSource[];
   attachments(c: BuildContext): AttachmentSource[];
+  /** Гол үүрэг, дүн, хугацааг энгийн үгээр — AI дутуу хэлэх эрсдэлгүй байхаар код бичнэ */
+  explain(c: BuildContext, side: "a" | "b"): string[];
+  /** Тухайн талд үргэлж хэлэх ёстой эрсдэл — мөн код бичнэ */
+  warnings(c: BuildContext, side: "a" | "b"): Note[];
+  /** AI-ийн хүнд хэлэх бичвэрт хоёр талыг андуурсан үгийг засна */
+  wording?(text: string, side: "a" | "b"): string;
+  /** `warnings`-д гарч болох бүх эшлэл */
+  noteLaws: string[];
   /** Гарын үсэг зурахаас өмнө шалгах зүйлс */
   beforeSigning(c: BuildContext): string[];
 }
@@ -137,6 +153,8 @@ export interface DraftResult {
   cautions: AiCaution[];
   explanation: string[];
   dropped: { clauses: number; cautions: number; explanation: number; reviewed: number };
+  /** Кодын анхааруулгын эшлэл: дугаар → хуулийн сангаас авсан бүтэн текст */
+  laws?: Record<string, VerifiedLawRef>;
   /** AI ажилласны дараа хүн нөхцөлөө өөрөө зассан */
   stale: boolean;
 }

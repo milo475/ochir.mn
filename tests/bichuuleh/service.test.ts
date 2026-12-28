@@ -60,6 +60,15 @@ describe("гэрээ бичүүлэх захиалга", () => {
     expect(v.result!.clauses).toHaveLength(1);
     expect(s.notify).toHaveBeenCalledTimes(1);
   });
+  it("эхний AI юу ч буцаагаагүй ч бичсэн хүсэлт чимээгүй алга болохгүй", async () => {
+    const quote = "Мөнгийг зөвхөн машинд зарцуулна.";
+    const none = { clauses: [], unused: [], questions: [], cautions: [], explanation: [] };
+    const review = vi.fn(async () => ({ review: { decisions: [], missing: [{ quote, note: "Энэ тохиролцоо гэрээнд ороогүй байна." }] }, usage: { inputTokens: 1, outputTokens: 1 } }));
+    const s = setup({ ai: fakeDraftAi({ draft: async () => ({ raw: none, usage: { inputTokens: 1, outputTokens: 1 } }), review }) });
+    const c = await paid(s);
+    expect(review).toHaveBeenCalledTimes(1);
+    expect((await view(s, c.token)).result!.unused).toEqual([{ quote, reason: "Энэ тохиролцоо гэрээнд ороогүй байна." }]);
+  });
   it("дүн таарахгүй төлбөрийг хүлээж авахгүй", async () => {
     const s = setup();
     const c = await createDraft(s.d, { input });
@@ -93,7 +102,7 @@ describe("гэрээ бичүүлэх захиалга", () => {
     expect(await markRefunded(s.d, c.id)).toBe(true);
     expect(await view(s, c.token)).toMatchObject({ refunded: true, input: null, editable: false, redraftAvailable: false });
   });
-  it("нөхцлөө AI-гүй хэдэн ч удаа засна; AI-аар нэг л удаа", async () => {
+  it("нөхцөлөө AI-гүй хэдэн ч удаа засна; AI-аар нэг л удаа", async () => {
     const draft = vi.fn(fakeDraftAi().draft);
     const s = setup({ ai: fakeDraftAi({ draft }) });
     const c = await paid(s);

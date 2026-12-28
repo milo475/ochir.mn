@@ -9,12 +9,13 @@ import { PRINT_A4_CSS, PrintStyle } from "../PrintStyle";
 import { SaveLink } from "../SaveLink";
 import { CopyButton } from "../geree/CopyButton";
 import { PrintButton } from "../geree/PrintButton";
-import { buildContract, context, contractText, hasBlanks } from "@/lib/bichuuleh/build";
+import { buildContract, context, contractNotes, contractText, hasBlanks } from "@/lib/bichuuleh/build";
 import { contractDef } from "@/lib/bichuuleh/registry";
 import type { DraftView } from "@/lib/bichuuleh/service";
 import { group } from "@/lib/bichuuleh/text";
 import { EMPTY_DETAILS, type Details, type DraftInput, type DraftResult, type DraftStatus, type Person } from "@/lib/bichuuleh/types";
 import { dateMn } from "@/lib/geree/date";
+import type { VerifiedLawRef } from "@/lib/geree/types";
 import { contractPdf } from "@/lib/pdf/document";
 import { messengerUrl, phone, phoneHref } from "@/lib/site";
 import { ContractDocument } from "./ContractDocument";
@@ -152,7 +153,7 @@ export function DraftPage({ token, initial }: { token: string; initial: DraftVie
       {running && contract && (
         <p className={NOTICE} role="status">
           {v.result
-            ? "Шинэ нөхцлөөр тань дахин найруулж байна. Бэлэн болтол өмнөх гэрээ тань доор хэвээр байна."
+            ? "Шинэ нөхцөлөөр тань дахин найруулж байна. Бэлэн болтол өмнөх гэрээ тань доор хэвээр байна."
             : "Гэрээний үндсэн заалтууд бэлэн. Таны өөрийн үгээр бичсэн нэмэлт нөхцөл, тайлбар ердийнхөөс удаж байна, уучлаарай. Бэлэн болмогц энд нэмэгдэнэ. Нэмэлт тохиролцоо бичсэн бол түүнийг нэмэгдтэл гарын үсэг зурахгүй хүлээгээрэй."}
         </p>
       )}
@@ -248,6 +249,26 @@ export function DraftPage({ token, initial }: { token: string; initial: DraftVie
   );
 }
 
+function Law({ law }: { law: VerifiedLawRef }) {
+  return (
+    <details className="mt-1 text-[14px]">
+      <summary className="link cursor-pointer">
+        {law.lawTitle}, {law.paragraphs[0]?.num || law.articleNumber}
+      </summary>
+      <div className="mt-2 space-y-1 border-l-2 border-line pl-3">
+        {law.paragraphs.map((p) => (
+          <p key={p.num}>
+            {p.num}. {p.text}
+          </p>
+        ))}
+        <a href={law.sourceUrl} target="_blank" rel="noopener noreferrer" className="link">
+          legalinfo.mn дээр үзэх
+        </a>
+      </div>
+    </details>
+  );
+}
+
 function List({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) {
   return (
     <section className="card no-print p-5 sm:p-6">
@@ -269,13 +290,18 @@ function Contract({ token, input, result, redraft, date, onEdit }: { token: stri
   const m = useMemo(() => buildContract(input, result?.clauses ?? [], details), [input, result, details]);
   const doc = useMemo(() => contractPdf(m, dateMn(date)), [m, date]);
   const todo = useMemo(() => def.beforeSigning(context(input)), [def, input]);
+  const notes = useMemo(() => contractNotes(input), [input]);
+  /** `laws`-гүй үр дүн: AI гэрээг бүхэлд нь тайлбарладаг байсан хуучин захиалга — кодын тайлбартай давхцуулахгүй */
+  const ai = result?.laws ? result : null;
+  /** Кодын анхааруулга эхэнд, AI-ийнх араас нь */
+  const cautions = [...notes.cautions.map((n) => ({ text: n.text, law: (n.law && ai?.laws?.[n.law]) || null })), ...(ai?.cautions ?? [])];
   const no = new Map(m.sections.flatMap((s) => s.clauses.filter((c) => c.ai).map((c) => [c.ai!, c.no] as const)));
 
   return (
     <div className="space-y-6">
       <PrintStyle css={PRINT_A4_CSS} />
       {!!result?.unused.length && (
-        <List title="Гэрээнд ороогүй зүйл" note="Таны бичсэнээс эдгээрийг оруулаагүй. Гарын үсэг зурахаасаа өмнө заавал уншаарай.">
+        <List title="Гэрээнд ороогүй зүйл" note={result.stale ? "Энэ жагсаалт нөхцөлөө өөрчлөхөөс тань өмнө гарсан. Өөрчилсөн зүйл тань одоо гэрээнд орсон байж магадгүй тул гэрээгээ уншиж шалгаарай." : "Таны бичсэнээс эдгээрийг оруулаагүй. Гарын үсэг зурахаасаа өмнө уншаарай."}>
           {result.unused.map((u, i) => (
             <li key={i}>
               <p className="font-semibold text-ink">«{u.quote}»</p>
@@ -285,7 +311,14 @@ function Contract({ token, input, result, redraft, date, onEdit }: { token: stri
         </List>
       )}
       {!!result?.questions.length && (
-        <List title="Хоёулаа ярилцаж тодруулах зүйл">
+        <List
+          title="Хоёулаа ярилцаж тодруулах зүйл"
+          note={
+            redraft
+              ? "Хариугаа хоёулаа тохироод, бүгдийг нь «Нөхцөлөө засах» хэсгийн «Нэмэлт тохиролцоо»-нд нэг дор нэмж бичээрэй. AI гэрээг нэг удаа үнэгүй дахин найруулна."
+              : "Тохирсон хариугаа тусдаа цаасан дээр бичиж, хоёулаа гарын үсэг зураад гэрээтэйгээ хамт хадгалаарай."
+          }
+        >
           {result.questions.map((q, i) => (
             <li key={i}>{q}</li>
           ))}
@@ -301,7 +334,7 @@ function Contract({ token, input, result, redraft, date, onEdit }: { token: stri
           </h2>
           {onEdit && (
             <button type="button" className="btn-ghost min-h-[40px] text-sm" onClick={onEdit}>
-              Нөхцлөө засах
+              Нөхцөлөө засах
             </button>
           )}
         </div>
@@ -326,36 +359,18 @@ function Contract({ token, input, result, redraft, date, onEdit }: { token: stri
           ))}
         </List>
       )}
-      {result?.stale && <p className={NOTICE}>Та нөхцлөө өөрчилсөн тул хуучин тайлбарыг хассан.{redraft && " «Нөхцлөө засах» хэсгээс нэг удаа үнэгүй дахин бичүүлж болно."}</p>}
-      {!!result?.explanation.length && (
-        <List title="Энэ гэрээ юу гэсэн үг вэ?">
-          {result.explanation.map((x, i) => (
-            <li key={i}>{x}</li>
-          ))}
-        </List>
-      )}
-      {!!result?.cautions.length && (
+      {result?.stale && <p className={NOTICE}>Та нөхцөлөө өөрчилсөн тул AI-ийн хуучин тайлбар, анхааруулгыг хассан. Доорх тайлбар шинэ нөхцөлөөр тань гарсан.{redraft && " «Нөхцөлөө засах» хэсгээс нэг удаа үнэгүй дахин бичүүлж болно."}</p>}
+      <List title="Энэ гэрээ юу гэсэн үг вэ?">
+        {[...notes.explanation, ...(ai?.explanation ?? [])].map((x, i) => (
+          <li key={i}>{x}</li>
+        ))}
+      </List>
+      {!!cautions.length && (
         <List title="Танд анхааруулах зүйл">
-          {result.cautions.map((c, i) => (
+          {cautions.map((c, i) => (
             <li key={i}>
               <p>{c.text}</p>
-              {c.law && (
-                <details className="mt-1 text-[14px]">
-                  <summary className="link cursor-pointer">
-                    {c.law.lawTitle}, {c.law.paragraphs[0]?.num || c.law.articleNumber}
-                  </summary>
-                  <div className="mt-2 space-y-1 border-l-2 border-line pl-3">
-                    {c.law.paragraphs.map((p) => (
-                      <p key={p.num}>
-                        {p.num}. {p.text}
-                      </p>
-                    ))}
-                    <a href={c.law.sourceUrl} target="_blank" rel="noopener noreferrer" className="link">
-                      legalinfo.mn дээр үзэх
-                    </a>
-                  </div>
-                </details>
-              )}
+              {c.law && <Law law={c.law} />}
             </li>
           ))}
         </List>
