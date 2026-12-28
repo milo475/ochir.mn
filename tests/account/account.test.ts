@@ -131,7 +131,7 @@ describe("бүртгэлд хадгалсан бичиг", () => {
 describe("/api/chat", () => {
   it("буруу хүсэлт, зөвшөөрөлгүй, нэвтрээгүй хүний хадгалсан яриа", async () => {
     const say = async (b: unknown, cookie = "") => (await chat(req("/api/chat", "POST", b, cookie))).status;
-    expect(await say({ text: "аа", consent: true })).toBe(400);
+    expect(await say({ text: " ", consent: true })).toBe(400);
     expect(await say({ text: "Алданги төлөх үү?" })).toBe(400);
     expect(await say({ text: "Алданги төлөх үү?", consent: true, thread: "x" })).toBe(401);
     const a = await user("c1");

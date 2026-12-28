@@ -16,7 +16,7 @@ describe("цэс — зөвхөн хувь хүнд (12/19)", () => {
     ]);
   });
 
-  it("AI-аас асуух нээлттэй үед л цэсэнд", () => {
+  it("AI чат нээлттэй үед л цэсэнд", () => {
     expect(mainNav(true, true).map((n) => n.href)).toContain("/chat");
     expect(mainNav(true).map((n) => n.href)).not.toContain("/chat");
   });

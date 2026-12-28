@@ -13,7 +13,7 @@ import { gereeConfig } from "@/lib/geree/config";
 import { tierLabels } from "@/lib/geree/price";
 import { gomdolConfig } from "@/lib/gomdol/config";
 import { keepNote } from "@/lib/account/config";
-import { chatConfig, PER_GUEST } from "@/lib/chat/config";
+import { chatConfig } from "@/lib/chat/config";
 import { clauseConfig } from "@/lib/zaalt/config";
 import { DOOR_CHOICES, restOf, type ChoiceDoor } from "@/lib/home/choices";
 import { OLD_NAME, SITE_NAME, SITE_URL, phone, phoneHref } from "@/lib/site";
@@ -266,7 +266,7 @@ export default function HomePage() {
           <DoorChooser drafting={drafting} />
           {chat && (
             <Link href="/chat" className="link inline-block py-2 text-[15px]">
-              Хуулийн асуултаа AI-аас үнэгүй асуух (өдөрт {PER_GUEST})
+              Хуулийн асуултаа AI чатаас үнэгүй асуух
             </Link>
           )}
           <Link href="/minii-bichig" className="link inline-block py-2 text-[15px]">

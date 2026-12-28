@@ -9,7 +9,8 @@ import { instagramDmUrl, instagramHandle, messengerUrl, phone, phoneHref, SITE_N
 export function Footer({ drafting, chat }: { drafting: boolean; chat: boolean }) {
   const pathname = usePathname();
   const services = serviceLinks(drafting);
-  if (pathname?.startsWith("/admin") || pathname === "/huulch") return null;
+  // Чатын бичих хэсэг дэлгэцийн доод талд тогтдог тул тэнд хөл гаргахгүй
+  if (pathname?.startsWith("/admin") || pathname === "/huulch" || pathname === "/chat") return null;
   return (
     <footer className="mt-16 border-t border-line bg-bg sm:mt-24">
       <div className="container-page grid grid-cols-2 gap-6 py-8 sm:grid-cols-3 sm:gap-10 sm:py-12">

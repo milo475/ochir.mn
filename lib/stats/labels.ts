@@ -14,7 +14,7 @@ export const PAGE_LABEL: Record<StatPage, string> = {
   "/geree-bichuuleh": "Гэрээ бичүүлэх: маягт",
   "/geree-bichuuleh/*": "Гэрээ бичүүлэх: төлбөр, гэрээ",
   "/zaalt": "Нэг заалт үнэгүй шалгах",
-  "/chat": "AI-аас асуух",
+  "/chat": "AI чат",
   "/faq": "Асуулт, хариулт",
   "/minii-bichig": "Миний бичгүүд",
   "/terms": "Үйлчилгээний нөхцөл",

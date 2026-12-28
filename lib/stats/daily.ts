@@ -1,7 +1,7 @@
 import { bumpSafe, statDay, type StatsStore } from "@/lib/stats/stats";
 
 /** AI зардалтай үнэгүй үйлчилгээний өдрийн хязгаар: нэг хүн (хаяг, бүртгэл) ба бүгд нийт */
-type Free = "zaalt" | "chat";
+type Free = "zaalt" | "chat" | "talk";
 
 /** Хэн → өнөөдөр хэдэн удаа. Зөвхөн санах ойд, өдөр солигдоход арилна; хаяг хаана ч бичигдэхгүй */
 interface Today {

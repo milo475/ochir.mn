@@ -1,12 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
-import { LawCards } from "@/components/LawCards";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { send } from "@/components/minii/api";
-import { QUESTION_MAX, QUESTION_MIN, type ChatTurn, type Offer } from "@/lib/chat/types";
-import { dateMn } from "@/lib/geree/date";
+import { HISTORY, QUESTION_MAX, type ChatTurn } from "@/lib/chat/types";
+import { Answer, answerText, Said, type Offers } from "./Answer";
+import { NewChat, Threads, type Thread } from "./Threads";
 
 const SAMPLES = [
   "Түрээсийн барьцаа мөнгийг эзэн буцаож өгөхгүй байна. Яах вэ?",
@@ -14,241 +13,287 @@ const SAMPLES = [
   "Ажлаас гарахад сүүлийн цалинг хэзээ өгдөг вэ?",
   "Зээлийн гэрээнд заасан алданги хэт өндөр байвал яах вэ?",
 ];
-export type Offers = Partial<Record<Offer, { href: string; label: string }>>;
+/** Нөхцөлийг нэг төхөөрөмж дээр нэг л удаа асууна */
+const OK_KEY = "os-chat-ok";
+const SLOW_MS = 6000;
+/** Шинэ мессеж дэлгэцийн дээд талд гарч, хариу нь бичих хэсгийн ард биш, доор нь багтана */
+const ROOM = "min-h-[calc(100dvh-240px)]";
+const FAILED = "Уучлаарай, болсонгүй. Дахин оролдоно уу.";
 
-export function Answer({ t, offers }: { t: ChatTurn; offers: Offers }) {
-  const { answer: a } = t;
-  const offer = offers[a.offer];
+/** Удвал яагаад гэдгийг хэлнэ: хуулийн асуулт энгийн яриагаар бодвол удаан */
+function Waiting() {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setSlow(true), SLOW_MS);
+    return () => clearTimeout(t);
+  }, []);
   return (
-    <article className="space-y-4">
-      <p className="ml-auto w-fit max-w-[90%] whitespace-pre-line break-words rounded-2xl rounded-br-sm bg-ink px-4 py-3 text-[16px] leading-relaxed text-surface">{t.question}</p>
-      <div className="space-y-4">
-        <p className="whitespace-pre-line break-words text-[16px] leading-relaxed text-ink">{a.text}</p>
-        {a.steps.length > 0 && (
-          <div>
-            <h3 className="text-[15px] font-bold text-ink">Юу хийх вэ?</h3>
-            <ol className="mt-1 list-decimal space-y-1 pl-5 text-[16px] leading-relaxed">
-              {a.steps.map((s) => (
-                <li key={s}>{s}</li>
-              ))}
-            </ol>
-          </div>
-        )}
-        {a.ask && <p className="text-[16px] leading-relaxed text-ink">{a.ask}</p>}
-        {a.law.length > 0 && (
-          <div className="space-y-3">
-            <h3 className="text-[15px] font-bold text-ink">Үндэслэсэн хууль</h3>
-            <LawCards law={a.law} />
-          </div>
-        )}
-        {a.kind === "advice" && <p className="text-[14px] text-muted">Энэ хариуг хуулийн заалттай тулгаж чадаагүй тул ерөнхий зөвлөмж гэж ойлгоорой.</p>}
-        {offer && (
-          <Link href={offer.href} className="link inline-flex min-h-[44px] items-center text-[16px] font-semibold">
-            {offer.label}
-          </Link>
-        )}
-      </div>
-    </article>
+    <div className="flex min-h-[28px] items-center gap-3 text-[15px] text-text" role="status">
+      <span className="flex gap-1" aria-hidden="true">
+        {[0, 1, 2].map((i) => (
+          <span key={i} className="typing-dot h-2 w-2 rounded-full bg-ink" style={{ animationDelay: `${i * 0.15}s` }} />
+        ))}
+      </span>
+      {slow ? "Хуулийн асуултад нэг минут хүртэл болж магадгүй." : <span className="sr-only">Хариу бичиж байна</span>}
+    </div>
   );
 }
 
 export function Chat({
   open,
   signedIn,
-  threads,
+  canLogin,
+  threads: startThreads,
   thread: startThread,
   turns: startTurns,
   offers,
+  about,
 }: {
   open: boolean;
   signedIn: boolean;
-  threads: { id: string; title: string; updatedAt: string }[];
+  canLogin: boolean;
+  threads: Thread[];
   thread: string | null;
   turns: ChatTurn[];
   offers: Offers;
+  /** Хоосон чатын доод тайлбар */
+  about: ReactNode;
 }) {
-  const router = useRouter();
+  const [threads, setThreads] = useState(startThreads);
   const [turns, setTurns] = useState(startTurns);
   const [thread, setThread] = useState(startThread);
   const [text, setText] = useState("");
   const [asked, setAsked] = useState<string | null>(null);
-  const [ok, setOk] = useState(false);
+  // Хадгалсан яриа нээсэн бол эхлүүлэхдээ зөвшөөрсөн
+  const [ok, setOk] = useState(startTurns.length > 0);
+  const [askOk, setAskOk] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [left, setLeft] = useState<number | null>(null);
-  const [asking, setAsking] = useState(false);
   const last = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const drawer = useRef<HTMLDialogElement>(null);
   const busy = asked !== null;
-  const length = text.trim().length;
+  const empty = turns.length === 0 && !busy;
 
-  // Шинэ асуулт, хариуны эхийг дэлгэцэд гаргана; хадгалсан яриаг нээхэд гүйлгэхгүй
   useEffect(() => {
-    if (busy || turns.length > startTurns.length) last.current?.scrollIntoView({ block: "start", behavior: "smooth" });
-  }, [busy, turns.length, startTurns.length]);
+    let stored = false;
+    try {
+      stored = localStorage.getItem(OK_KEY) === "1";
+    } catch {
+      // Хөтөч хадгалахыг хориглосон: дараагийн удаа дахин асууна
+    }
+    if (stored) setOk(true);
+    else if (!startTurns.length) setAskOk(true);
+  }, [startTurns.length]);
 
-  async function submit() {
-    const q = text.trim();
-    if (busy || q.length < QUESTION_MIN || !ok) return;
+  // Хадгалсан яриа сүүлийн мессежээсээ нээгдэнэ; шинэ мессеж, хариуны эх дэлгэцийн дээд талд гарна
+  useEffect(() => {
+    if (startTurns.length) window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" });
+  }, [startTurns.length]);
+  useEffect(() => {
+    if (busy) last.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+  }, [busy]);
+
+  // Бичих хэсэг текстээ дагаж өндөрсөнө
+  useEffect(() => {
+    const el = input.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, [text]);
+
+  async function submit(words = text) {
+    const q = words.trim();
+    if (busy || !q) return;
+    if (!ok) {
+      setText(words);
+      setError("Эхлээд доорх нөхцөлийг зөвшөөрч тэмдэглээрэй.");
+      return;
+    }
+    try {
+      localStorage.setItem(OK_KEY, "1");
+    } catch {
+      // Хадгалж чадаагүй ч чатлахад саадгүй
+    }
+    setAskOk(false);
     setAsked(q);
     setText("");
     setError(null);
     try {
-      const past = signedIn ? [] : turns.slice(-3).map((t) => ({ question: t.question, answer: [t.answer.text, ...t.answer.steps, t.answer.ask].filter(Boolean).join("\n") }));
-      const r = await send<{ turn: ChatTurn; left: number; thread: string | null }>("/api/chat", "POST", { text: q, consent: true, thread, history: past });
+      const history = signedIn ? [] : turns.slice(-HISTORY).map((t) => ({ question: t.question, answer: answerText(t.answer) }));
+      const r = await send<{ turn: ChatTurn; left: number | null; thread: string | null }>("/api/chat", "POST", { text: q, consent: true, thread, history });
       setTurns((x) => [...x, r.turn]);
-      setLeft(r.left);
-      if (r.thread && r.thread !== thread) {
-        setThread(r.thread);
-        window.history.replaceState(null, "", `/chat?yaria=${r.thread}`);
-      }
-      if (signedIn && !r.thread) setError("Уучлаарай, энэ хариу бүртгэлд тань хадгалагдсангүй. Хэрэгтэй бол хуулж аваарай.");
+      if (r.left !== null) setLeft(r.left);
+      const id = r.thread;
+      if (id) {
+        setThreads((x) => [x.find((t) => t.id === id) ?? { id, title: r.turn.question }, ...x.filter((t) => t.id !== id)]);
+        if (id !== thread) {
+          setThread(id);
+          window.history.replaceState(null, "", `/chat?yaria=${id}`);
+        }
+      } else if (signedIn) setError("Уучлаарай, энэ хариу бүртгэлд тань хадгалагдсангүй. Хэрэгтэй бол хуулж аваарай.");
     } catch (e) {
-      setText(q);
-      setError(e instanceof Error ? e.message : "Уучлаарай, болсонгүй. Дахин оролдоно уу.");
+      setText((now) => now || q);
+      setError(e instanceof Error ? e.message : FAILED);
     } finally {
       setAsked(null);
     }
   }
-  async function remove() {
-    try {
-      await send("/api/chat", "DELETE", { thread });
-      setThread(null);
-      setTurns([]);
-      setAsking(false);
-      router.replace("/chat");
-      router.refresh();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Уучлаарай, болсонгүй. Дахин оролдоно уу.");
-    }
-  }
+
+  const side = (
+    <Threads
+      signedIn={signedIn}
+      canLogin={canLogin}
+      threads={threads}
+      current={thread}
+      onRemoved={(id) => (id === thread ? location.assign("/chat") : setThreads((x) => x.filter((t) => t.id !== id)))}
+    />
+  );
 
   return (
-    <div className="space-y-6">
-      {signedIn && threads.length > 0 && (
-        <details className="card px-5 py-2">
-          <summary className="flex min-h-[44px] cursor-pointer items-center text-[16px] font-semibold text-ink">Өмнөх яриа ({threads.length})</summary>
-          <ul className="divide-y divide-line pb-2">
-            {threads.map((t) => (
-              <li key={t.id}>
-                {/* Бүтнээр ачаалж, яриаг серверээс шинээр авна */}
-                <a href={`/chat?yaria=${t.id}`} aria-current={t.id === thread ? "page" : undefined} className="flex min-h-[48px] flex-wrap items-center justify-between gap-x-4 py-2 text-[15px] text-ink hover:underline">
-                  <span className="min-w-0 break-words">{t.title}</span>
-                  <span className="text-[13px] text-muted">{dateMn(t.updatedAt)}</span>
-                </a>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
-
-      {turns.length > 0 || busy ? (
-        <div className="space-y-10" aria-live="polite">
-          {turns.map((t, i) => (
-            <div key={i} ref={!busy && i === turns.length - 1 ? last : undefined} className="scroll-mt-20">
-              <Answer t={t} offers={offers} />
-            </div>
-          ))}
-          {busy && (
-            <div ref={last} className="scroll-mt-20 space-y-4">
-              <p className="ml-auto w-fit max-w-[90%] whitespace-pre-line break-words rounded-2xl rounded-br-sm bg-ink px-4 py-3 text-[16px] leading-relaxed text-surface">{asked}</p>
-              <p className="animate-pulse text-[16px] text-ink motion-reduce:animate-none">Хуулийн заалтуудаас хайж, хариу бичиж байна. Нэг минут хүртэл болж магадгүй.</p>
-            </div>
-          )}
-        </div>
-      ) : (
-        open && (
-          <div>
-            <h2 className="text-[17px] font-bold">Жишээ асуулт</h2>
-            <ul className="mt-2 grid gap-2 sm:grid-cols-2">
-              {SAMPLES.map((s) => (
-                <li key={s}>
-                  <button type="button" className="h-full min-h-[48px] w-full rounded-xl border border-line bg-surface px-4 py-3 text-left text-[15px] leading-snug text-ink transition-colors hover:border-ink" onClick={() => setText(s)}>
-                    {s}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )
-      )}
-
-      {error && (
-        <p className="rounded-lg border border-tertiary/40 bg-tertiary/10 px-3 py-2 text-[15px] text-ink" role="alert">
-          {error}
-        </p>
-      )}
-
-      {open ? (
-        <form
-          className="card space-y-3 p-4 sm:p-6"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void submit();
-          }}
-        >
-          <label htmlFor="asuult" className="text-[17px] font-bold text-ink">
-            {turns.length ? "Үргэлжлүүлж асуух" : "Танд юу тохиолдсон бэ?"}
-          </label>
-          <textarea
-            id="asuult"
-            className="field min-h-[110px] py-3"
-            value={text}
-            maxLength={QUESTION_MAX}
-            aria-describedby="asuult-hint"
-            onChange={(e) => setText(e.target.value)}
-          />
-          <p id="asuult-hint" className="text-[14px] leading-relaxed text-muted">
-            Хүний нэр, регистр, дансны дугаар бичих шаардлагагүй.{!signedIn && " Нэвтрээгүй тул энэ яриа хадгалагдахгүй, хуудсаа хаахад арилна."}
-          </p>
-          {turns.length === 0 && (
-            <label className="flex cursor-pointer items-start gap-3 text-[15px] leading-snug">
-              <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-[rgb(var(--ink-rgb))]" checked={ok} onChange={(e) => setOk(e.target.checked)} />
-              <span>
-                AI хариулж байгааг, энэ нь хуулийн зөвлөгөө биш гэдгийг ойлгосон.{" "}
-                <Link href="/terms#chat" className="link" target="_blank" rel="noopener noreferrer">
-                  Үйлчилгээний нөхцөл
-                </Link>
-                ,{" "}
-                <Link href="/privacy#chat" className="link" target="_blank" rel="noopener noreferrer">
-                  Нууцлалын бодлого
-                </Link>
-                -ыг зөвшөөрч байна.
-              </span>
-            </label>
-          )}
-          <button type="submit" className="btn-primary w-full sm:w-auto" disabled={busy || length < QUESTION_MIN || !ok}>
-            {busy ? "Хариулж байна…" : "Асуух"}
+    <div className="lg:grid lg:grid-cols-[280px_minmax(0,1fr)]">
+      <aside className="sticky top-[65px] hidden h-[calc(100dvh-65px)] border-r border-line bg-surface lg:block" aria-label="Ярианууд">
+        {side}
+      </aside>
+      <dialog
+        ref={drawer}
+        className="m-0 h-dvh max-h-none w-[300px] max-w-[85vw] bg-surface p-0 text-text backdrop:bg-ink/50"
+        aria-label="Ярианууд"
+        onClick={(e) => e.target === drawer.current && drawer.current.close()}
+      >
+        <div className="flex h-full flex-col">
+          <button type="button" className="link min-h-[48px] self-end px-4 text-[15px]" onClick={() => drawer.current?.close()}>
+            Хаах
           </button>
-          {left !== null && <p className="text-[14px] text-muted">{left > 0 ? `Өнөөдөр дахин ${left} асуулт үнэгүй асууж болно.` : "Өнөөдрийн үнэгүй асуулт тань дууслаа. Маргааш дахин асуугаарай."}</p>}
-        </form>
-      ) : (
-        <div className="card p-5 sm:p-8" role="status">
-          <h2 className="text-xl font-bold">Түр хаалттай</h2>
-          <p className="mt-2 text-[15px] leading-relaxed">Уучлаарай, асуулт хариулт түр ажиллахгүй байна. Хэсэг хугацааны дараа дахин оролдоно уу.</p>
+          <div className="min-h-0 flex-1">{side}</div>
         </div>
-      )}
+      </dialog>
 
-      {thread && !busy && (
-        <div className="flex flex-wrap items-center gap-x-6 text-[15px]">
-          <a href="/chat" className="link inline-flex min-h-[44px] items-center">
-            Шинэ яриа эхлүүлэх
-          </a>
-          {asking ? (
-            <>
-              <span className="text-ink">Энэ яриаг устгах уу?</span>
-              <button type="button" className="link min-h-[44px]" onClick={() => void remove()}>
-                Тийм, устгах
-              </button>
-              <button type="button" className="link min-h-[44px]" onClick={() => setAsking(false)}>
-                Болих
-              </button>
-            </>
+      <div className="flex min-h-[calc(100dvh-65px)] flex-col">
+        <div className="flex items-center justify-between gap-3 px-4 pt-3 lg:hidden">
+          <button type="button" className="inline-flex min-h-[44px] items-center rounded-lg border border-line bg-surface px-3 text-[15px] font-semibold text-ink" onClick={() => drawer.current?.showModal()}>
+            {signedIn ? "Өмнөх яриа" : "Яриа хадгалах"}
+          </button>
+          {!empty && <NewChat />}
+        </div>
+
+        <div className={`mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 py-6 sm:px-6 ${empty ? "justify-center" : ""}`}>
+          {empty ? (
+            <div>
+              <h1 className="text-balance text-center text-[28px] font-bold leading-tight tracking-tight sm:text-4xl">Танд юугаар туслах вэ?</h1>
+              <p className="mt-3 text-center text-[16px] leading-relaxed">Хуулийн асуултаа асуугаарай, эсвэл зүгээр л ярилцаарай.</p>
+              {open && (
+                <ul className="mt-6 grid gap-2 sm:grid-cols-2">
+                  {SAMPLES.map((s) => (
+                    <li key={s} className="max-sm:[&:nth-child(4)]:hidden">
+                      <button type="button" className="h-full min-h-[48px] w-full rounded-xl border border-line bg-surface px-4 py-3 text-left text-[15px] leading-snug text-ink transition-colors hover:border-ink" onClick={() => void submit(s)}>
+                        {s}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {about}
+            </div>
           ) : (
-            <button type="button" className="link min-h-[44px]" onClick={() => setAsking(true)}>
-              Энэ яриаг устгах
-            </button>
+            <>
+              <h1 className="sr-only">AI чат</h1>
+              <div className="space-y-10" aria-live="polite">
+                {turns.map((t, i) => (
+                  <div key={i} className={!busy && i >= startTurns.length && i === turns.length - 1 ? ROOM : undefined}>
+                    <Answer t={t} offers={offers} fresh={i >= startTurns.length} />
+                  </div>
+                ))}
+                {busy && (
+                  <div ref={last} className={`${ROOM} scroll-mt-20 space-y-5`}>
+                    <Said text={asked} />
+                    <Waiting />
+                  </div>
+                )}
+              </div>
+            </>
           )}
         </div>
-      )}
+
+        <div className="sticky bottom-0 bg-bg pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">
+          <div className="mx-auto w-full max-w-3xl space-y-2 px-4 sm:px-6">
+            {error && (
+              <p className="rounded-lg border border-tertiary/40 bg-surface px-3 py-2 text-[15px] text-ink" role="alert">
+                {error}
+              </p>
+            )}
+            {open ? (
+              <form
+                className="space-y-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void submit();
+                }}
+              >
+                {askOk && (
+                  <label className="flex cursor-pointer items-start gap-3 text-[14px] leading-snug">
+                    <input
+                      type="checkbox"
+                      className="mt-0.5 h-5 w-5 shrink-0 accent-[rgb(var(--ink-rgb))]"
+                      checked={ok}
+                      onChange={(e) => {
+                        setOk(e.target.checked);
+                        setError(null);
+                      }}
+                    />
+                    <span>
+                      AI хариулж байгааг, хуулийн зөвлөгөө биш гэдгийг ойлгосон.{" "}
+                      <Link href="/terms#chat" className="link" target="_blank" rel="noopener noreferrer">
+                        Нөхцөл
+                      </Link>
+                      ,{" "}
+                      <Link href="/privacy#chat" className="link" target="_blank" rel="noopener noreferrer">
+                        нууцлалын бодлогыг
+                      </Link>{" "}
+                      зөвшөөрч байна.
+                    </span>
+                  </label>
+                )}
+                <div className="flex items-end gap-2 rounded-3xl border border-line bg-surface py-1.5 pl-4 pr-1.5 transition-colors focus-within:border-ink">
+                  <label htmlFor="asuult" className="sr-only">
+                    Мессеж
+                  </label>
+                  <textarea
+                    ref={input}
+                    id="asuult"
+                    rows={1}
+                    className="max-h-[200px] min-h-[44px] flex-1 resize-none bg-transparent py-2.5 text-[16px] leading-6 text-ink placeholder:text-muted focus:outline-none"
+                    placeholder="Мессеж бичих"
+                    value={text}
+                    maxLength={QUESTION_MAX}
+                    aria-describedby="asuult-hint"
+                    onChange={(e) => setText(e.target.value)}
+                    onKeyDown={(e) => {
+                      // Утасны гар дээр Enter шинэ мөр хэвээр
+                      if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing || !matchMedia("(pointer: fine)").matches) return;
+                      e.preventDefault();
+                      void submit();
+                    }}
+                  />
+                  <button type="submit" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-accent text-accent-ink transition-colors hover:bg-[#f25f20] disabled:cursor-not-allowed disabled:opacity-50" aria-label="Илгээх" disabled={busy || !text.trim()}>
+                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M10 16V4M4.5 9.5 10 4l5.5 5.5" />
+                    </svg>
+                  </button>
+                </div>
+                <p id="asuult-hint" className="text-center text-[13px] leading-snug text-muted">
+                  AI алдаж болно. Регистр, дансны дугаар бичих шаардлагагүй.
+                  {left !== null && (left > 0 ? ` Өнөөдөр хуулийн ${left} асуулт үлдсэн.` : " Өнөөдрийн хуулийн асуулт тань дууслаа.")}
+                </p>
+              </form>
+            ) : (
+              <p className="card p-4 text-[15px] text-ink" role="status">
+                Уучлаарай, AI чат түр ажиллахгүй байна. Хэсэг хугацааны дараа дахин оролдоно уу.
+              </p>
+            )}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

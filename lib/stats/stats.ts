@@ -63,10 +63,13 @@ export type StatKey =
   | "zaalt:asked"
   | "zaalt:done"
   | "zaalt:full"
-  /** AI чат: мөн адил */
+  /** AI чатын хуулийн асуулт: мөн адил */
   | "chat:asked"
   | "chat:done"
   | "chat:full"
+  /** AI чатын бүх мессеж */
+  | "talk:asked"
+  | "talk:full"
   /** Хязгаарт тулж тоологдоогүй хаягийн тоо (хаяг нь хадгалагдахгүй) */
   | "drop:limit";
 
