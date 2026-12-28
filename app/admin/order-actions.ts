@@ -11,6 +11,8 @@ import { getGomdolDeps } from "@/lib/gomdol/deps";
 import * as gomdol from "@/lib/gomdol/service";
 import { getReviewDeps } from "@/lib/huulch/deps";
 import * as review from "@/lib/huulch/service";
+import { getPassDeps } from "@/lib/pass/deps";
+import * as pass from "@/lib/pass/service";
 
 type Op = "adminRetry" | "markRefunded" | "undoRefund" | "acceptPayment";
 
@@ -18,7 +20,9 @@ type Op = "adminRetry" | "markRefunded" | "undoRefund" | "acceptPayment";
 async function run(form: FormData, op: Op) {
   const id = String(form.get("id") ?? "");
   const svc = form.get("svc");
-  if (id && svc === "huulch") {
+  if (id && svc === "pass") {
+    if (op !== "adminRetry") await pass[op](getPassDeps(), id);
+  } else if (id && svc === "huulch") {
     // Хуульчийн хариуг дахин «ажиллуулах» гэж байхгүй
     if (op !== "adminRetry") await review[op](getReviewDeps(), id);
   } else if (id) await (svc === "geree" ? geree[op](getDeps(), id) : svc === "bichuuleh" ? draft[op](getDraftDeps(), id) : gomdol[op](getGomdolDeps(), id));
@@ -52,7 +56,7 @@ export async function newLink(form: FormData) {
   if (!(await isAdmin())) redirect("/admin");
   const id = String(form.get("id") ?? "");
   const svc = form.get("svc");
-  if (svc === "huulch") return null;
+  if (svc === "huulch" || svc === "pass") return null;
   if (svc === "bichuuleh") return draft.reissueLink(getDraftDeps(), id);
   return svc === "geree" ? geree.reissueLink(getDeps(), id) : gomdol.reissueLink(getGomdolDeps(), id);
 }

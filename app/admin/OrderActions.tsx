@@ -16,6 +16,9 @@ interface Row {
   test: boolean;
 }
 
+/** Таараагүй төлбөрийг хүлээж авсны дараа юу болох вэ */
+const AFTER: Partial<Record<ActionSvc, string>> = { huulch: "Хуульчийн жагсаалтад орно.", pass: "Чатын эрх нь шууд эхэлнэ." };
+
 function Action({ svc, id, action, label, cls = "btn-ghost" }: { svc: ActionSvc; id: string; action: (f: FormData) => Promise<void>; label: string; cls?: string }) {
   return (
     <form action={action}>
@@ -33,19 +36,19 @@ export function OrderActions({ svc, row }: { svc: ActionSvc; row: Row }) {
     <div className="flex flex-wrap items-start gap-2 lg:shrink-0">
       {row.status === "FAILED" && <Action svc={svc} id={row.id} action={retryOrder} label="Дахин ажиллуулах" cls="btn-dark" />}
       {!row.paidAt && row.error === PAYMENT_MISMATCH && (
-        <Confirm label="Төлсөн гэж үзэх" text={`Wire дээр ${tg(row.priceMnt)} орсныг шалгасан бол дарна. ${svc === "huulch" ? "Хуульчийн жагсаалтад орно." : "Бичгийг нь шууд бэлдэж эхэлнэ."}`}>
+        <Confirm label="Төлсөн гэж үзэх" text={`Wire дээр ${tg(row.priceMnt)} орсныг шалгасан бол дарна. ${AFTER[svc] ?? "Бичгийг нь шууд бэлдэж эхэлнэ."}`}>
           <Action svc={svc} id={row.id} action={acceptOrder} label="Тийм, төлсөн" cls="btn-dark" />
         </Confirm>
       )}
       {isRefundable(row) && (
         <Confirm
           label="Буцаасан гэж тэмдэглэх"
-          text={`Энэ товч мөнгө шилжүүлэхгүй. ${tg(row.priceMnt)}-ийг Wire/QPay-ээс өөрөө буцаасны дараа дарна. Захиалга зогсож, орлогоос хасагдана.`}
+          text={`Энэ товч мөнгө шилжүүлэхгүй. ${tg(row.priceMnt)}-ийг Wire/QPay-ээс өөрөө буцаасны дараа дарна. ${svc === "pass" ? "Эрх нь тэр дороо" : "Захиалга"} зогсож, орлогоос хасагдана.`}
         >
           <Action svc={svc} id={row.id} action={refundOrder} label="Тийм, буцаасан" cls="btn-dark" />
         </Confirm>
       )}
-      {svc !== "huulch" && canReissue(row) && <NewLink svc={svc} id={row.id} />}
+      {svc !== "huulch" && svc !== "pass" && canReissue(row) && <NewLink svc={svc} id={row.id} />}
     </div>
   );
 }

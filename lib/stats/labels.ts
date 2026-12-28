@@ -21,9 +21,9 @@ export const PAGE_LABEL: Record<StatPage, string> = {
   "/privacy": "Нууцлалын бодлого",
 };
 export const SERVICE_LABEL: Record<StatService, string> = { geree: "Гэрээ шалгах", margaan: "Гэрээ хийсэн", gomdol: "Гэрээ хийгээгүй", bichuuleh: "Гэрээ бичүүлэх" };
-/** Мөнгө төлдөг бүх зүйл: маягттай үйлчилгээнүүд, бэлэн бичигт нэмж авдаг хуульчийн хяналт */
-export type PaidService = StatService | "huulch";
-export const PAID_LABEL: Record<PaidService, string> = { ...SERVICE_LABEL, huulch: "Хуульчийн хяналт" };
+/** Мөнгө төлдөг бүх зүйл: маягттай үйлчилгээнүүд, бэлэн бичигт нэмж авдаг хуульчийн хяналт, AI чатын эрх */
+export type PaidService = StatService | "huulch" | "pass";
+export const PAID_LABEL: Record<PaidService, string> = { ...SERVICE_LABEL, huulch: "Хуульчийн хяналт", pass: "AI чатын эрх" };
 export const SOURCE_LABEL: Record<StatSource, string> = {
   facebook: "Facebook",
   instagram: "Instagram",

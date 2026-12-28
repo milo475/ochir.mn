@@ -1,5 +1,5 @@
 import { fitArticles, OFF_TOPIC, talkAnswer, verifyAnswer, type ChatAi, type Past } from "@/lib/chat/ai";
-import { PER_ACCOUNT, PER_GUEST, TALK_ACCOUNT, TALK_DAILY, TALK_GUEST } from "@/lib/chat/config";
+import { FREE_DAILY, TALK_ACCOUNT, TALK_DAILY, TALK_GUEST } from "@/lib/chat/config";
 import type { ChatStore } from "@/lib/chat/store";
 import { HISTORY, type ChatAnswer, type ChatTurn } from "@/lib/chat/types";
 import { spentOf } from "@/lib/geree/ai";
@@ -7,7 +7,9 @@ import type { ArticleTitle } from "@/lib/geree/store";
 import { newCheckId } from "@/lib/geree/token";
 import type { LawArticleData, Usage } from "@/lib/geree/types";
 import { addUsage, ZERO_USAGE } from "@/lib/geree/usage";
-import { takeTurn, type Turn } from "@/lib/stats/daily";
+import { hasPass, takePass } from "@/lib/pass/service";
+import type { PassStore } from "@/lib/pass/store";
+import { takeTurn } from "@/lib/stats/daily";
 import { bumpSafe, type StatsStore } from "@/lib/stats/stats";
 import { maskIds } from "@/lib/zaalt/clause";
 
@@ -17,13 +19,14 @@ export interface ChatDeps {
   titles(): Promise<ArticleTitle[]>;
   /** Хүчинтэй заалтуудаар, өгсөн дарааллаар */
   articles(ids: string[]): Promise<LawArticleData[]>;
+  passes: PassStore;
   stats: StatsStore;
   dailyCap: number;
   now(): Date;
   log(line: string): void;
 }
 export type Asked =
-  | { ok: true; turn: ChatTurn; /** Үлдсэн хуулийн асуулт; энгийн яриа тооцогдохгүй тул null */ left: number | null; /** Хадгалсан яриа; бүртгэлгүй, эсвэл хадгалж чадаагүй бол null */ thread: string | null }
+  | { ok: true; turn: ChatTurn; /** Үлдсэн хуулийн асуулт; энгийн яриа тооцогдохгүй тул null */ left: number | null; /** Эрхээс тооцсон (өдрийн үнэгүй хэсгээс биш) */ paid: boolean; /** Хадгалсан яриа; бүртгэлгүй, эсвэл хадгалж чадаагүй бол null */ thread: string | null }
   | { ok: false; /** person — хуулийн асуултын хувийн хязгаар; talk — бүх мессежийн */ reason: "person" | "talk" | "full" | "failed" | "gone" };
 
 /** Хоёр дуудлагад нийт; хуудас үүнээс удаан хүлээхгүй */
@@ -51,10 +54,17 @@ export async function askChat(d: ChatDeps, i: Ask): Promise<Asked> {
   const saved = me && i.thread ? await d.store.turns(i.thread, me) : null;
   if (me && i.thread && !saved) return { ok: false, reason: "gone" };
   const who = me ? `a:${me}` : `ip:${i.ip}`;
+  let paid: boolean;
+  try {
+    paid = !!me && (await hasPass(d.passes, me, at));
+  } catch (e) {
+    d.log(`[chat] pass ${e instanceof Error ? e.name : "error"}`);
+    return { ok: false, reason: "failed" };
+  }
   // Мессеж бүр хямд хязгаарт; үндсэн загвар дуудах хуулийн асуулт л чанга хязгаарт тооцогдоно
-  const talk = await takeTurn(d.stats, { service: "talk", who, perPerson: me ? TALK_ACCOUNT : TALK_GUEST, cap: TALK_DAILY, at });
+  const talk = await takeTurn(d.stats, paid ? { service: "passtalk", who, perPerson: TALK_ACCOUNT, cap: Infinity, at } : { service: "talk", who, perPerson: me ? TALK_ACCOUNT : TALK_GUEST, cap: TALK_DAILY, at });
   if (!talk.ok) return talk.reason === "person" ? { ok: false, reason: "talk" } : talk;
-  let legal: Extract<Turn, { ok: true }> | null = null;
+  let legal: { left: number; paid: boolean; refund(): unknown } | null = null;
 
   let usage: Usage = ZERO_USAGE;
   let answer: ChatAnswer | null;
@@ -76,12 +86,19 @@ export async function askChat(d: ChatDeps, i: Ask): Promise<Asked> {
       usage = addUsage(usage, r.usage);
       answer = talkAnswer(r.data.reply, noLaw, said);
     } else {
-      const turn = await takeTurn(d.stats, { service: "chat", who, perPerson: me ? PER_ACCOUNT : PER_GUEST, cap: d.dailyCap, at });
-      if (!turn.ok) {
-        d.log(cost(usage));
-        return turn;
+      // Төлсөн хүн сайтын өдрийн хязгаарт баригдахгүй. Эрхийнх нь тоо дууссан бол бусадтай адил үнэгүй хэсгээс
+      const pass = paid && me ? await takePass(d.passes, me, at) : null;
+      if (pass) {
+        legal = { ...pass, paid: true };
+        await bumpSafe(d.stats, "pass:asked", at);
+      } else {
+        const turn = await takeTurn(d.stats, { service: "chat", who, perPerson: FREE_DAILY, cap: d.dailyCap, at });
+        if (!turn.ok) {
+          d.log(cost(usage));
+          return turn;
+        }
+        legal = { left: turn.left(), paid: false, refund: turn.refund };
       }
-      legal = turn;
       const r = await d.ai.answer({ question, history, articles, signal });
       usage = addUsage(usage, r.usage);
       // Зөвхөн тоо: яагаад «хууль алга» гэснийг ойлгоход, асуултын агуулгагүй
@@ -93,13 +110,17 @@ export async function askChat(d: ChatDeps, i: Ask): Promise<Asked> {
     d.log(cost(addUsage(usage, spentOf(e))));
     d.log(`[chat] ${e instanceof Error ? (e.message === "ChatNothingLeft" || e.message === "LawLibraryEmpty" ? e.message : e.name) : "error"}`);
     talk.refund();
-    legal?.refund();
+    try {
+      await legal?.refund();
+    } catch (x) {
+      d.log(`[chat] refund ${x instanceof Error ? x.name : "error"}`);
+    }
     return { ok: false, reason: "failed" };
   }
   d.log(cost(usage));
   if (legal) await bumpSafe(d.stats, "chat:done", at);
   const done: ChatTurn = { question, answer };
-  return { ok: true, turn: done, left: legal ? legal.left() : null, thread: me ? await keep(d, me, i.thread, done) : null };
+  return { ok: true, turn: done, left: legal?.left ?? null, paid: legal?.paid ?? false, thread: me ? await keep(d, me, i.thread, done) : null };
 }
 
 const cost = (u: Usage) => `[chat] in=${u.inputTokens} out=${u.outputTokens}${u.costUsd === undefined ? "" : ` $${u.costUsd.toFixed(3)}`}`;

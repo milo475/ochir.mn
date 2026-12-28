@@ -70,6 +70,10 @@ export type StatKey =
   /** AI чатын бүх мессеж */
   | "talk:asked"
   | "talk:full"
+  /** Эрх авсан хүмүүсийн хуулийн асуулт, бүх мессеж */
+  | "pass:asked"
+  | "passtalk:asked"
+  | "passtalk:full"
   /** Хязгаарт тулж тоологдоогүй хаягийн тоо (хаяг нь хадгалагдахгүй) */
   | "drop:limit";
 

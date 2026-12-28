@@ -2,9 +2,13 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { send } from "@/components/minii/api";
+import { send, SendError } from "@/components/minii/api";
 import { HISTORY, QUESTION_MAX, type ChatTurn } from "@/lib/chat/types";
 import { Answer, answerText, Said, type Offers } from "./Answer";
+import { FREE_DAILY } from "@/lib/chat/config";
+import type { PlanId } from "@/lib/pass/plans";
+import type { PassView } from "@/lib/pass/service";
+import { PassCard, PassDialog } from "./Pass";
 import { NewChat, Threads, type Thread } from "./Threads";
 
 const SAMPLES = [
@@ -19,6 +23,9 @@ const SLOW_MS = 6000;
 /** Шинэ мессеж дэлгэцийн дээд талд гарч, хариу нь бичих хэсгийн ард биш, доор нь багтана */
 const ROOM = "min-h-[calc(100dvh-240px)]";
 const FAILED = "Уучлаарай, болсонгүй. Дахин оролдоно уу.";
+/** Төлбөрийн хуудаснаас буцсаны дараа: 3 секунд тутам, 2 минут орчим */
+const PAY_EVERY_MS = 3000;
+const PAY_TRIES = 40;
 
 /** Удвал яагаад гэдгийг хэлнэ: хуулийн асуулт энгийн яриагаар бодвол удаан */
 function Waiting() {
@@ -48,6 +55,9 @@ export function Chat({
   turns: startTurns,
   offers,
   about,
+  pass: startPass,
+  onSale,
+  erh,
 }: {
   open: boolean;
   signedIn: boolean;
@@ -58,6 +68,11 @@ export function Chat({
   offers: Offers;
   /** Хоосон чатын доод тайлбар */
   about: ReactNode;
+  /** Нэвтэрсэн хүний эрх */
+  pass: PassView | null;
+  onSale: boolean;
+  /** Нэвтрэхээсээ өмнө сонгосон эрх, эсвэл төлбөрийн хуудаснаас буцаж ирсэн */
+  erh: PlanId | "paid" | null;
 }) {
   const [threads, setThreads] = useState(startThreads);
   const [turns, setTurns] = useState(startTurns);
@@ -69,6 +84,11 @@ export function Chat({
   const [askOk, setAskOk] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [left, setLeft] = useState<number | null>(null);
+  const [pass, setPass] = useState(startPass);
+  const [plan, setPlan] = useState<PlanId>(erh && erh !== "paid" ? erh : "month");
+  const [more, setMore] = useState(false);
+  const [paying, setPaying] = useState<"wait" | "done" | "late" | null>(null);
+  const shop = useRef<HTMLDialogElement>(null);
   const last = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const drawer = useRef<HTMLDialogElement>(null);
@@ -102,6 +122,52 @@ export function Chat({
     el.style.height = `${el.scrollHeight}px`;
   }, [text]);
 
+  // Нэвтэрч ирсэн бол сонгосон эрхээ үргэлжлүүлнэ
+  useEffect(() => {
+    if (!erh || erh === "paid") return;
+    window.history.replaceState(null, "", "/chat");
+    if (onSale) shop.current?.showModal();
+  }, [erh, onSale]);
+
+  // Төлөөд буцаж ирсэн: Wire төлбөрийг баталтал хүлээнэ
+  useEffect(() => {
+    if (erh !== "paid" || !startPass) return;
+    const done = () => {
+      setPaying("done");
+      window.history.replaceState(null, "", "/chat");
+    };
+    if (!startPass.pending) {
+      if (startPass.active || startPass.next) done();
+      return;
+    }
+    setPaying("wait");
+    let tries = 0;
+    let t: ReturnType<typeof setTimeout>;
+    let gone = false;
+    const check = async () => {
+      const v = await fetch("/api/chat/erh", { cache: "no-store" })
+        .then((r) => (r.ok ? (r.json() as Promise<PassView>) : null))
+        .catch(() => null);
+      if (gone) return;
+      if (v && (v.active || v.next) && JSON.stringify([v.active?.orderNo, v.next]) !== JSON.stringify([startPass.active?.orderNo, startPass.next])) {
+        setPass(v);
+        done();
+      } else if (++tries >= PAY_TRIES) setPaying("late");
+      else t = setTimeout(() => void check(), PAY_EVERY_MS);
+    };
+    void check();
+    return () => {
+      gone = true;
+      clearTimeout(t);
+    };
+  }, [erh, startPass]);
+
+  function pick(p?: PlanId) {
+    if (p) setPlan(p);
+    drawer.current?.close();
+    shop.current?.showModal();
+  }
+
   async function submit(words = text) {
     const q = words.trim();
     if (busy || !q) return;
@@ -119,11 +185,17 @@ export function Chat({
     setAsked(q);
     setText("");
     setError(null);
+    setMore(false);
+    setPaying(null);
     try {
       const history = signedIn ? [] : turns.slice(-HISTORY).map((t) => ({ question: t.question, answer: answerText(t.answer) }));
-      const r = await send<{ turn: ChatTurn; left: number | null; thread: string | null }>("/api/chat", "POST", { text: q, consent: true, thread, history });
+      const r = await send<{ turn: ChatTurn; left: number | null; paid: boolean; thread: string | null }>("/api/chat", "POST", { text: q, consent: true, thread, history });
       setTurns((x) => [...x, r.turn]);
-      if (r.left !== null) setLeft(r.left);
+      if (r.left !== null) {
+        const n = r.left;
+        if (r.paid) setPass((x) => x && { ...x, active: x.active && { ...x.active, left: n } });
+        setLeft(r.paid ? null : n);
+      }
       const id = r.thread;
       if (id) {
         setThreads((x) => [x.find((t) => t.id === id) ?? { id, title: r.turn.question }, ...x.filter((t) => t.id !== id)]);
@@ -135,6 +207,7 @@ export function Chat({
     } catch (e) {
       setText((now) => now || q);
       setError(e instanceof Error ? e.message : FAILED);
+      setMore(e instanceof SendError && (e.reason === "person" || e.reason === "full"));
     } finally {
       setAsked(null);
     }
@@ -147,6 +220,7 @@ export function Chat({
       threads={threads}
       current={thread}
       onRemoved={(id) => (id === thread ? location.assign("/chat") : setThreads((x) => x.filter((t) => t.id !== id)))}
+      foot={<PassCard pass={pass} onSale={onSale} free={FREE_DAILY} onPick={pick} />}
     />
   );
 
@@ -168,13 +242,21 @@ export function Chat({
           <div className="min-h-0 flex-1">{side}</div>
         </div>
       </dialog>
+      <PassDialog box={shop} plan={plan} onPlan={setPlan} pass={pass} signedIn={signedIn} onPaid={() => location.assign("/chat?erh=tulsun")} />
 
       <div className="flex min-h-[calc(100dvh-65px)] flex-col">
         <div className="flex items-center justify-between gap-3 px-4 pt-3 lg:hidden">
           <button type="button" className="inline-flex min-h-[44px] items-center rounded-lg border border-line bg-surface px-3 text-[15px] font-semibold text-ink" onClick={() => drawer.current?.showModal()}>
             {signedIn ? "Өмнөх яриа" : "Яриа хадгалах"}
           </button>
-          {!empty && <NewChat />}
+          <div className="flex gap-2">
+            {(onSale || pass?.active) && (
+              <button type="button" className="inline-flex min-h-[44px] items-center rounded-lg border border-line bg-surface px-3 text-[15px] font-semibold text-ink" onClick={() => (pass?.active ? drawer.current?.showModal() : pick())}>
+                {pass?.active ? "Миний эрх" : "Эрх авах"}
+              </button>
+            )}
+            {!empty && <NewChat short />}
+          </div>
         </div>
 
         <div className={`mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 py-6 sm:px-6 ${empty ? "justify-center" : ""}`}>
@@ -217,10 +299,22 @@ export function Chat({
 
         <div className="sticky bottom-0 bg-bg pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">
           <div className="mx-auto w-full max-w-3xl space-y-2 px-4 sm:px-6">
+            {paying && (
+              <p className="rounded-lg border border-line bg-surface px-3 py-2 text-[15px] text-ink" role="status">
+                {paying === "wait" && "Төлбөрийг тань шалгаж байна. Хэдэн секунд хүлээгээрэй."}
+                {paying === "done" && "Төлбөр орлоо, эрх тань бүртгэлд тань нэмэгдсэн. Асуултаа бичээрэй."}
+                {paying === "late" && "Төлбөр хараахан баталгаажаагүй байна. Төлсөн бол эрх тань хэдэн минутын дараа өөрөө нэмэгдэнэ, дахин төлөх шаардлагагүй."}
+              </p>
+            )}
             {error && (
               <p className="rounded-lg border border-tertiary/40 bg-surface px-3 py-2 text-[15px] text-ink" role="alert">
                 {error}
               </p>
+            )}
+            {more && onSale && (
+              <button type="button" className="btn-dark w-full sm:w-auto" onClick={() => pick()}>
+                Эрх авах
+              </button>
             )}
             {open ? (
               <form
@@ -283,7 +377,8 @@ export function Chat({
                 </div>
                 <p id="asuult-hint" className="text-center text-[13px] leading-snug text-muted">
                   AI алдаж болно. Регистр, дансны дугаар бичих шаардлагагүй.
-                  {left !== null && (left > 0 ? ` Өнөөдөр хуулийн ${left} асуулт үлдсэн.` : " Өнөөдрийн хуулийн асуулт тань дууслаа.")}
+                  {left !== null && (left > 0 ? ` Өнөөдөр хуулийн ${left} үнэгүй асуулт үлдсэн.` : " Өнөөдрийн үнэгүй асуулт тань дууслаа.")}
+                  {left === null && pass?.active && ` Эрхээр тань хуулийн ${pass.active.left} асуулт үлдсэн.`}
                 </p>
               </form>
             ) : (

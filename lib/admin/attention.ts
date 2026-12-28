@@ -2,6 +2,7 @@ import { ACCOUNT_ERROR, ALERT_AT } from "@/lib/geree/delivery";
 import { PAYMENT_MISMATCH } from "@/lib/geree/store";
 import { orderNo } from "@/lib/order-no";
 import { DOC_DELETED } from "@/lib/huulch/service";
+import { ACCOUNT_GONE } from "@/lib/pass/store";
 import type { PaidService } from "@/lib/stats/labels";
 
 /** Админы «Анхаарах»: мөнгө төлсөн ч бичгээ хараахан аваагүй захиалгууд. Гэрээ, гомдлын агуулгагүй */
@@ -18,8 +19,8 @@ export interface OwedOrder {
   priceMnt: number;
 }
 
-/** mismatch — мөнгө орсон ч таараагүй; stopped — эзэн шийднэ; delayed — өөрөө оролдсоор; lawyer — хуульч хариулаагүй; customer — хэрэглэгчийг хүлээж буй */
-export const KINDS = ["mismatch", "stopped", "lawyer", "delayed", "customer"] as const;
+/** mismatch — мөнгө орсон ч таараагүй; refund — авсан хүн нь алга болсон; stopped — эзэн шийднэ; delayed — өөрөө оролдсоор; lawyer — хуульч хариулаагүй; customer — хэрэглэгчийг хүлээж буй */
+export const KINDS = ["mismatch", "refund", "stopped", "lawyer", "delayed", "customer"] as const;
 export type AttentionKind = (typeof KINDS)[number];
 export type AttentionItem = OwedOrder & { kind: AttentionKind; orderNo: string };
 
@@ -28,6 +29,7 @@ const SLOW_MS = 10 * 60_000;
 
 function kindOf(o: OwedOrder, now: Date): AttentionKind | null {
   if (!o.paidAt) return o.error === PAYMENT_MISMATCH ? "mismatch" : null;
+  if (o.svc === "pass") return o.error === ACCOUNT_GONE ? "refund" : null;
   if (o.svc === "huulch") return "lawyer";
   if (o.status === "FAILED") return "stopped";
   if (o.status === "NEEDS_REUPLOAD" || o.status === "NEEDS_REVISION") return "customer";
@@ -49,6 +51,7 @@ export function attention(orders: OwedOrder[], now: Date): AttentionItem[] {
 export function explainError(error: string | null): string {
   if (!error) return "";
   if (error === PAYMENT_MISMATCH) return "Wire дээр мөнгө орсон ч дүн эсвэл дугаар нь захиалгатай таараагүй. Wire дээрх гүйлгээгээ шалгаарай.";
+  if (error === ACCOUNT_GONE) return "Төлбөр орохоос өмнө хүн бүртгэлээ устгасан тул эрх нь ашиглагдахгүй. Төлбөрийг нь буцаах эсэхээ шийднэ үү.";
   if (error === DOC_DELETED) return "Хариулахаас өмнө бичиг нь устсан тул хуульч хариулах боломжгүй. Төлбөрийг нь буцаах эсэхээ шийднэ үү.";
   if (error.startsWith(ACCOUNT_ERROR)) return "Anthropic-ийн түлхүүр, үлдэгдлээ шалгаарай. Засмагц захиалга өөрөө үргэлжилнэ.";
   if (error.startsWith("AiOutputError")) return "AI ашиглах боломжтой хариу өгөөгүй.";

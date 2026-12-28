@@ -1,9 +1,9 @@
-import { accountConfig } from "@/lib/account/config";
 import { currentAccount } from "@/lib/account/deps";
 import { BAD, json, logged, LOGIN_FIRST, readJson } from "@/lib/account/http";
-import { PER_ACCOUNT, PER_GUEST } from "@/lib/chat/config";
+import { FREE_DAILY } from "@/lib/chat/config";
 import { chatOpen, getChatDeps } from "@/lib/chat/deps";
 import { askChat } from "@/lib/chat/service";
+import { passOpen } from "@/lib/pass/config";
 import { HISTORY, QUESTION_MAX, QUESTION_MIN } from "@/lib/chat/types";
 
 export const runtime = "nodejs";
@@ -35,11 +35,10 @@ export async function POST(req: Request) {
     if (thread && !me) return json(LOGIN_FIRST, 401);
     const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
     const r = await askChat(getChatDeps(), { text, ip, accountId: me?.id ?? null, thread, history: history(b.history) });
-    if (r.ok) return json({ turn: r.turn, left: r.left, thread: r.thread });
-    if (r.reason === "person")
-      return json({ error: me ? `Уучлаарай, өнөөдрийн ${PER_ACCOUNT} хуулийн асуулт тань дууссан байна. Маргааш дахин асуугаарай.` : `Уучлаарай, өнөөдрийн ${PER_GUEST} хуулийн асуулт тань дууссан байна.${accountConfig().open ? ` Нэвтэрвэл өдөрт ${PER_ACCOUNT} хүртэл асууна.` : " Маргааш дахин асуугаарай."}`, reason: r.reason }, 429);
+    if (r.ok) return json({ turn: r.turn, left: r.left, paid: r.paid, thread: r.thread });
+    if (r.reason === "person") return json({ error: `Уучлаарай, өнөөдрийн үнэгүй ${FREE_DAILY} хуулийн асуулт тань дууссан байна. Маргааш дахин асуугаарай${passOpen() ? ", эсвэл эрх аваад одоо үргэлжлүүлээрэй" : ""}.`, reason: r.reason }, 429);
     if (r.reason === "talk") return json({ error: "Уучлаарай, өнөөдрийн мессежийн хязгаарт хүрсэн байна. Маргааш үргэлжлүүлээрэй.", reason: r.reason }, 429);
-    if (r.reason === "full") return json({ error: "Уучлаарай, сайтын өнөөдрийн үнэгүй асуултын тоо дууслаа. Маргааш дахин орж үзээрэй.", reason: r.reason }, 429);
+    if (r.reason === "full") return json({ error: `Уучлаарай, сайтын өнөөдрийн үнэгүй асуултын тоо дууслаа. Маргааш дахин орж үзээрэй${passOpen() ? ", эсвэл эрх аваад одоо үргэлжлүүлээрэй" : ""}.`, reason: r.reason }, 429);
     if (r.reason === "gone") return json({ error: "Уучлаарай, энэ яриа олдсонгүй. Шинээр эхлүүлнэ үү." }, 404);
   } catch (e) {
     logged("chat", e);

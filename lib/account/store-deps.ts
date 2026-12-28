@@ -5,6 +5,7 @@ import { memoryAccountStore } from "@/lib/account/store-memory";
 import { prismaAccountStore } from "@/lib/account/store-prisma";
 import { chatStore } from "@/lib/chat/store-deps";
 import { gereeConfig } from "@/lib/geree/config";
+import { passMemory } from "@/lib/pass/store-deps";
 
 const g = globalThis as unknown as { __accountStore?: AccountStore };
 
@@ -12,7 +13,10 @@ const g = globalThis as unknown as { __accountStore?: AccountStore };
 export function accountStore(): AccountStore {
   return (g.__accountStore ??=
     gereeConfig().store === "memory"
-      ? memoryAccountStore((id) => void chatStore().deleteAll(id))
+      ? memoryAccountStore((id) => {
+          void chatStore().deleteAll(id);
+          passMemory()?.orphan(id);
+        })
       : prismaAccountStore(() => import("@/lib/prisma").then((m) => m.prisma)));
 }
 

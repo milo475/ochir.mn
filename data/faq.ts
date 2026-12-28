@@ -2,7 +2,9 @@ import { draftConfig } from "@/lib/bichuuleh/config";
 import { DEFAULT_PRICING, tierLabels } from "@/lib/geree/price";
 import { DEFAULT_PRICE_MNT, DEFAULT_SIGNED_PRICE_MNT } from "@/lib/gomdol/config";
 import { accountConfig, keepNote } from "@/lib/account/config";
-import { chatConfig, PER_ACCOUNT, PER_GUEST } from "@/lib/chat/config";
+import { chatConfig, FREE_DAILY } from "@/lib/chat/config";
+import { passOpen } from "@/lib/pass/config";
+import { PLANS, REFUND_DAYS } from "@/lib/pass/plans";
 import { clauseConfig, PER_IP } from "@/lib/zaalt/config";
 import { DELIVERY_SITE_URL, OLD_NAME } from "@/lib/site";
 import { tg } from "./prices";
@@ -86,8 +88,17 @@ export const faqCategories = (drafting: boolean): FaqCategory[] => [
             {
               q: "Хуулийн асуултаа үнэгүй асууж болох уу?",
               k: "ai чат асуух зөвлөгөө",
-              a: `Болно. «AI чат» хуудсанд (ochirservice.com/chat) гэрээ, ажил, түрээс, худалдан авалт, зээлийн асуултаа энгийн үгээр бичээрэй. Зөвхөн хуулийн асуултад хариулна. AI хуулийн заалтаас хайж, иш татсан заалтыг албан текстээр нь харуулна. Өдөрт ${PER_GUEST} асуулт үнэгүй${accountConfig().open ? `, нэвтэрсэн бол ${PER_ACCOUNT}` : ""}. Хуулийн зөвлөгөө биш, AI алдаж болно.`,
+              a: `Болно. «AI чат» хуудсанд (ochirservice.com/chat) гэрээ, ажил, түрээс, худалдан авалт, зээлийн асуултаа энгийн үгээр бичээрэй. Зөвхөн хуулийн асуултад хариулна. AI хуулийн заалтаас хайж, иш татсан заалтыг албан текстээр нь харуулна. Өдөрт ${FREE_DAILY} асуулт үнэгүй. Хуулийн зөвлөгөө биш, AI алдаж болно.`,
             },
+            ...(passOpen()
+              ? [
+                  {
+                    q: "AI чатын эрх хэд вэ, юу багтдаг вэ?",
+                    k: "ai чат эрх үнэ төлбөр сар жил 7 хоног",
+                    a: `Өдөрт ${FREE_DAILY}-аас олон хуулийн асуулт асуух бол эрх авна. 7 хоног ${tg(PLANS.week.priceMnt)} (${PLANS.week.quota} асуулт), 1 сар ${tg(PLANS.month.priceMnt)} (${PLANS.month.quota} асуулт), 1 жил ${tg(PLANS.year.priceMnt)} (30 хоног бүр ${PLANS.year.quota} асуулт). Нэг удаа төлнө, автоматаар сунгагдахгүй. Нэг ч асуулт асуугаагүй бол ${REFUND_DAYS} хоногийн дотор бүтэн буцаана.`,
+                  },
+                ]
+              : []),
           ]
         : []),
       ...(accountConfig().open

@@ -3,9 +3,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { Answer } from "@/components/chat/Answer";
 import { chatAi, fakeChatAi, fitArticles, MAX_ARTICLES, NO_LAW, OFF_TOPIC, talkAnswer, verifyAnswer, type ChatAi, type RawAnswer } from "@/lib/chat/ai";
-import { chatConfig, DEFAULT_DAILY, PER_ACCOUNT, PER_GUEST, TALK_GUEST } from "@/lib/chat/config";
+import { chatConfig, DEFAULT_DAILY, FREE_DAILY, TALK_GUEST } from "@/lib/chat/config";
 import { askChat, type ChatDeps } from "@/lib/chat/service";
 import { memoryChatStore } from "@/lib/chat/store-memory";
+import { memoryPassStore } from "@/lib/pass/store-memory";
 import type { ArticleTitle } from "@/lib/geree/store";
 import type { LawArticleData } from "@/lib/geree/types";
 import { memoryStats } from "@/lib/stats/stats";
@@ -39,7 +40,7 @@ const deps = (over: Partial<ChatDeps> = {}) => {
     answer: vi.fn(async () => ({ usage, data: raw() })),
     talk: vi.fn(async () => ({ usage, data: { reply: "Сайн байна уу! Юугаар туслах вэ?" } })),
   };
-  const d: ChatDeps = { ai, store: memoryChatStore(), titles: async () => titles, articles: vi.fn(async (ids: string[]) => ids.map(art)), stats: memoryStats(), dailyCap: 100, now: () => new Date("2026-12-28T04:00:00Z"), log: (l) => void log.push(l), ...over };
+  const d: ChatDeps = { ai, store: memoryChatStore(), passes: memoryPassStore(), titles: async () => titles, articles: vi.fn(async (ids: string[]) => ids.map(art)), stats: memoryStats(), dailyCap: 100, now: () => new Date("2026-12-28T04:00:00Z"), log: (l) => void log.push(l), ...over };
   return { d, log };
 };
 const ask = (over = {}) => ({ text: Q, ip: "1.1.1.1", accountId: null, thread: null, history: [], ...over });
@@ -100,7 +101,7 @@ describe("AI чат: явц", () => {
   it("сангийн жагсаалтад байхгүй дугаарыг авахгүй; бүртгэлгүй хүнийх хадгалагдахгүй, логд агуулга алга", async () => {
     const { d, log } = deps();
     const r = await askChat(d, ask());
-    expect(r).toMatchObject({ ok: true, thread: null, left: PER_GUEST - 1 });
+    expect(r).toMatchObject({ ok: true, thread: null, left: FREE_DAILY - 1 });
     expect(d.articles).toHaveBeenCalledWith(["IH-232"]);
     expect(log.join("\n")).not.toMatch(/алданги|хувь/);
   });
@@ -127,7 +128,7 @@ describe("AI чат: явц", () => {
   });
   it("хуулийн асуултын хязгаар дууссан ч энгийн яриа үргэлжилнэ", async () => {
     const { d } = deps();
-    for (let i = 0; i < PER_GUEST; i++) await askChat(d, ask());
+    for (let i = 0; i < FREE_DAILY; i++) await askChat(d, ask());
     expect(await askChat(d, ask())).toEqual({ ok: false, reason: "person" });
     d.ai.pick = async () => ({ usage, data: { topic: "hello" as const, question: Q, articleIds: [] } });
     expect(await askChat(d, ask({ text: "Баярлалаа" }))).toMatchObject({ ok: true, turn: { answer: { kind: "talk" } } });
@@ -149,19 +150,39 @@ describe("AI чат: явц", () => {
     expect(await d.store.delete(one.thread, "a")).toBe(true);
     expect(await d.store.list("a", 10)).toEqual([]);
   });
-  it("өдрийн хязгаар: бүртгэлгүй 3, нэвтэрсэн 20, нийт", async () => {
+  it("өдрийн үнэгүй хязгаар: нэвтэрсэн, нэвтрээгүй адил, нийт", async () => {
     const { d } = deps();
-    for (let i = 0; i < PER_GUEST; i++) expect((await askChat(d, ask())).ok).toBe(true);
+    for (let i = 0; i < FREE_DAILY; i++) expect((await askChat(d, ask())).ok).toBe(true);
     expect(await askChat(d, ask())).toEqual({ ok: false, reason: "person" });
-    expect(await askChat(d, ask({ accountId: "a" }))).toMatchObject({ ok: true, left: PER_ACCOUNT - 1 });
+    expect(await askChat(d, ask({ accountId: "a" }))).toMatchObject({ ok: true, left: FREE_DAILY - 1 });
     expect(await askChat(deps({ dailyCap: 0 }).d, ask())).toEqual({ ok: false, reason: "full" });
   });
   it("AI алдаа, хоосон сан: оролдлого буцна, алдааны текст логд орохгүй", async () => {
     const { d, log } = deps();
     d.ai.pick = async () => Promise.reject(new Error("нууц асуулт"));
-    for (let i = 0; i < PER_GUEST + 2; i++) expect(await askChat(d, ask())).toEqual({ ok: false, reason: "failed" });
+    for (let i = 0; i < FREE_DAILY + 2; i++) expect(await askChat(d, ask())).toEqual({ ok: false, reason: "failed" });
     expect(log.join()).not.toContain("нууц");
     expect(await askChat(deps({ titles: async () => [] }).d, ask())).toEqual({ ok: false, reason: "failed" });
+  });
+  it("эрхтэй хүн: сайтын хязгаар дууссан ч асууна, эрхээс нь хасагдана; тоо нь дуусвал үнэгүй хэсгээс", async () => {
+    const { d } = deps({ dailyCap: 0 });
+    const at = d.now();
+    const r = await d.passes.create({ id: "p", accountId: "a", plan: "week", priceMnt: 49_000, now: at });
+    await d.passes.update(r.id, { status: "PAID", paidAt: at, startsAt: at, endsAt: new Date(at.getTime() + 7 * 86_400_000) });
+    expect(await askChat(d, ask({ accountId: "a" }))).toMatchObject({ ok: true, left: 49, paid: true });
+    expect(await askChat(d, ask({ accountId: "b" }))).toEqual({ ok: false, reason: "full" });
+    const { answer } = d.ai;
+    d.ai.answer = async () => Promise.reject(new Error("x"));
+    expect(await askChat(d, ask({ accountId: "a" }))).toEqual({ ok: false, reason: "failed" });
+    expect(await d.passes.getById("p")).toMatchObject({ used: 1, usedTotal: 1 });
+    d.ai.answer = answer;
+    d.ai.pick = async () => ({ usage, data: { topic: "hello" as const, question: Q, articleIds: [] } });
+    expect(await askChat(d, ask({ accountId: "a", text: "Сайн уу" }))).toMatchObject({ ok: true, left: null, paid: false });
+    expect((await d.passes.getById("p"))!.usedTotal).toBe(1);
+    while (await d.passes.take("p", 0, 50));
+    d.ai.pick = async () => ({ usage, data: { topic: "legal" as const, question: Q, articleIds: ["IH-232"] } });
+    d.dailyCap = 100;
+    expect(await askChat(d, ask({ accountId: "a" }))).toMatchObject({ ok: true, left: FREE_DAILY - 1, paid: false });
   });
   it("хадгалж чадаагүй ч хариу гарна", async () => {
     const { d } = deps();

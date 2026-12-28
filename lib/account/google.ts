@@ -36,7 +36,7 @@ export function openTicket(v: string | null): LoginTicket | null {
 }
 
 /** Нэвтэрсний дараа зөвхөн эдгээр хуудас руу: өөр сайт руу шилжүүлэхэд ашиглуулахгүй */
-export const safeReturn = (v: string | null): string => (v === "/chat" ? v : "/minii-bichig");
+export const safeReturn = (v: string | null): string => (v && /^\/chat(\?erh=(week|month|year))?$/.test(v) ? v : "/minii-bichig");
 
 export interface GoogleApp {
   clientId: string;

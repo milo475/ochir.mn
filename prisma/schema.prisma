@@ -294,6 +294,7 @@ model Account {
 
   sessions AccountSession[]
   chats    ChatThread[]
+  passes   ChatPass[]
 }
 
 /// Нэвтэрсэн төхөөрөмж. Cookie дэх нууц утгын sha256 л хадгалагдана
@@ -350,4 +351,33 @@ model ChatTurn {
   thread ChatThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
 
   @@index([threadId, createdAt])
+}
+
+/// AI чатын эрх (7 хоног, сар, жил). Бүртгэл устахад төлбөрийн мөр эзэнгүй үлдэнэ
+model ChatPass {
+  id            String    @id
+  accountId     String?
+  plan          String
+  status        String
+  priceMnt      Int
+  wirePaymentId String?   @unique
+  wireCheckedAt DateTime?
+  paidAt        DateTime?
+  startsAt      DateTime?
+  endsAt        DateTime?
+  /// Аль үеийн тоо `used`-д байгаа (жилийн эрхийн 30 хоног бүр)
+  period        Int       @default(0)
+  used          Int       @default(0)
+  usedTotal     Int       @default(0)
+  refundedAt    DateTime?
+  error         String?
+  orderedAt     DateTime  @default(now())
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  account Account? @relation(fields: [accountId], references: [id], onDelete: SetNull)
+
+  @@index([accountId, endsAt])
+  @@index([status, orderedAt])
+  @@index([paidAt])
 }

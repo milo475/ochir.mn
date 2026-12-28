@@ -8,6 +8,7 @@ import { gereeConfig } from "@/lib/geree/config";
 import { getDeps } from "@/lib/geree/deps";
 import { inForce } from "@/lib/geree/laws/in-force";
 import { gereeOpen } from "@/lib/geree/service";
+import { passStore } from "@/lib/pass/store-deps";
 import { getStats } from "@/lib/stats/deps";
 
 /** Зөвхөн гарчиг уншиж сонгоно: ~1000 гарчиг бүх асуултад очдог тул хямд загвар */
@@ -30,6 +31,7 @@ export function getChatDeps(): ChatDeps {
     store: chatStore(),
     titles: () => d.store.articleTitles(),
     articles: async (ids) => inForce(await d.store.articles(ids), d.now()),
+    passes: passStore(),
     stats: getStats(),
     dailyCap: c.dailyCap,
     now: d.now,

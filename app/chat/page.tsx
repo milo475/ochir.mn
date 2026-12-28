@@ -10,6 +10,10 @@ import { draftConfig } from "@/lib/bichuuleh/config";
 import { chatConfig } from "@/lib/chat/config";
 import { chatOpen } from "@/lib/chat/deps";
 import { chatStore } from "@/lib/chat/store-deps";
+import { passOpen } from "@/lib/pass/config";
+import { getPassDeps } from "@/lib/pass/deps";
+import { isPlan } from "@/lib/pass/plans";
+import { viewPass } from "@/lib/pass/service";
 import { LAW_SOURCES } from "@/lib/geree/laws/sources";
 
 export const dynamic = "force-dynamic";
@@ -30,17 +34,17 @@ async function load(id: string | undefined) {
   try {
     const me = await currentAccount(await headers());
     if (!me) return null;
-    const [threads, turns] = await Promise.all([chatStore().list(me.id, MAX_THREADS), id ? chatStore().turns(id, me.id) : null]);
-    return { threads: threads.map(({ id, title }) => ({ id, title })), thread: turns && id ? id : null, turns: turns ?? [] };
+    const [threads, turns, pass] = await Promise.all([chatStore().list(me.id, MAX_THREADS), id ? chatStore().turns(id, me.id) : null, viewPass(getPassDeps(), me.id)]);
+    return { threads: threads.map(({ id, title }) => ({ id, title })), thread: turns && id ? id : null, turns: turns ?? [], pass };
   } catch (e) {
     logged("chat", e);
     return null;
   }
 }
 
-export default async function ChatPage({ searchParams }: { searchParams: Promise<{ yaria?: string | string[] }> }) {
+export default async function ChatPage({ searchParams }: { searchParams: Promise<{ yaria?: string | string[]; erh?: string | string[] }> }) {
   if (!chatConfig().enabled) notFound();
-  const { yaria } = await searchParams;
+  const { yaria, erh } = await searchParams;
   const [me, open] = await Promise.all([load(typeof yaria === "string" ? yaria : undefined), chatOpen()]);
   const offers: Offers = {
     check_contract: { href: "/geree", label: "Гэрээгээ бүтнээр нь шалгуулах" },
@@ -58,6 +62,9 @@ export default async function ChatPage({ searchParams }: { searchParams: Promise
       thread={me?.thread ?? null}
       turns={me?.turns ?? []}
       offers={offers}
+      pass={me?.pass ?? null}
+      onSale={open && passOpen()}
+      erh={erh === "tulsun" ? "paid" : isPlan(erh) ? erh : null}
       about={
         <details className="mt-4 text-[15px] leading-relaxed">
           <summary className="link inline-flex min-h-[44px] cursor-pointer items-center">Ямар хуулиас хайдаг вэ?</summary>
@@ -66,7 +73,7 @@ export default async function ChatPage({ searchParams }: { searchParams: Promise
               <li key={l.code}>{l.title}</li>
             ))}
           </ul>
-          <p className="mt-2">Иш татсан заалт бүрийг албан тексттэй нь программ тулгана. Эрүү, гэр бүл, өв залгамжлал, татварын хууль одоогоор алга тул тийм асуултад хуулийг таамаглахгүй, шууд хэлнэ.</p>
+          <p className="mt-2">Иш татсан заалт бүрийг албан тексттэй нь программ тулгана. Эрүү, гэр бүл, зөрчил, татварын хууль одоогоор алга тул тийм асуултад хуулийг таамаглахгүй, шууд хэлнэ.</p>
         </details>
       }
     />

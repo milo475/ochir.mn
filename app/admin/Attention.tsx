@@ -9,6 +9,7 @@ import { actionSvc, owedOrders, SERVICE } from "./orders";
 
 const KIND: Record<AttentionKind, { title: string; text: string }> = {
   mismatch: { title: "Төлбөр таараагүй", text: "" },
+  refund: { title: "Төлсөн хүний бүртгэл алга", text: "" },
   stopped: { title: "Зогссон — таны шийдвэр хэрэгтэй", text: "Автомат оролдлого дууссан. Дахин ажиллуулах эсвэл төлбөрийг нь буцаах хэрэгтэй." },
   lawyer: { title: "Хуульчийн хариуг хүлээж байна", text: "Хуульч /huulch хуудсанд хариулна. Хариулж чадахгүй бол төлбөрийг нь буцаана." },
   delayed: { title: "Удааширсан", text: "Систем бичиг гартал өөрөө дахин оролдож байна." },

@@ -1,19 +1,18 @@
 type Env = Record<string, string | undefined>;
 
-/** AI чат. Үнэгүй, AI зардалтай тул өдрийн хязгаартай (нийт, нэг хүн) */
+/** AI чат. Үнэгүй хэсэг нь AI зардалтай тул өдрийн хязгаартай (нийт, нэг хүн). Эрх авсан хүн: lib/pass */
 export interface ChatConfig {
   /** CHAT_ENABLED=0 — хуудас, линкүүд бүгд нуугдана */
   enabled: boolean;
-  /** CHAT_DAILY — нэг өдөрт бүх хүнд нийт хэдэн хуулийн асуулт */
+  /** CHAT_DAILY — нэг өдөрт бүх хүнд нийт хэдэн үнэгүй хуулийн асуулт (эрхтэй хүнд хамаарахгүй) */
   dailyCap: number;
   /** CHAT_MODEL — өгөөгүй бол гэрээ шалгагчийн загвар */
   model: string | null;
 }
 
 export const DEFAULT_DAILY = 40;
-/** Хуулийн асуулт, нэг хүнээс өдөрт: бүртгэлгүй (хаягаар), нэвтэрсэн */
-export const PER_GUEST = 3;
-export const PER_ACCOUNT = 20;
+/** Үнэгүй хуулийн асуулт, нэг хүнд өдөрт: нэвтэрсэн, нэвтрээгүй адил (эзний шийдвэр 2026-12-28) */
+export const FREE_DAILY = 3;
 /** Бүх мессеж (мэндчилгээ, хуулиас өөр сэдэв орно): хямд загвар хариулдаг тул илүү өгөөмөр */
 export const TALK_GUEST = 30;
 export const TALK_ACCOUNT = 100;

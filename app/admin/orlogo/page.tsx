@@ -110,6 +110,7 @@ export default async function MoneyAdminPage({ searchParams }: { searchParams: P
           {r.unknownCost > 0 && ` ${r.unknownCost} захиалгын зардал мэдэгдэхгүй тул ороогүй.`}
         </li>
         {r.services.some((s) => s.svc === "huulch") && <li>Хуульчийн хяналтын орлогоос хуульчийн хөлс хасагдаагүй.</li>}
+        {r.services.some((s) => s.svc === "pass") && <li>AI чатын AI зардал энд ороогүй: үнэгүй, эрхтэй хүмүүсийнх хамтдаа Anthropic Console дээр харагдана.</li>}
         {r.testAi > 0 && <li>Админы туршилтад энэ хугацаанд {tg(r.testAi)}-ийн AI зардал гарсан — дээрх дүнд ороогүй.</li>}
       </ul>
     </div>

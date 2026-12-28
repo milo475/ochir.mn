@@ -84,7 +84,7 @@ function add(m: Money, o: MoneyOrder, ai: number, approx: boolean) {
 export function moneyReport(orders: MoneyOrder[], range: Range, now: Date, rate: number): MoneyReport {
   const rows = buckets(range, now).map((b) => ({ ...b, ...zero() }));
   const byKey = new Map(rows.map((r) => [r.key, r]));
-  const services: (Money & { svc: PaidService })[] = [...STAT_SERVICES, ...(orders.some((o) => o.svc === "huulch") ? (["huulch"] as const) : [])].map((svc) => ({ svc, ...zero() }));
+  const services: (Money & { svc: PaidService })[] = [...STAT_SERVICES, ...(["huulch", "pass"] as const).filter((x) => orders.some((o) => o.svc === x))].map((svc) => ({ svc, ...zero() }));
   const total = zero();
   let testAi = 0;
   let unknownCost = 0;

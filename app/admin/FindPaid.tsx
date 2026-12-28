@@ -65,6 +65,8 @@ export async function FindPaid({ params }: { params: FindParams }) {
                 </div>
                 {o.svc === "huulch" ? (
                   <p className="text-muted">Хариу нь тухайн гэрээ, гомдлынх нь линк дээр гарна</p>
+                ) : o.svc === "pass" ? (
+                  <p className="text-muted">{o.refundedAt ? "Төлбөрийг нь буцаасан" : "Эрх нь төлсөн хүний бүртгэлд байна, линк хэрэггүй"}</p>
                 ) : canReissue(o) ? (
                   <NewLink svc={actionSvc(o.svc)} id={o.id} />
                 ) : (
