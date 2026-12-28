@@ -1,4 +1,4 @@
-import { fitArticles, talkAnswer, verifyAnswer, type ChatAi, type Past } from "@/lib/chat/ai";
+import { fitArticles, OFF_TOPIC, talkAnswer, verifyAnswer, type ChatAi, type Past } from "@/lib/chat/ai";
 import { PER_ACCOUNT, PER_GUEST, TALK_ACCOUNT, TALK_DAILY, TALK_GUEST } from "@/lib/chat/config";
 import type { ChatStore } from "@/lib/chat/store";
 import { HISTORY, type ChatAnswer, type ChatTurn } from "@/lib/chat/types";
@@ -67,10 +67,11 @@ export async function askChat(d: ChatDeps, i: Ask): Promise<Asked> {
     usage = addUsage(usage, picked.usage);
     const known = new Set(titles.map((t) => t.id));
     const ids = [...new Set(picked.data.articleIds)].filter((id) => known.has(id));
-    const articles = picked.data.legal && ids.length ? fitArticles(await d.articles(ids)) : [];
+    const articles = picked.data.topic === "legal" && ids.length ? fitArticles(await d.articles(ids)) : [];
     const said = [question, ...history.map((h) => h.question)].join("\n");
-    if (!articles.length) {
-      const noLaw = picked.data.legal;
+    if (picked.data.topic === "other") answer = OFF_TOPIC;
+    else if (!articles.length) {
+      const noLaw = picked.data.topic === "legal";
       const r = await d.ai.talk({ question, history, noLaw, signal });
       usage = addUsage(usage, r.usage);
       answer = talkAnswer(r.data.reply, noLaw, said);

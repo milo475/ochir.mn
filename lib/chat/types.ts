@@ -10,7 +10,7 @@ export const OFFERS = ["none", "check_contract", "write_contract", "complaint_si
 export type Offer = (typeof OFFERS)[number];
 
 export interface ChatAnswer {
-  /** law — тулгагдсан ишлэлтэй; advice — ишлэлгүй, практик зөвлөмж; no_law — энэ сэдвийн хууль санд алга; talk — хуулийн бус энгийн яриа; off_topic — хуучин яриан дахь бэлэн хариу */
+  /** law — тулгагдсан ишлэлтэй; advice — ишлэлгүй, практик зөвлөмж; no_law — энэ сэдвийн хууль санд алга; talk — мэндчилгээ, талархал; off_topic — хуулиас өөр сэдэв: хариулахгүй */
   kind: "law" | "advice" | "no_law" | "talk" | "off_topic";
   text: string;
   steps: string[];

@@ -14,7 +14,7 @@ export const DEFAULT_DAILY = 40;
 /** Хуулийн асуулт, нэг хүнээс өдөрт: бүртгэлгүй (хаягаар), нэвтэрсэн */
 export const PER_GUEST = 3;
 export const PER_ACCOUNT = 20;
-/** Бүх мессеж (мэндчилгээ, энгийн яриа орно): хямд загвар хариулдаг тул илүү өгөөмөр */
+/** Бүх мессеж (мэндчилгээ, хуулиас өөр сэдэв орно): хямд загвар хариулдаг тул илүү өгөөмөр */
 export const TALK_GUEST = 30;
 export const TALK_ACCOUNT = 100;
 export const TALK_DAILY = 300;

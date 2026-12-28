@@ -35,7 +35,7 @@ const titles = [{ id: "IH-232", lawCode: "IH", title: "Анз" }] as ArticleTitl
 const deps = (over: Partial<ChatDeps> = {}) => {
   const log: string[] = [];
   const ai: ChatAi = {
-    pick: vi.fn(async ({ question }) => ({ usage, data: { legal: true, question, articleIds: ["IH-232", "IH-999"] } })),
+    pick: vi.fn(async ({ question }) => ({ usage, data: { topic: "legal" as const, question, articleIds: ["IH-232", "IH-999"] } })),
     answer: vi.fn(async () => ({ usage, data: raw() })),
     talk: vi.fn(async () => ({ usage, data: { reply: "Сайн байна уу! Юугаар туслах вэ?" } })),
   };
@@ -106,8 +106,8 @@ describe("AI чат: явц", () => {
   });
   it("энгийн яриа, санд байхгүй хууль: үндсэн загвар дуудахгүй, хуулийн асуултад тооцохгүй", async () => {
     for (const [data, kind] of [
-      [{ legal: false, question: Q, articleIds: [] }, "talk"],
-      [{ legal: true, question: Q, articleIds: ["XX-1"] }, "no_law"],
+      [{ topic: "hello" as const, question: Q, articleIds: [] }, "talk"],
+      [{ topic: "legal" as const, question: Q, articleIds: ["XX-1"] }, "no_law"],
     ] as const) {
       const { d } = deps();
       d.ai.pick = async () => ({ usage, data: { ...data, articleIds: [...data.articleIds] } });
@@ -117,11 +117,19 @@ describe("AI чат: явц", () => {
       expect(d.ai.talk).toHaveBeenLastCalledWith(expect.objectContaining({ noLaw: kind === "no_law" }));
     }
   });
+  it("хуулиас өөр сэдэв: AI хариулахгүй, бэлэн татгалзал", async () => {
+    const { d } = deps();
+    d.ai.pick = async () => ({ usage, data: { topic: "other", question: Q, articleIds: ["IH-232"] } });
+    expect(await askChat(d, ask({ text: "yamr gaming mouse sain be ??" }))).toMatchObject({ ok: true, left: null, turn: { answer: OFF_TOPIC } });
+    expect(OFF_TOPIC.text).toContain("зөвхөн хуулийн асуултад");
+    expect(d.ai.talk).not.toHaveBeenCalled();
+    expect(d.ai.answer).not.toHaveBeenCalled();
+  });
   it("хуулийн асуултын хязгаар дууссан ч энгийн яриа үргэлжилнэ", async () => {
     const { d } = deps();
     for (let i = 0; i < PER_GUEST; i++) await askChat(d, ask());
     expect(await askChat(d, ask())).toEqual({ ok: false, reason: "person" });
-    d.ai.pick = async () => ({ usage, data: { legal: false, question: Q, articleIds: [] } });
+    d.ai.pick = async () => ({ usage, data: { topic: "hello" as const, question: Q, articleIds: [] } });
     expect(await askChat(d, ask({ text: "Баярлалаа" }))).toMatchObject({ ok: true, turn: { answer: { kind: "talk" } } });
   });
   it("нэвтэрсэн: яриа хадгалагдаж, үргэлжлэхэд түүх нь сангаас очно; өөр хүн үзэж, устгаж, үргэлжлүүлж чадахгүй", async () => {

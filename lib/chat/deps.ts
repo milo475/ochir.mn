@@ -12,7 +12,7 @@ import { getStats } from "@/lib/stats/deps";
 
 /** Зөвхөн гарчиг уншиж сонгоно: ~1000 гарчиг бүх асуултад очдог тул хямд загвар */
 const PICK_MODEL = "claude-haiku-5-5";
-/** Энгийн яриа: монголоор чөлөөтэй ярих чадвар, үнэ хоёрын дунд */
+/** Мэндчилгээ, санд хууль нь байхгүй үеийн зөвлөмж: монголоор чөлөөтэй ярих чадвар, үнэ хоёрын дунд */
 const TALK_MODEL = "claude-sonnet-5-6";
 
 export async function chatOpen(): Promise<boolean> {

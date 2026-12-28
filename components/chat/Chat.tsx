@@ -181,7 +181,7 @@ export function Chat({
           {empty ? (
             <div>
               <h1 className="text-balance text-center text-[28px] font-bold leading-tight tracking-tight sm:text-4xl">Танд юугаар туслах вэ?</h1>
-              <p className="mt-3 text-center text-[16px] leading-relaxed">Хуулийн асуултаа асуугаарай, эсвэл зүгээр л ярилцаарай.</p>
+              <p className="mt-3 text-center text-[16px] leading-relaxed">Би зөвхөн хуулийн асуултад хариулна. Танд юу тохиолдсоныг бичээрэй.</p>
               {open && (
                 <ul className="mt-6 grid gap-2 sm:grid-cols-2">
                   {SAMPLES.map((s) => (
@@ -263,7 +263,7 @@ export function Chat({
                     id="asuult"
                     rows={1}
                     className="max-h-[200px] min-h-[44px] flex-1 resize-none bg-transparent py-2.5 text-[16px] leading-6 text-ink placeholder:text-muted focus:outline-none"
-                    placeholder="Мессеж бичих"
+                    placeholder="Хуулийн асуултаа бичих"
                     value={text}
                     maxLength={QUESTION_MAX}
                     aria-describedby="asuult-hint"

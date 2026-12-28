@@ -22,7 +22,7 @@ const services = (drafting: boolean): NavLink[] => [
 export const mainNav = (drafting: boolean, chat = false): NavLink[] => [
   { href: "/", label: "Нүүр" },
   ...services(drafting),
-  ...(chat ? [{ href: "/chat", label: "AI чат", hint: "Хуулийн асуултаа үнэгүй ярилцах" }] : []),
+  ...(chat ? [{ href: "/chat", label: "AI чат", hint: "Хуулийн асуултдаа үнэгүй хариу авах" }] : []),
   { href: "/minii-bichig", label: "Миний бичгүүд" },
   { href: "/faq", label: "Асуулт" },
 ];
