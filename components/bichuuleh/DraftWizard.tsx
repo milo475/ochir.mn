@@ -32,7 +32,7 @@ const display = (q: DraftQuestion, raw: string | undefined): string => {
   if (v === BLANK) return "Хоосон — гэрээн дээр гараар бөглөнө";
   if (q.kind === "money") return `${group(Number(v))}₮`;
   if (q.kind === "percent") return `${percent(v)} хувь`;
-  if (q.kind === "count") return `${v} ${q.unit ?? "сар"}`;
+  if (q.kind === "count") return `${v} ${q.unit ?? "сар"}`.trim();
   return q.kind === "date" ? v.replace(/-/g, ".") : v;
 };
 
@@ -278,7 +278,7 @@ export function DraftWizard(p: Props) {
             {situationLocked ? (
               <p className="text-[14px] text-muted">AI-аар дахин найруулуулах үнэгүй боломжоо ашигласан тул энэ хэсгийг өөрчлөх боломжгүй.</p>
             ) : (
-              <p className="text-[14px] leading-relaxed text-muted">Нэр, регистр, утас, хаяггүйгээр бичээрэй. Энд бичсэн зүйл AI-д очно. Хүнийг «{def.roles.a}», «{def.roles.b}» эсвэл «миний ах» гэх мэтээр нэрлээрэй.</p>
+              <p className="text-[14px] leading-relaxed text-muted">Нэр, регистр, утас, хаяг, дансны дугааргүйгээр бичээрэй. Энд бичсэн зүйл AI-д очно. Хүнийг «{def.roles.a}», «{def.roles.b}» эсвэл «миний ах» гэх мэтээр нэрлээрэй.</p>
             )}
           </div>
         )}

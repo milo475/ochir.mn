@@ -44,6 +44,8 @@ export function forgetDraft(id: string, token: string): void {
   }
 }
 
+/** Жагсаалт (тавилга, хийх ажил) олон мөртэй */
+export const EXTRA_MAX = 1500;
 const str = (v: unknown, max = 300) => (typeof v === "string" ? v.slice(0, max) : "");
 const person = (v: unknown): Person => {
   const p = (v ?? {}) as Record<string, unknown>;
@@ -60,7 +62,7 @@ export function loadDetails(token: string): Details {
       date: /^\d{4}-\d{2}-\d{2}$/.test(str(v.d.date)) ? str(v.d.date) : "",
       a: person(v.d.a),
       b: person(v.d.b),
-      extra: Object.fromEntries(Object.entries(extra).map(([k, x]) => [k, str(x, 100)])),
+      extra: Object.fromEntries(Object.entries(extra).map(([k, x]) => [k, str(x, EXTRA_MAX)])),
     };
   } catch {
     return EMPTY_DETAILS;

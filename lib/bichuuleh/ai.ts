@@ -68,9 +68,9 @@ export function fakeDraftAi(script: Partial<DraftAi> = {}): DraftAi {
         raw: {
           clauses: wishes.map((w) => ({ text: `Талууд дараах зүйлийг тохиров: ${w}`, basis: w })),
           unused: [],
-          questions: ["Мөнгө хүлээж авах хүнээ хоёулаа тохирсон уу?"],
+          questions: ["Нэмэлт нөхцөлөө хоёулаа ижил ойлгож байна уу?"],
           cautions: [
-            { text: "Мөнгө өгсөн баримтаа заавал хадгалаарай.", lawRefs: [] },
+            { text: "Төлбөрийн баримтаа хадгалаарай.", lawRefs: [] },
             ...(art && para ? [{ text: "Энэ заалт таны гэрээнд хамаарна.", lawRefs: [{ articleId: art.id, paragraph: para.num, quote: para.text.split(/\s+/).slice(0, 5).join(" ") }] }] : []),
           ],
           explanation: ["Нэмэлт нөхцөлийг хоёулаа биелүүлнэ."],

@@ -20,7 +20,7 @@ import { contractPdf } from "@/lib/pdf/document";
 import { messengerUrl, phone, phoneHref } from "@/lib/site";
 import { ContractDocument } from "./ContractDocument";
 import { DraftWizard } from "./DraftWizard";
-import { forgetDraft, loadDetails, saveDetails, saveDraft } from "./storage";
+import { EXTRA_MAX, forgetDraft, loadDetails, saveDetails, saveDraft } from "./storage";
 
 const POLLING: DraftStatus[] = ["AWAITING_PAYMENT", "PAID", "WRITING"];
 const STEPS = ["Төлбөр", "Бичих", "Бэлэн"] as const;
@@ -417,7 +417,7 @@ function DetailsForm({ input, details, onChange }: { input: DraftInput; details:
       <div className="grid gap-6 sm:grid-cols-2">{[own, own === "a" ? "b" : "a"].map((k) => party(k as "a" | "b"))}</div>
       <div className="grid gap-3 sm:grid-cols-2">
         {def.privateFields(input.answers).map((f) => (
-          <Field key={f.key} label={f.label} placeholder={f.placeholder} max={100} value={details.extra[f.key] ?? ""} onChange={(v) => onChange({ ...details, extra: { ...details.extra, [f.key]: v } })} />
+          <Field key={f.key} label={f.label} placeholder={f.placeholder} max={f.multiline ? EXTRA_MAX : 100} multiline={f.multiline} value={details.extra[f.key] ?? ""} onChange={(v) => onChange({ ...details, extra: { ...details.extra, [f.key]: v } })} />
         ))}
         <Field label="Гэрээ хийх газар" value={details.place} max={100} onChange={(v) => onChange({ ...details, place: v })} />
         <Field label="Гэрээний огноо" type="date" value={details.date} onChange={(v) => onChange({ ...details, date: v })} />
@@ -426,11 +426,15 @@ function DetailsForm({ input, details, onChange }: { input: DraftInput; details:
   );
 }
 
-function Field({ label, value, onChange, placeholder, max = 200, type = "text" }: { label: string; value: string; onChange: (v: string) => void; placeholder?: string; max?: number; type?: "text" | "date" }) {
+function Field({ label, value, onChange, placeholder, max = 200, type = "text", multiline }: { label: string; value: string; onChange: (v: string) => void; placeholder?: string; max?: number; type?: "text" | "date"; multiline?: boolean }) {
   return (
-    <label className="block">
+    <label className={multiline ? "block sm:col-span-2" : "block"}>
       <span className="text-[14px] font-semibold">{label}</span>
-      <input className="field mt-1" type={type} autoComplete="off" value={value} maxLength={type === "text" ? max : undefined} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
+      {multiline ? (
+        <textarea className="field mt-1 min-h-[110px]" autoComplete="off" rows={4} value={value} maxLength={max} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
+      ) : (
+        <input className="field mt-1" type={type} autoComplete="off" value={value} maxLength={type === "text" ? max : undefined} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
+      )}
     </label>
   );
 }

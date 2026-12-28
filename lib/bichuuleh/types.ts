@@ -7,7 +7,7 @@ import type { VerifiedLawRef } from "@/lib/geree/types";
  *  - AI зөвхөн хүний өөрийн үгээс нэмэлт нөхцөл, тайлбар бэлдэнэ; код, хоёр дахь AI шалгана (verify.ts).
  *  - Нэр, регистр, хаяг, утас, данс (Details) зөвхөн хөтөчид — сервер, AI-д очихгүй.
  */
-export const DRAFT_TYPES = ["loan"] as const;
+export const DRAFT_TYPES = ["loan", "rental", "vehicle", "work"] as const;
 export type DraftType = (typeof DRAFT_TYPES)[number];
 
 export type DraftQuestionKind = "date" | "money" | "percent" | "count" | "choice" | "yesno";
@@ -59,6 +59,8 @@ export interface PrivateField {
   key: string;
   label: string;
   placeholder?: string;
+  /** Мөр бүрд нэг зүйл бичих жагсаалт (тавилга, хийх ажил) */
+  multiline?: boolean;
 }
 
 /** Заалтын эх: `law` — тулгуурласан Иргэний хуулийн хэсгүүд («282.3»), тестээр хуулийн сантай тулгана */
@@ -110,6 +112,8 @@ export interface ContractDef {
   privateFields(a: Answers): PrivateField[];
   /** AI-д өгөх Иргэний хуулийн зүйлс */
   articles: string[];
+  /** Зөвхөн код бичдэг зүйлс — AI-д хэлнэ (prompts.ts, 5-р дүрэм) */
+  coded: string;
   situationExamples: string[];
   sections(c: BuildContext): SectionSource[];
   attachments(c: BuildContext): AttachmentSource[];

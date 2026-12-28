@@ -13,7 +13,7 @@ import { contractPdf, type FontStyle } from "@/lib/pdf/document";
 import { HEIGHT, MARGIN, layout, type Fonts } from "@/lib/pdf/layout";
 import { makePdf } from "@/lib/pdf/make";
 import { TrueTypeFont } from "@/lib/pdf/truetype";
-import { FULL_ANSWERS, MIN_ANSWERS, make, parse } from "./fixtures";
+import { FULL_ANSWERS, MIN_ANSWERS, SAMPLES, make, parse } from "./fixtures";
 
 const full = make(FULL_ANSWERS);
 const min = make(MIN_ANSWERS);
@@ -198,7 +198,7 @@ describe("зээлийн гэрээ", () => {
 
   it("заалт бүрийн эшлэл AI-д өгөх зүйлсийн жагсаалтад эсвэл мэдэгдэж буй зүйлд", () => {
     for (const d of CONTRACTS)
-      for (const s of buildContract(full).sections) for (const c of s.clauses) for (const l of [...c.law, ...d.noteLaws]) expect([...d.articles, "IH-42"]).toContain(`IH-${l.split(".")[0]}`);
+      for (const s of buildContract(make(SAMPLES[d.type], "", d.type)).sections) for (const c of s.clauses) for (const l of [...c.law, ...d.noteLaws]) expect([...d.articles, "IH-42"]).toContain(`IH-${l.split(".")[0]}`);
   });
 });
 
@@ -230,10 +230,12 @@ describe("дэлгэц, PDF ижил", () => {
   it("ижил текст, хавсралт шинэ хуудаснаас, захаас хэтрэхгүй", async () => {
     const fonts: Fonts = {};
     for (const s of ["regular", "bold", "italic"] as const) fonts[s] = new TrueTypeFont(await load(s));
-    for (const i of [full, min, make({ ...FULL_ANSWERS, months: "60" })]) {
+    const files = { loan: "Zeeliin-geree", rental: "Suuts-hulsluh-geree", vehicle: "Mashin-hudaldah-geree", work: "Ajil-guitsetgeh-geree" };
+    const added = (["rental", "vehicle", "work"] as const).map((t) => make(SAMPLES[t], "", t));
+    for (const i of [full, min, make({ ...FULL_ANSWERS, months: "60" }), ...added]) {
       const m = buildContract(i, extra, DETAILS);
       const doc = contractPdf(m, "2027.01.09");
-      expect(doc.fileName).toBe("Zeeliin-geree-2027-01-09.pdf");
+      expect(doc.fileName).toBe(`${files[i.type]}-2027-01-09.pdf`);
       const pages = layout(doc.blocks, fonts);
       const texts = pages.flatMap((p) => p.texts);
       const caption = /гарынүсэг/g;
@@ -244,8 +246,8 @@ describe("дэлгэц, PDF ижил", () => {
         for (const t of p.texts) expect(t.y).toBeLessThanOrEqual(MARGIN.top + HEIGHT + 0.01);
       }
       // Гарын үсэгтэй хуудсанд гэрээний заалт хамт
-      const signed = pages.find((p) => p.texts.some((t) => t.text === "ЗЭЭЛДҮҮЛЭГЧ:"))!;
-      expect(signed.texts.some((t) => /^7\.\d\.$/.test(t.text))).toBe(true);
+      const signed = pages.find((p) => p.texts.some((t) => t.text === `${m.signatures[0]!.role.toUpperCase()}:`))!;
+      expect(signed.texts.some((t) => new RegExp(`^${m.sections.length}\\.\\d\\.$`).test(t.text))).toBe(true);
       for (const a of m.attachments) {
         const page = pages.find((p) => p.texts[0]!.text === `Хавсралт ${a.no}`);
         expect(page).toBeDefined();
