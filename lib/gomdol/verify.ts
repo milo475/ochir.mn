@@ -1,4 +1,4 @@
-import { normalizeForMatch, verifyLawRefs } from "@/lib/geree/verify";
+import { normalizeForMatch, verifyLawRefs, withSubParagraphs } from "@/lib/geree/verify";
 import type { LawArticleData, VerifiedLawRef } from "@/lib/geree/types";
 import type { ComplaintInput, ComplaintResult, EscalationPoint, LegalPoint, RawDraft } from "@/lib/gomdol/types";
 
@@ -65,17 +65,6 @@ export function mentionsRecipient(addressee: string, recipient: string): boolean
 
 export const sentences = (p: string) => p.split(/(?<=[.!?…])\s+/u).filter((s) => s.trim());
 export const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
-
-/**
- * «…дараах хугацаанд … хандах эрхтэй:» мэт «:»-ээр төгссөн хэсэг дэд заалтгүйгээр бүрэн биш (хугацаа, нөхцөл нь
- * 154.2.1, 154.2.2-т байдаг) — дэд заалтыг хамт харуулж, тэндх тоог AI-ийн тайлбарт зөвшөөрнө.
- */
-export function withSubParagraphs(law: VerifiedLawRef, articles: Map<string, LawArticleData>): VerifiedLawRef {
-  const p = law.paragraphs.length === 1 ? law.paragraphs[0]! : undefined;
-  if (!p?.num || !/:\s*$/.test(p.text)) return law;
-  const kids = articles.get(law.articleId)?.paragraphs.filter((k) => k.num.startsWith(`${p.num}.`)) ?? [];
-  return kids.length ? { ...law, paragraphs: [p, ...kids] } : law;
-}
 
 export const lawNumbers = (law: VerifiedLawRef) => numbersIn(law.paragraphs.map((p) => p.text).join(" "));
 

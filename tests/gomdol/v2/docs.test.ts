@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { LawArticleData, LawCode } from "@/lib/geree/types";
 import { fakeGomdolAi } from "@/lib/gomdol/ai";
-import { claimModel, demandLetter, fmtMnt, reportModel, renderClaim, renderReport, type Me } from "@/lib/gomdol/v2/docs";
+import { claimModel, demandLetter, fmtMnt, fullQuote, reportModel, renderClaim, renderReport, type Me } from "@/lib/gomdol/v2/docs";
 import { complaintInputV2Z, type ComplaintInputV2Raw } from "@/lib/gomdol/v2/input";
 import { verifyDraftV2 } from "@/lib/gomdol/v2/verify";
 
@@ -136,5 +136,29 @@ describe("хөөн хэлэлцэх хугацааны сануулга", () => 
       expect(doc).not.toContain("хөөн хэлэлцэх");
       expect(doc).toContain(other.quote);
     }
+  });
+});
+
+describe("хуулийн ишлэл бүтэн өгүүлбэрээр", () => {
+  const p = (num: string, text: string) => ({ articleId: "IH-1", lawTitle: "Иргэний хууль", articleNumber: "1", articleTitle: "", paragraphs: [{ num, text, notes: [] }], sourceUrl: "" });
+  const T205 = "Хууль буюу гэрээнд заасны дагуу аль нэг тал нь гэрээнээс татгалзсан бол талууд гэрээний гүйцэтгэлийг биет байдлаар нь, түүнчлэн гэрээ биелсэнээс олсон ашгийг харилцан буцааж өгөх үүрэгтэй.";
+
+  it("өгүүлбэрийн дундаас тасарсан ишлэлийг албан текстээр гүйцээнэ, төгсгөлийн цэггүй", () => {
+    expect(fullQuote({ quote: "талууд гэрээний гүйцэтгэлийг биет байдлаар нь", law: p("205.1", T205) })).toBe(T205.slice(0, -1));
+  });
+  it("олон өгүүлбэрээс зөвхөн ишилсэн өгүүлбэр (хоёрыг дамнавал хоёулаа)", () => {
+    const law = p("12.5", "Худалдагч шаардлага хангасан бараа борлуулах үүрэгтэй. Шаардлага хангаагүй бол үнийг олгоно.");
+    expect(fullQuote({ quote: "хангаагүй бол үнийг олгоно", law })).toBe("Шаардлага хангаагүй бол үнийг олгоно");
+    expect(fullQuote({ quote: "борлуулах үүрэгтэй. Шаардлага хангаагүй бол", law })).toBe(law.paragraphs[0]!.text.slice(0, -1));
+  });
+  it("«;», «:»-ээр төгссөн хэсэг; хэт урт эсвэл олдоогүй бол AI-ийн ишлэл хэвээр", () => {
+    expect(fullQuote({ quote: "нэг сарын өмнө мэдэгдсэн", law: p("1.1", "хөлслүүлэгчид нэг сарын өмнө мэдэгдсэн бол гэрээг цуцлах;") })).toBe("хөлслүүлэгчид нэг сарын өмнө мэдэгдсэн бол гэрээг цуцлах");
+    expect(fullQuote({ quote: "тэр хэсэг", law: p("1.1", `тэр хэсэг ${"урт ".repeat(300)}`) })).toBe("тэр хэсэг");
+    expect(fullQuote({ quote: "өөр зүйл", law: p("1.1", T205) })).toBe("өөр зүйл");
+  });
+  it("шаардлага, нэхэмжлэл хоёуланд бүтэн өгүүлбэр орно", async () => {
+    const { input, r } = await result();
+    const cut = { ...r, legal: [{ claim: "Би шаардаж байна.", quote: "талууд гэрээний гүйцэтгэлийг биет байдлаар нь", paragraph: "205.1", law: p("205.1", T205) }] };
+    for (const doc of [demandLetter(cut, me, date), claimModel(cut, input, me, date, null)]) expect(JSON.stringify(doc)).toContain(`«${T205.slice(0, -1)}» гэж заасан.`);
   });
 });

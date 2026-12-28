@@ -163,6 +163,24 @@ export function verifyLawRefs(refs: LawRef[], articles: Map<string, LawArticleDa
   return out;
 }
 
+/**
+ * «…дараах хугацаанд … хандах эрхтэй:» мэт «:»-ээр төгссөн хэсэг дэд заалтгүйгээр бүрэн биш (хугацаа, нөхцөл нь
+ * 154.2.1, 154.2.2-т байдаг) — дэд заалтыг хамт харуулж, тэндх тоог AI-ийн тайлбарт зөвшөөрнө.
+ */
+export function withSubParagraphs(law: VerifiedLawRef, articles: Map<string, LawArticleData>): VerifiedLawRef {
+  const p = law.paragraphs.length === 1 ? law.paragraphs[0]! : undefined;
+  if (!p?.num || !/:\s*$/.test(p.text)) return law;
+  const kids = articles.get(law.articleId)?.paragraphs.filter((k) => k.num.startsWith(`${p.num}.`)) ?? [];
+  return kids.length ? { ...law, paragraphs: [p, ...kids] } : law;
+}
+
+/** Тайланд харуулах лавлагаа: «:»-ээр төгссөн хэсгийг дэд заалттай нь, тэнд аль хэдийн орсон дэд заалтыг давтахгүй */
+function shownLawRefs(refs: LawRef[], articles: Map<string, LawArticleData>, dropped: { lawRefs: number }): VerifiedLawRef[] {
+  const laws = verifyLawRefs(refs, articles, dropped).map((l) => withSubParagraphs(l, articles));
+  const covered = new Set(laws.flatMap((l) => (l.paragraphs.length > 1 ? l.paragraphs.slice(1).map((p) => `${l.articleId}|${p.num}`) : [])));
+  return laws.filter((l) => l.paragraphs.length !== 1 || !covered.has(`${l.articleId}|${l.paragraphs[0]!.num}`));
+}
+
 function clip(list: string[], max: number, maxLen = 400): string[] {
   return list
     .map((s) => s.trim())
@@ -202,7 +220,7 @@ export function verifyReport(raw: RawReport, segments: Segment[], articleList: L
       dropped.findings += 1;
       continue;
     }
-    const law = verifyLawRefs(f.lawRefs, articles, dropped);
+    const law = shownLawRefs(f.lawRefs, articles, dropped);
     const basis = law.length ? "law" : "advice";
     const finding: VerifiedFinding = {
       id: f.id,
@@ -229,7 +247,7 @@ export function verifyReport(raw: RawReport, segments: Segment[], articleList: L
       dropped.missing += 1;
       continue;
     }
-    const law = verifyLawRefs(m.lawRefs, articles, dropped);
+    const law = shownLawRefs(m.lawRefs, articles, dropped);
     const basis = law.length ? "law" : "advice";
     const item: VerifiedMissing = {
       id: m.id,

@@ -1,7 +1,9 @@
 import { ordinalSuffix } from "@/lib/geree/mn";
 import type { VerifiedLawRef } from "@/lib/geree/types";
+import { containsAtWordBoundary, normalizeForMatch } from "@/lib/geree/verify";
 import { citationLead, dateDots, lawGenitive, letterModel, renderLetter, type LetterModel } from "@/lib/gomdol/letter";
-import { COMPLAINT_TYPE_LABEL, type ComplaintResult } from "@/lib/gomdol/types";
+import { COMPLAINT_TYPE_LABEL, type ComplaintResult, type LegalPoint } from "@/lib/gomdol/types";
+import { sentences } from "@/lib/gomdol/verify";
 import { COURTS_SOURCE, SIMPLIFIED_NOTE } from "@/lib/gomdol/v2/courts";
 import { FEE_SOURCE } from "@/lib/gomdol/v2/fee";
 import type { ComplaintInputV2 } from "@/lib/gomdol/v2/input";
@@ -71,11 +73,34 @@ export const clauseLabel = (t: Pick<ContractTerm, "clause" | "page">) => (t.clau
 const clauseSentence = (t: ContractTerm, lead = "Гэрээний") =>
   `${lead} ${t.clause ? `${t.clause} дахь заалтад` : `${pageLabel(t.page)}нд`.replace(/хуудаснд$/, "хуудсанд")} «${t.quote}» гэж заасан.`;
 
+/** Үүнээс урт өгүүлбэрийг бүтнээр нь иш татахгүй — AI-ийн сонгосон хэсэг хэвээр */
+const MAX_FULL_QUOTE = 700;
+
+/**
+ * AI ишлэлийг өгүүлбэрийн дундаас таслах нь бий («талууд гэрээний гүйцэтгэлийг биет байдлаар нь»). Албан бичигт
+ * тухайн хэсгийн албан текстээс (AI-ийн үг биш) ишлэлийг багтаасан бүтэн өгүүлбэрээр нь гаргана.
+ */
+export function fullQuote(l: Pick<LegalPoint, "quote" | "law">): string {
+  const needle = normalizeForMatch(l.quote.replace(/…$/, ""));
+  for (const p of l.law.paragraphs) {
+    const ss = sentences(p.text.replace(/\s+/g, " ").trim());
+    for (let n = 1; n <= ss.length; n += 1) {
+      for (let i = 0; i + n <= ss.length; i += 1) {
+        const run = ss.slice(i, i + n).join(" ");
+        if (!containsAtWordBoundary(normalizeForMatch(run), needle)) continue;
+        return run.length <= MAX_FULL_QUOTE ? run.replace(/[\s.;:,]+$/, "") : l.quote;
+      }
+    }
+  }
+  return l.quote;
+}
+
 /**
  * Хөөн хэлэлцэх хугацаа нь хүнд өөрт нь өгөх сануулга («удаан хойшлуулахгүй байх нь зүйтэй») тул зөвхөн тайланд
  * гарна — нөгөө тал, шүүхэд өгөх бичигт орохгүй.
  */
-const formalLegal = (r: ComplaintResultV2) => r.legal.filter((l) => !l.law.paragraphs.some((p) => /хөөн\s+хэлэлцэх/iu.test(p.text)));
+const formalLegal = (r: ComplaintResultV2) =>
+  r.legal.filter((l) => !l.law.paragraphs.some((p) => /хөөн\s+хэлэлцэх/iu.test(p.text))).map((l) => ({ ...l, quote: fullQuote(l) }));
 
 function asV1(r: ComplaintResultV2): ComplaintResult {
   return {

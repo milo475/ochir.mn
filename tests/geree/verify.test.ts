@@ -186,6 +186,21 @@ describe("verifyReport — хуулийн лавлагаа", () => {
   });
 });
 
+describe("verifyReport — «:»-ээр төгссөн хэсэг", () => {
+  const par = (num: string, text: string) => ({ num, text, notes: [] });
+  const LAW: LawArticleData = { ...IH232, id: "IH-1", number: "1", title: "Жишээ", paragraphs: [par("1.2", "Дараах үндэслэлээр гэрээг цуцалж болно:"), par("1.2.1", "төлбөрөө төлөөгүй;"), par("1.2.2", "эд хөрөнгийг гэмтээсэн."), par("1.3", "Бусад хэсэг.")] };
+  const refs = (...nums: string[]) => {
+    const quotes = [{ segmentId: "S2", text: "Алдангийн нийт хэмжээ хязгааргүй" }];
+    return verifyReport(report([finding({ quotes, lawRefs: nums.map((paragraph) => ({ articleId: "IH-1", paragraph })) })]), SEGMENTS, [LAW]).findings[0]!.law.map((l) => l.paragraphs.map((p) => p.num));
+  };
+
+  it("дэд заалттайгаа хамт гарна, өөр хэсэг нэмэгдэхгүй", () => expect(refs("1.2")).toEqual([["1.2", "1.2.1", "1.2.2"]]));
+  it("тусад нь дурдсан дэд заалт давхардахгүй; ганцаараа бол хэвээр", () => {
+    expect(refs("1.2.1", "1.2", "1.3")).toEqual([["1.2", "1.2.1", "1.2.2"], ["1.3"]]);
+    expect(refs("1.2.1")).toEqual([["1.2.1"]]);
+  });
+});
+
 describe("verifyReport — дутуу зүйл, дүгнэлт", () => {
   const missing = (p: Partial<RawMissing>): RawMissing => ({
     id: p.id ?? "M1",

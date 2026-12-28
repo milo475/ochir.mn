@@ -1,6 +1,6 @@
 import { lawTitle } from "@/lib/geree/laws/sources";
 import { ordinalSuffix } from "@/lib/geree/mn";
-import { normalizeForMatch, verifyLawRefs } from "@/lib/geree/verify";
+import { normalizeForMatch, verifyLawRefs, withSubParagraphs } from "@/lib/geree/verify";
 import type { LawArticleData, Segment, VerifiedLawRef } from "@/lib/geree/types";
 import type { EscalationPoint, LegalPoint } from "@/lib/gomdol/types";
 import {
@@ -13,7 +13,6 @@ import {
   sanitizeNumbers,
   sentences,
   startsWordAt,
-  withSubParagraphs,
 } from "@/lib/gomdol/verify";
 import { verifyContract } from "@/lib/gomdol/v2/contract";
 import { courtsFor } from "@/lib/gomdol/v2/courts";

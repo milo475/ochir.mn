@@ -1,7 +1,7 @@
-import { containsAtWordBoundary, normalizeForMatch, verifyLawRefs } from "@/lib/geree/verify";
+import { containsAtWordBoundary, normalizeForMatch, verifyLawRefs, withSubParagraphs } from "@/lib/geree/verify";
 import type { ReviewDecision } from "@/lib/geree/ai";
 import type { LawArticleData, Segment, VerifiedFinding } from "@/lib/geree/types";
-import { LAW_TALK, clip, hasArticleNumber, lawNumbers, numbersIn, sanitizeNumbers, sentences, withSubParagraphs } from "@/lib/gomdol/verify";
+import { LAW_TALK, clip, hasArticleNumber, lawNumbers, numbersIn, sanitizeNumbers, sentences } from "@/lib/gomdol/verify";
 import type { RawContract } from "@/lib/gomdol/v2/prompts";
 import type { ContractConflict, ContractSection, ContractTerm } from "@/lib/gomdol/v2/types";
 
