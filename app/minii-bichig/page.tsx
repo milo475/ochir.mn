@@ -70,24 +70,24 @@ export default async function MyDocsPage({ searchParams }: { searchParams: Promi
           <AccountDocs email={signedIn.email} docs={signedIn.docs} />
         ) : (
           <>
-            <MyDocs />
             {open && (
-              <section className="card p-5 sm:p-8" aria-labelledby="login-h">
+              <section id="nevtreh" className="card scroll-mt-20 p-5 sm:p-8" aria-labelledby="login-h">
                 <h2 id="login-h" className="text-xl font-bold">
-                  Бичгээ бүртгэлдээ хадгалах уу?
+                  Нэвтрэх
                 </h2>
                 <p className="mb-5 mt-2 text-[15px] leading-relaxed">
-                  Нэвтэрвэл бичгүүд, AI-тай ярьсан яриа тань бүртгэлд тань үлдэж, өөр утас, компьютерээс ч нээгдэнэ. 30 хоногийн дараа устахгүй, өөрөө хүссэн үедээ устгана. Заавал бүртгүүлэх шаардлагагүй.
+                  Нэвтэрвэл бичгүүд, AI-тай ярьсан яриа тань өөрөө устгах хүртэл бүртгэлд тань үлдэж, өөр утас, компьютерээс ч нээгдэнэ. Заавал биш.
                 </p>
                 <GoogleLogin to="/minii-bichig" />
                 <p className="mt-4 text-[13px] leading-relaxed text-muted">
-                  Google-ээс зөвхөн имэйл хаягийг тань авна.{" "}
+                  Google-ээс зөвхөн имэйл хаяг, Google бүртгэлийн дугаарыг тань авна.{" "}
                   <Link href="/privacy#burtgel" className="link">
                     Нууцлалын бодлого
                   </Link>
                 </p>
               </section>
             )}
+            <MyDocs />
           </>
         )}
       </div>

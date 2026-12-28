@@ -6,7 +6,8 @@ import { useEffect, useState } from "react";
 import { isActive, mainNav } from "@/lib/nav";
 import { BRAND, LOGO_SRC, SITE_NAME } from "@/lib/site";
 
-export function Header({ drafting, chat }: { drafting: boolean; chat: boolean }) {
+/** `login` — нэвтрэлт хаалттай бол байхгүй; "out" үед «Нэвтрэх», "in" үед «Бүртгэл» */
+export function Header({ drafting, chat, login }: { drafting: boolean; chat: boolean; login?: "in" | "out" }) {
   const pathname = usePathname();
   const nav = mainNav(drafting, chat);
   const [open, setOpen] = useState(false);
@@ -30,10 +31,10 @@ export function Header({ drafting, chat }: { drafting: boolean; chat: boolean })
           <img src={LOGO_SRC} width={40} height={40} alt="" aria-hidden="true" className="rounded-lg" />
           <span className="whitespace-nowrap text-xl font-bold leading-none tracking-[0.08em] text-ink">{BRAND}</span>
         </Link>
-        <div className="flex items-center gap-6">
-          {/* Зургаа хүртэл цэс 1024px-д багтана, түүнээс доош гамбургер. Нүүр рүү лого хөтөлдөг тул долоо болбол «Нүүр»-ийг хасна */}
-          <nav className="hidden items-center gap-6 text-sm lg:flex" aria-label="Үндсэн цэс">
-            {(nav.length > 6 ? nav.filter((n) => n.href !== "/") : nav).map((n) => {
+        <div className="flex items-center gap-3 lg:gap-6">
+          {/* Нэвтрэх товчтой нийлээд зургаа хүртэл нь 1024px-д багтана, түүнээс доош гамбургер. Нүүр рүү лого хөтөлдөг тул илүү гарвал «Нүүр»-ийг хасна */}
+          <nav className="hidden items-center gap-4 text-sm lg:flex xl:gap-6" aria-label="Үндсэн цэс">
+            {(nav.length + (login ? 1 : 0) > 6 ? nav.filter((n) => n.href !== "/") : nav).map((n) => {
               const on = isActive(pathname, n.href);
               return (
                 <Link
@@ -47,6 +48,19 @@ export function Header({ drafting, chat }: { drafting: boolean; chat: boolean })
               );
             })}
           </nav>
+          {login && (
+            <Link
+              href={login === "in" ? "/minii-bichig" : "/minii-bichig#nevtreh"}
+              className="inline-flex min-h-[44px] items-center gap-2 whitespace-nowrap rounded-lg border border-ink bg-surface px-3 text-sm font-semibold text-ink transition-colors hover:bg-bg"
+              onClick={() => setOpen(false)}
+            >
+              <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+                <circle cx="10" cy="6.5" r="3.5" />
+                <path d="M3 17.5c.8-3.5 3.6-5 7-5s6.2 1.5 7 5" />
+              </svg>
+              {login === "in" ? "Бүртгэл" : "Нэвтрэх"}
+            </Link>
+          )}
           <button
             type="button"
             className="-mr-2 grid h-11 w-11 place-items-center text-ink lg:hidden"

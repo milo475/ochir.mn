@@ -135,6 +135,14 @@ describe("брэндийн нэр (2026-12-28: OCHIR SERVICE → ЭРХ)", () =>
   it("толгойн холбоосыг дэлгэц уншигч нэрээр нь уншина", () => {
     expect(html(createElement(Header, { drafting: false, chat: true }))).toContain('aria-label="Эрх, нүүр хуудас"');
   });
+
+  it("нэвтрэх товч хуудас бүрийн толгойд; нэвтрэлт хаалттай бол байхгүй", () => {
+    const header = (login?: "in" | "out") => html(createElement(Header, { drafting: false, chat: true, login }));
+    expect(header("out")).toMatch(/href="\/minii-bichig#nevtreh"[^>]*>.*?Нэвтрэх/);
+    expect(header("in")).toContain("Бүртгэл");
+    expect(header("in")).not.toContain("Нэвтрэх");
+    expect(header()).not.toMatch(/Нэвтрэх|Бүртгэл/);
+  });
 });
 
 describe("хуваалцах зургийн гарчиг", () => {

@@ -1,8 +1,11 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
+import { headers } from "next/headers";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { Hit } from "@/components/stats/Hit";
+import { accountConfig } from "@/lib/account/config";
+import { readCookie, SESSION_COOKIE } from "@/lib/account/session";
 import { chatConfig } from "@/lib/chat/config";
 import { draftConfig } from "@/lib/bichuuleh/config";
 import { SITE_NAME, SITE_URL, siteDescription } from "@/lib/site";
@@ -59,9 +62,11 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const { enabled } = draftConfig();
   const { enabled: chat } = chatConfig();
+  // Зөвхөн товчны нэр: баазаас шалгахгүй. Хугацаа нь дууссан бол «Миний бичгүүд» хуудас дахин нэвтрэхийг санал болгоно
+  const login = accountConfig().open ? (readCookie(await headers(), SESSION_COOKIE) ? "in" : "out") : undefined;
   return (
     <html lang="mn" className={inter.variable} data-scroll-behavior="smooth">
       <body className="min-h-dvh font-sans">
@@ -71,7 +76,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         >
           Үндсэн агуулга руу шилжих
         </a>
-        <Header drafting={enabled} chat={chat} />
+        <Header drafting={enabled} chat={chat} login={login} />
         <main id="main">{children}</main>
         <Footer drafting={enabled} chat={chat} />
         <Hit />
