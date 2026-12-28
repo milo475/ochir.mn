@@ -1,7 +1,8 @@
 import type { PaidRow } from "@/lib/geree/store";
 import { aiCost } from "@/lib/geree/usage";
 import { lastDays } from "@/lib/stats/report";
-import { STAT_SERVICES, statDay, type StatService } from "@/lib/stats/stats";
+import type { PaidService } from "@/lib/stats/labels";
+import { STAT_SERVICES, statDay } from "@/lib/stats/stats";
 
 /**
  * Орлого, AI зардал, ашиг (админ, /admin/orlogo). Захиалгыг төлсөн өдрөөр нь (Улаанбаатарын цагаар) тооцно:
@@ -10,7 +11,7 @@ import { STAT_SERVICES, statDay, type StatService } from "@/lib/stats/stats";
  *  - ашиг = орлого − AI зардал. Wire/QPay-ийн шимтгэл, серверийн зардал энд ороогүй — хуудсан дээр нь хэлнэ.
  */
 export interface MoneyOrder extends PaidRow {
-  svc: StatService;
+  svc: PaidService;
   /** Өртөг нь хадгалагдаагүй хуучин захиалгыг тооцоход */
   model: string;
 }
@@ -38,7 +39,7 @@ export interface MoneyRow extends Money {
 export interface MoneyReport {
   rows: MoneyRow[];
   total: Money;
-  services: (Money & { svc: StatService })[];
+  services: (Money & { svc: PaidService })[];
   /** Админы туршилтын AI зардал — дээрх дүнд ороогүй */
   testAi: number;
   /** AI зардлыг нь тооцох боломжгүй захиалга (үнэ нь мэдэгдэхгүй загвар) */
@@ -83,7 +84,7 @@ function add(m: Money, o: MoneyOrder, ai: number, approx: boolean) {
 export function moneyReport(orders: MoneyOrder[], range: Range, now: Date, rate: number): MoneyReport {
   const rows = buckets(range, now).map((b) => ({ ...b, ...zero() }));
   const byKey = new Map(rows.map((r) => [r.key, r]));
-  const services = STAT_SERVICES.map((svc) => ({ svc, ...zero() }));
+  const services: (Money & { svc: PaidService })[] = [...STAT_SERVICES, ...(orders.some((o) => o.svc === "huulch") ? (["huulch"] as const) : [])].map((svc) => ({ svc, ...zero() }));
   const total = zero();
   let testAi = 0;
   let unknownCost = 0;

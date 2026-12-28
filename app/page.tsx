@@ -12,6 +12,7 @@ import { draftConfig } from "@/lib/bichuuleh/config";
 import { gereeConfig } from "@/lib/geree/config";
 import { tierLabels } from "@/lib/geree/price";
 import { gomdolConfig } from "@/lib/gomdol/config";
+import { clauseConfig } from "@/lib/zaalt/config";
 import { DOOR_CHOICES, restOf, type ChoiceDoor } from "@/lib/home/choices";
 import { SITE_NAME, SITE_URL, phone, phoneHref } from "@/lib/site";
 
@@ -33,6 +34,8 @@ interface Door {
   note?: string;
   price: string;
   priceNote?: string;
+  /** Захиалахаас өмнө үнэгүй туршиж үзэх */
+  free?: { href: string; label: string };
   cta: string;
 }
 
@@ -94,6 +97,11 @@ function DoorCard({ d }: { d: Door }) {
       <Link href={d.href} className="btn-primary mt-4 w-full">
         {d.cta}
       </Link>
+      {d.free && (
+        <Link href={d.free.href} className="link mt-2 inline-flex min-h-[44px] items-center justify-center text-center text-[15px]">
+          {d.free.label}
+        </Link>
+      )}
     </li>
   );
 }
@@ -102,6 +110,7 @@ export default function HomePage() {
   const { pricing } = gereeConfig();
   const c = gomdolConfig();
   const { enabled: drafting, priceMnt: draftMnt } = draftConfig();
+  const { enabled: clause } = clauseConfig();
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "LocalBusiness",
@@ -126,6 +135,7 @@ export default function HomePage() {
           price: tg(pricing.baseMnt),
           priceNote: `${tierLabels(pricing).large} бол ${tg(pricing.largeMnt)}`,
           cta: "Гэрээгээ шалгуулах",
+          ...(clause ? { free: { href: "/zaalt", label: "Эхлээд нэг заалтаа үнэгүй шалгуулах" } } : {}),
         },
       ],
     },
@@ -290,6 +300,13 @@ export default function HomePage() {
           </h2>
           <p className="mt-2 max-w-3xl text-[16px] leading-relaxed text-text">Тайланд анхаарах заалтыг энгийн үгээр тайлбарлаж, хуульд хамаатай бол албан эхийг нь, засуулах үгийг нь хамт бичиж өгнө.</p>
           <ClauseFix />
+          {clause && (
+            <p className="mt-6">
+              <Link href="/zaalt" className="btn-primary">
+                Өөрийн нэг заалтаа үнэгүй шалгуулах
+              </Link>
+            </p>
+          )}
         </div>
       </section>
 

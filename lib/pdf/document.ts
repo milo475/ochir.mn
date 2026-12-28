@@ -47,7 +47,7 @@ export interface PdfDoc {
 }
 
 /** Файлын нэр: бичгийн төрөл, огноо. Нэр, хаяг орохгүй. Латин үсэг — аль ч төхөөрөмж, апп дээр эвдрэхгүй */
-const FILE_NAME: Record<string, string> = { ШААРДЛАГА: "Shaardlaga", ГОМДОЛ: "Gomdol", НЭХЭМЖЛЭЛ: "Nehemjlel", ӨРГӨДӨЛ: "Urgudul", "ЗЭЭЛИЙН ГЭРЭЭ": "Zeeliin-geree", "ОРОН СУУЦ ХӨЛСЛӨХ ГЭРЭЭ": "Suuts-hulsluh-geree", "АВТОМАШИН ХУДАЛДАХ-ХУДАЛДАН АВАХ ГЭРЭЭ": "Mashin-hudaldah-geree", "АЖИЛ ГҮЙЦЭТГЭХ ГЭРЭЭ": "Ajil-guitsetgeh-geree" };
+const FILE_NAME: Record<string, string> = { ШААРДЛАГА: "Shaardlaga", ГОМДОЛ: "Gomdol", НЭХЭМЖЛЭЛ: "Nehemjlel", ӨРГӨДӨЛ: "Urgudul", САНАЛ: "Sanal", "ЗЭЭЛИЙН ГЭРЭЭ": "Zeeliin-geree", "ОРОН СУУЦ ХӨЛСЛӨХ ГЭРЭЭ": "Suuts-hulsluh-geree", "АВТОМАШИН ХУДАЛДАХ-ХУДАЛДАН АВАХ ГЭРЭЭ": "Mashin-hudaldah-geree", "АЖИЛ ГҮЙЦЭТГЭХ ГЭРЭЭ": "Ajil-guitsetgeh-geree" };
 const fileName = (title: string, date: string) => `${FILE_NAME[title] ?? "Bichig"}-${date.replace(/\./g, "-")}.pdf`;
 
 const list = (items: string[], left: number, align: "left" | "justify"): PdfBlock[] =>

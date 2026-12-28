@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { H2, InstagramLink, LegalPage, List, MessengerLink, PhoneLink } from "@/components/legal/LegalPage";
+import { H2, H3, InstagramLink, LegalPage, List, MessengerLink, PhoneLink } from "@/components/legal/LegalPage";
+import { lawyerConfig } from "@/lib/huulch/config";
 import { draftConfig } from "@/lib/bichuuleh/config";
 import { DELIVERY_SITE_URL } from "@/lib/site";
 
@@ -135,6 +136,13 @@ export default function PrivacyPage() {
         </li>
       </List>
 
+      <H3 id="zaalt">Нэг заалтын үнэгүй шалгалт</H3>
+      <p>
+        Энэ хуудсанд (ochirservice.com/zaalt) таны бичсэн заалт, AI-ийн хариуг бид хадгалахгүй, логд бичихгүй. Хариу бэлдэхийн тулд заалтыг Anthropic (Claude)-д илгээнэ;
+        тэдний журам дээрхтэй ижил. Регистрийн дугаар шиг бичвэрийг илгээхээс өмнө нууна. Өдрийн хязгаарыг тооцохын тулд IP хаягийг зөвхөн серверийн түр санах ойд
+        тэр өдөртөө барина.
+      </p>
+
       <H2 id="gomdol">6. Гомдол бичих</H2>
       <p>
         Гомдол бичихэд (ochirservice.com/gomdol) таны нэр, утсыг серверт авдаггүй, бүртгэл шаардахгүй. Таны сонгосон асуудлын төрөл, эсрэг талын
@@ -169,6 +177,18 @@ export default function PrivacyPage() {
           асуудлын төрөл, дүн, дугаар орно.
         </li>
       </List>
+
+      {lawyerConfig().launched && (
+        <>
+          <H3 id="huulch">Хуульчаар хянуулах</H3>
+          <p>
+            Энэ үйлчилгээг та өөрөө захиалсан үед л ажиллана. Хуульч таны захиалсан бичиг (тайлан, гомдлын бичгүүд, гэрээний уншилт), бичсэн асуулт, утасны дугаарыг
+            нууц үгтэй хуудсаар үзнэ. Гэрээнд бичигдсэн нэр, регистр, хаяг уншилтад байвал тэр ч харагдана. Асуулт, утас, хуульчийн хариуг AI-д илгээхгүй, мэдэгдэл,
+            логд бичихгүй. Бичиг тань устахад (30 хоногийн дараа эсвэл та «Одоо устгах» дарахад) эдгээр нь хамт устна. Төлбөрт Wire-д дүн, захиалгын дугаарыг л
+            дамжуулна.
+          </p>
+        </>
+      )}
 
       {launched && (
         <>

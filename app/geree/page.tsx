@@ -8,6 +8,7 @@ import { gereeConfig } from "@/lib/geree/config";
 import { getDeps } from "@/lib/geree/deps";
 import { tierLabels } from "@/lib/geree/price";
 import { gereeOpen } from "@/lib/geree/service";
+import { clauseConfig } from "@/lib/zaalt/config";
 import { contractTypeParam, type TypeQuery } from "@/lib/home/type-param";
 
 export const dynamic = "force-dynamic";
@@ -26,6 +27,7 @@ export default async function GereeUploadPage({ searchParams }: { searchParams: 
         time="Төлсний дараа ихэвчлэн хэдэн минут"
         get={gereeConfig().v2 ? "Тайлан, гэрээг засуулах санал" : "Тайлан"}
         wrong={[
+          ...(clauseConfig().enabled ? [{ q: "Эхлээд туршиж үзэх үү?", href: "/zaalt", label: "Нэг заалтаа үнэгүй шалгуулах" }] : []),
           ...(draftConfig().enabled ? [{ q: "Бэлэн гэрээ байхгүй юу?", href: "/geree-bichuuleh", label: "Гэрээ бичүүлэх" }] : []),
           { q: "Гарын үсэг зурчихсан, асуудал гарсан уу?", href: "/margaan", label: "«Гэрээ хийсэн» хэсэг рүү" },
         ]}

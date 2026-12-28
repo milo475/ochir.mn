@@ -212,3 +212,64 @@ model ContractDraft {
   @@index([status, createdAt])
   @@index([paidAt])
 }
+
+/// Шүүхийн шийдвэрийн сан (shuukh.mn, нийтэд нээлттэй). Шийдвэрийн текст, хүний нэр хадгалахгүй — lib/cases/types.ts
+model CourtDecision {
+  /// shuukh.mn-ийн дугаар
+  id          Int       @id
+  types       Int[]
+  court       String
+  number      String
+  date        String
+  outcome     String?
+  awardedMnt  BigInt?
+  rejectedMnt BigInt?
+  laws        String[]
+  tags        String[]
+  appealed    Boolean   @default(false)
+  /// null — жагсаалтаас олдсон, хараахан уншаагүй
+  readAt      DateTime?
+  failures    Int       @default(0)
+  createdAt   DateTime  @default(now())
+
+  @@index([types], type: Gin)
+  @@index([readAt, failures, date])
+}
+
+/// Маргааны төрөл бүрийн татах явц
+model CourtCrawl {
+  type    Int       @id
+  page    Int       @default(1)
+  filled  Boolean   @default(false)
+  freshAt DateTime?
+  total   Int       @default(0)
+}
+
+/// Хуульчаар хянуулах захиалга (нэмэлт төлбөртэй) — lib/huulch. Нэг бичигт нэг
+model LawyerReview {
+  id            String    @id
+  /// geree | gomdol
+  kind          String
+  /// ContractCheck.id эсвэл Complaint.id
+  refId         String
+  status        String
+  priceMnt      Int
+  question      String?
+  phone         String?
+  answer        String?
+  wirePaymentId String?   @unique
+  wireCheckedAt DateTime?
+  paidAt        DateTime?
+  dueAt         DateTime?
+  remindedAt    DateTime?
+  answeredAt    DateTime?
+  refundedAt    DateTime?
+  error         String?
+  orderedAt     DateTime  @default(now())
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@unique([kind, refId])
+  @@index([status, createdAt])
+  @@index([paidAt])
+}

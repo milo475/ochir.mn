@@ -1,6 +1,6 @@
 import type { PaidRow } from "@/lib/geree/store";
 import { orderNo } from "@/lib/order-no";
-import type { StatService } from "@/lib/stats/stats";
+import type { PaidService } from "@/lib/stats/labels";
 
 /** Дугаараа мэдэхгүй хүний захиалгыг төлсөн цаг, дүнгээр нь олно. Гэрээ, гомдлын агуулгагүй */
 export interface PaidFind {
@@ -11,7 +11,7 @@ export interface PaidFind {
   orderNo: string | null;
 }
 
-type Paid = Pick<PaidRow, "id" | "paidAt" | "priceMnt" | "refundedAt" | "test"> & { svc: StatService; status: string };
+type Paid = Pick<PaidRow, "id" | "paidAt" | "priceMnt" | "refundedAt" | "test"> & { svc: PaidService; status: string };
 export type FoundOrder = Paid & { orderNo: string };
 
 const HOUR = 3_600_000;

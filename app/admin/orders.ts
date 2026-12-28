@@ -11,23 +11,39 @@ import type { CheckRecord } from "@/lib/geree/store";
 import { gomdolConfig } from "@/lib/gomdol/config";
 import { getGomdolDeps } from "@/lib/gomdol/deps";
 import type { ComplaintRecord } from "@/lib/gomdol/store";
-import { SERVICE_LABEL } from "@/lib/stats/labels";
-import type { StatService } from "@/lib/stats/stats";
+import { getReviewDeps } from "@/lib/huulch/deps";
+import type { ReviewRecord } from "@/lib/huulch/store";
+import { PAID_LABEL, type PaidService } from "@/lib/stats/labels";
 
 /** Үйлчилгээний нэр — админд хаалга бүрээр */
-export const SERVICE = SERVICE_LABEL;
+export const SERVICE = PAID_LABEL;
 
 /** Админы товчнууд аль сервис рүү очих вэ («Гэрээ хийсэн» нь gomdol-той нэг) */
-export type ActionSvc = "geree" | "gomdol" | "bichuuleh";
-export const actionSvc = (s: StatService): ActionSvc => (s === "margaan" ? "gomdol" : s);
+export type ActionSvc = "geree" | "gomdol" | "bichuuleh" | "huulch";
+export const actionSvc = (s: PaidService): ActionSvc => (s === "margaan" ? "gomdol" : s);
 
 type Owed = OwedOrder & Pick<CheckRecord | ComplaintRecord | DraftRecord, "deliveredAt" | "refundedAt" | "test">;
 const LIMIT = 100;
 
+const owedReview = (r: ReviewRecord): Owed => ({
+  svc: "huulch",
+  id: r.id,
+  status: r.status,
+  paidAt: r.paidAt,
+  createdAt: r.createdAt,
+  attempts: 0,
+  resubmits: 0,
+  error: r.error,
+  priceMnt: r.priceMnt,
+  deliveredAt: r.answeredAt,
+  refundedAt: r.refundedAt,
+  test: false,
+});
+
 /** Мөнгө төлсөн ч бичгээ аваагүй захиалгууд (бүх үйлчилгээнээс) */
 export async function owedOrders(): Promise<Owed[]> {
-  const [checks, complaints, drafts] = await Promise.all([getDeps().store.listOwed(LIMIT), getGomdolDeps().store.listOwed(LIMIT), getDraftDeps().store.listOwed(LIMIT)]);
-  const pick = (c: CheckRecord | ComplaintRecord | DraftRecord, svc: StatService): Owed => ({
+  const [checks, complaints, drafts, reviews] = await Promise.all([getDeps().store.listOwed(LIMIT), getGomdolDeps().store.listOwed(LIMIT), getDraftDeps().store.listOwed(LIMIT), getReviewDeps().store.listOwed(LIMIT)]);
+  const pick = (c: CheckRecord | ComplaintRecord | DraftRecord, svc: PaidService): Owed => ({
     svc,
     id: c.id,
     status: c.status,
@@ -41,21 +57,22 @@ export async function owedOrders(): Promise<Owed[]> {
     refundedAt: c.refundedAt,
     test: c.test,
   });
-  return [...checks.map((c) => pick(c, "geree")), ...complaints.map((c) => pick(c, c.door === "signed" ? "margaan" : "gomdol")), ...drafts.map((c) => pick(c, "bichuuleh"))];
+  return [...checks.map((c) => pick(c, "geree")), ...complaints.map((c) => pick(c, c.door === "signed" ? "margaan" : "gomdol")), ...drafts.map((c) => pick(c, "bichuuleh")), ...reviews.map(owedReview)];
 }
 
 /** Төлсөн цаг, дүн, дугаараар нь хайна (бүх үйлчилгээнээс) */
 export async function findPaidOrders(q: PaidFind): Promise<FoundOrder[]> {
-  const [checks, complaints, drafts] = await Promise.all([getDeps().store.listPaid(q.from), getGomdolDeps().store.listPaid(q.from), getDraftDeps().store.listPaid(q.from)]);
-  return matchPaid([...checks.map((c) => ({ ...c, svc: "geree" as const })), ...complaints.map((c) => ({ ...c, svc: c.door === "signed" ? ("margaan" as const) : ("gomdol" as const) })), ...drafts.map((c) => ({ ...c, svc: "bichuuleh" as const }))], q);
+  const [checks, complaints, drafts, reviews] = await Promise.all([getDeps().store.listPaid(q.from), getGomdolDeps().store.listPaid(q.from), getDraftDeps().store.listPaid(q.from), getReviewDeps().store.listPaid(q.from)]);
+  return matchPaid([...checks.map((c) => ({ ...c, svc: "geree" as const })), ...complaints.map((c) => ({ ...c, svc: c.door === "signed" ? ("margaan" as const) : ("gomdol" as const) })), ...drafts.map((c) => ({ ...c, svc: "bichuuleh" as const })), ...reviews.map((c) => ({ ...c, svc: "huulch" as const }))], q);
 }
 
 export async function paidOrders(since: Date): Promise<MoneyOrder[]> {
-  const [checks, complaints, drafts] = await Promise.all([getDeps().store.listPaid(since), getGomdolDeps().store.listPaid(since), getDraftDeps().store.listPaid(since)]);
+  const [checks, complaints, drafts, reviews] = await Promise.all([getDeps().store.listPaid(since), getGomdolDeps().store.listPaid(since), getDraftDeps().store.listPaid(since), getReviewDeps().store.listPaid(since)]);
   const [cm, gm, dm] = [gereeConfig().model, gomdolConfig().model, draftConfig().model];
   return [
     ...checks.map((c): MoneyOrder => ({ ...c, svc: "geree", model: cm })),
     ...complaints.map(({ door, ...c }): MoneyOrder => ({ ...c, svc: door === "signed" ? "margaan" : "gomdol", model: gm })),
     ...drafts.map((c): MoneyOrder => ({ ...c, svc: "bichuuleh", model: dm })),
+    ...reviews.map((c): MoneyOrder => ({ ...c, svc: "huulch", model: "" })),
   ];
 }

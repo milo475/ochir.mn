@@ -16,6 +16,9 @@ import { orderNo } from "@/lib/order-no";
 import { AiCostCell, AiCostNote } from "../AiCost";
 import { OrderActions } from "../OrderActions";
 import { syncLawsNow } from "./actions";
+import { CasesStatus } from "./CasesStatus";
+import { LawyerStatus } from "./LawyerStatus";
+import { ClauseStatus } from "./ClauseStatus";
 import { TestUpload } from "./TestUpload";
 
 export const dynamic = "force-dynamic";
@@ -108,6 +111,12 @@ export default async function GereeAdminPage() {
           })}
         </ul>
       </section>
+
+      <ClauseStatus />
+
+      <LawyerStatus />
+
+      <CasesStatus />
 
       <section className="card p-5">
         <h2 className="text-base font-bold">Туршилт (төлбөргүй, жинхэнэ AI)</h2>

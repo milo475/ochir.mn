@@ -33,7 +33,7 @@ export function OrderActions({ svc, row }: { svc: ActionSvc; row: Row }) {
     <div className="flex flex-wrap items-start gap-2 lg:shrink-0">
       {row.status === "FAILED" && <Action svc={svc} id={row.id} action={retryOrder} label="Дахин ажиллуулах" cls="btn-dark" />}
       {!row.paidAt && row.error === PAYMENT_MISMATCH && (
-        <Confirm label="Төлсөн гэж үзэх" text={`Wire дээр ${tg(row.priceMnt)} орсныг шалгасан бол дарна. Бичгийг нь шууд бэлдэж эхэлнэ.`}>
+        <Confirm label="Төлсөн гэж үзэх" text={`Wire дээр ${tg(row.priceMnt)} орсныг шалгасан бол дарна. ${svc === "huulch" ? "Хуульчийн жагсаалтад орно." : "Бичгийг нь шууд бэлдэж эхэлнэ."}`}>
           <Action svc={svc} id={row.id} action={acceptOrder} label="Тийм, төлсөн" cls="btn-dark" />
         </Confirm>
       )}
@@ -45,7 +45,7 @@ export function OrderActions({ svc, row }: { svc: ActionSvc; row: Row }) {
           <Action svc={svc} id={row.id} action={refundOrder} label="Тийм, буцаасан" cls="btn-dark" />
         </Confirm>
       )}
-      {canReissue(row) && <NewLink svc={svc} id={row.id} />}
+      {svc !== "huulch" && canReissue(row) && <NewLink svc={svc} id={row.id} />}
     </div>
   );
 }

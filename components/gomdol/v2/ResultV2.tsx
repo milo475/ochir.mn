@@ -5,13 +5,17 @@ import { useEffect, useMemo, useState } from "react";
 import { CopyButton } from "@/components/geree/CopyButton";
 import { PdfButtons } from "@/components/PdfButtons";
 import { claimModel, demandLetter, EMPTY_ME, renderClaim, renderDemandLetter, renderReport, reportModel, type Me } from "@/lib/gomdol/v2/docs";
+import { claimGuide, letterGuide } from "@/lib/gomdol/v2/guide";
 import type { ComplaintInputV2 } from "@/lib/gomdol/v2/input";
 import { loadCourt, loadMe, saveCourt, saveMe } from "@/lib/gomdol/v2/local";
 import type { ComplaintResultV2 } from "@/lib/gomdol/v2/types";
 import { claimPdf, letterPdf } from "@/lib/pdf/document";
+import { LawyerReview } from "../../huulch/LawyerReview";
 import { LetterDocument } from "../LetterDocument";
 import { ClaimDocument } from "./ClaimDocument";
+import { NextSteps } from "./NextSteps";
 import { ReportDocument } from "./ReportDocument";
+import { SimilarCases } from "./SimilarCases";
 import { Wizard } from "./Wizard";
 
 type Tab = "report" | "letter" | "claim";
@@ -68,8 +72,8 @@ export function ResultV2({
   const claim = useMemo(() => claimModel(r, input, me, when, court || null), [r, input, me, when, court]);
   const letter = useMemo(() => demandLetter(r, me, when), [r, me, when]);
   const text = tab === "report" ? renderReport(report) : tab === "letter" ? renderDemandLetter(r, me, when) : renderClaim(claim);
-  // PDF файл одоохондоо шаардлага, нэхэмжлэлд (хөдөлмөрийн өргөдөл, тайланг хэвлэнэ)
-  const pdf = useMemo(() => (tab === "letter" ? letterPdf(letter) : tab === "claim" && r.kind === "court" ? claimPdf(claim) : null), [tab, letter, claim, r.kind]);
+  // Тайлан нь өөрт нь зориулсан тул файлгүй, хэвлэнэ
+  const pdf = useMemo(() => (tab === "letter" ? letterPdf(letter) : tab === "claim" ? claimPdf(claim) : null), [tab, letter, claim]);
   const thirdLabel = r.kind === "labor" ? "Өргөдөл" : "Нэхэмжлэл";
   const courts = r.courts ? [r.courts.civil, ...(r.courts.simplified ? [r.courts.simplified] : [])] : [];
 
@@ -189,6 +193,14 @@ export function ResultV2({
         {tab === "letter" && <LetterDocument m={letter} id="gomdol-letter" />}
         {tab === "claim" && <ClaimDocument m={claim} id="gomdol-claim" />}
       </div>
+
+      {/* Нэг удаа ачаална; шаардлагын хэсэгт дараагийн алхам нь гол тул тэнд нуугдана */}
+      <div hidden={tab === "letter"}>
+        <SimilarCases token={token} />
+      </div>
+      {tab === "letter" && <NextSteps steps={letterGuide(r, input)} reply={{ token, days: r.letter.deadlineDays, at: 2 }} />}
+      {tab === "claim" && <NextSteps steps={claimGuide(r, input)} />}
+      <LawyerReview kind="gomdol" token={token} />
 
       {revisionAvailable && r.followUps.length > 0 && !editing && (
         <section className="card no-print border-accent/50 p-5" aria-labelledby="fu-h">

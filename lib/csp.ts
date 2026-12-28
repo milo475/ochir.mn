@@ -11,7 +11,7 @@ const CF_REPORT = "https://cloudflareinsights.com";
  * Хувийн мэдээлэлтэй, хүсэлт бүрт шинээр үүсдэг (force-dynamic) хуудсууд. Яг таарах ёстой: байхгүй зам
  * (/geree/a/b/c), нийтийн хуудсууд nonce-гүй бодлоготой (`contentSecurityPolicy(null)`).
  */
-const NONCE_PAGES = /^\/(?:(?:geree|gomdol|geree-bichuuleh)(?:\/(?:r\/)?[^/]+)?|geree\/[^/]+\/print|margaan|admin(?:\/(?:geree|gomdol|bichuuleh|stats|orlogo))?)?$/;
+const NONCE_PAGES = /^\/(?:(?:geree|gomdol|geree-bichuuleh)(?:\/(?:r\/)?[^/]+)?|geree\/[^/]+\/print|margaan|zaalt|huulch|admin(?:\/(?:geree|gomdol|bichuuleh|stats|orlogo))?)?$/;
 
 export const usesNonce = (pathname: string): boolean => NONCE_PAGES.test(pathname);
 

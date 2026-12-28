@@ -9,6 +9,7 @@ import { SAMPLE_REPORT } from "@/components/geree/landing/sample";
 import { tg } from "@/data/prices";
 import { tierLabels } from "@/lib/geree/price";
 import { gereeConfig } from "@/lib/geree/config";
+import { clauseConfig } from "@/lib/zaalt/config";
 
 const title = "Гэрээ шалгах";
 const description =
@@ -64,6 +65,11 @@ export default function GereeServicePage() {
                   Жишээ тайлан
                 </a>
               </div>
+              {clauseConfig().enabled && (
+                <Link href="/zaalt" className="link mt-3 inline-flex min-h-[44px] items-center text-[15px]">
+                  Эхлээд нэг заалтаа үнэгүй шалгуулах
+                </Link>
+              )}
               <p className="mt-4 text-[13px] text-muted">Мэдээлэл өгөх зорилготой, хуулийн зөвлөгөө биш. Бүртгэл хэрэггүй.</p>
             </div>
             <FinePrint />

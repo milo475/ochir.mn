@@ -1,18 +1,20 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { H2, InstagramLink, LegalPage, List, MessengerLink, PhoneLink } from "@/components/legal/LegalPage";
+import { H2, H3, InstagramLink, LegalPage, List, MessengerLink, PhoneLink } from "@/components/legal/LegalPage";
 import { tg } from "@/data/prices";
 import { draftConfig } from "@/lib/bichuuleh/config";
 import { tierLabels } from "@/lib/geree/price";
 import { gereeConfig } from "@/lib/geree/config";
 import { gomdolConfig } from "@/lib/gomdol/config";
+import { lawyerConfig } from "@/lib/huulch/config";
+import { PER_IP } from "@/lib/zaalt/config";
 import { DELIVERY_SITE_URL } from "@/lib/site";
 
 // Үнэ, «Гэрээ бичүүлэх» нээгдсэн эсэх env-ээс ажиллах үед уншигдана
 export const dynamic = "force-dynamic";
 
 /** «Гэрээ бичүүлэх» нэмэгдсэн огноо — нээх өдөр тэр өдрөөр солино (Нууцлалын бодлоготой хамт) */
-const UPDATED = { before: "2026-12-19", launched: "2026-12-28" };
+const UPDATED = { before: "2026-12-28", launched: "2026-12-28" };
 
 const description = (launched: boolean) =>
   `Ochir-ийн Гэрээ шалгах, ${launched ? "Гэрээ бичүүлэх, " : ""}Гомдол бичих үйлчилгээний нөхцөл: үнэ, төлбөр, буцаалт, хариуцлага.`;
@@ -100,6 +102,12 @@ export default function TermsPage() {
         </li>
       </List>
 
+      <H3 id="zaalt">Нэг заалтын үнэгүй шалгалт</H3>
+      <p>
+        Гэрээний нэг заалтыг үнэгүй шалгана. AI зөвхөн тэр заалтыг харж, гэрээний бусад хэсгийг мэдэхгүй тул хариу нь бүтэн гэрээний шалгалтыг орлохгүй. Хуулийн зөвлөгөө биш.
+        Нэг хүнд өдөрт {PER_IP} хүртэл заалт, мөн бүх хүнд нийт өдрийн хязгаартай. Бид энэ үйлчилгээг өөрчлөх, зогсоох боломжтой.
+      </p>
+
       <H2 id="gomdol">3. Гомдол бичих</H2>
       <p>
         Гомдол бичих нь таны асуултын хариултаар AI тайлан, эсрэг талд өгөх шаардлага, шүүхийн нэхэмжлэл (хөдөлмөрийн маргаанд комисс, хороонд
@@ -143,6 +151,17 @@ export default function TermsPage() {
           заасан.
         </li>
       </List>
+
+      {lawyerConfig().launched && (
+        <>
+          <H3 id="huulch">Хуульчаар хянуулах</H3>
+          <p>
+            Бэлэн болсон тайлан, гомдлоо нэмэлт төлбөрөөр хуульчид уншуулж, нэг асуултдаа бичгээр хариу авч болно. Нэг бичигт нэг удаа. Үнэ, хуульчийн нэр, хариулах
+            хугацаа төлөхөөс өмнө харагдана. Хариу бичгийн тань хуудсанд гарна. Хуульч хариулаагүй бол төлбөрийг бүрэн буцаана; хариулсны дараа буцаахгүй. Хуульд
+            өөрөөр заасан тохиолдолд хуулийг баримтална. Хуульч шүүхэд төлөөлөх, өмгөөлөх үүрэг хүлээхгүй.
+          </p>
+        </>
+      )}
 
       {launched && (
         <>

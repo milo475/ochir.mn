@@ -40,7 +40,7 @@ describe("цэс — зөвхөн хувь хүнд (12/19)", () => {
 describe("sitemap", () => {
   it("зөвхөн одоо байгаа хуудсууд", () => {
     expect(sitemap().map((e) => e.url)).toEqual(
-      ["/", "/services/geree", "/services/gomdol", "/faq", "/privacy", "/terms"].map((p) => `${SITE_URL}${p}`),
+      ["/", "/services/geree", "/services/gomdol", "/zaalt", "/faq", "/privacy", "/terms"].map((p) => `${SITE_URL}${p}`),
     );
   });
 });

@@ -18,6 +18,7 @@ export default async function DevPayPage({ searchParams }: { searchParams: Promi
     w.pay(pi);
     const p = await w.retrievePaymentIntent(pi);
     // Бүх үйлчилгээ энэ fake Wire-ийг хэрэглэнэ
+    if (p.metadata.kind === "huulch") redirect(`/${p.metadata.doc}/r/${p.metadata.docId}?paid=1`);
     const base = { gomdol: "gomdol", bichuuleh: "geree-bichuuleh" }[p.metadata.kind ?? ""] ?? "geree";
     redirect(`/${base}/r/${p.metadata.ref}?paid=1`);
   }

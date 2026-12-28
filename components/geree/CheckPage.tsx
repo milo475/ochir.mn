@@ -6,6 +6,7 @@ import type { CheckView } from "@/lib/geree/service";
 import { messengerUrl, phone, phoneHref } from "@/lib/site";
 import { dateMn as dateText } from "@/lib/geree/date";
 import type { CheckStatus } from "@/lib/geree/types";
+import { LawyerReview } from "../huulch/LawyerReview";
 import { InAppHint } from "../InAppHint";
 import { PayNote } from "../PayNote";
 import { SaveLink } from "../SaveLink";
@@ -267,6 +268,7 @@ export function CheckPage({ token, initial, proposal = false }: { token: string;
           ) : (
             <ReportView report={v.report} transcript={v.transcript} typeLabel={v.typeLabel} date={v.createdAt} pages={v.pageCount} />
           )}
+          <LawyerReview kind="geree" token={token} />
         </>
       )}
 
@@ -276,7 +278,7 @@ export function CheckPage({ token, initial, proposal = false }: { token: string;
             Бүрмөсөн устгах уу?
           </h2>
           <p id="del-d" className="mt-1 text-[15px]">
-            Устгасны дараа тайлан, уншсан текстийг сэргээх боломжгүй.
+            Устгасны дараа тайлан, уншсан текст, хуульчийн хариуг (захиалсан бол) сэргээх боломжгүй.
           </p>
           <div className="mt-4 flex flex-wrap gap-3">
             <button type="button" className="btn-dark" onClick={remove} disabled={busy}>

@@ -1,0 +1,175 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { CopyButton } from "@/components/geree/CopyButton";
+import { tg } from "@/data/prices";
+import { lawHeading } from "@/lib/geree/mn";
+import { CONTRACT_TYPE_LABEL, CONTRACT_TYPES, type ContractType } from "@/lib/geree/types";
+import type { ClauseAnswer } from "@/lib/zaalt/clause";
+
+const MIN = 20;
+const MAX = 1200;
+const SAMPLE = "Түрээсийн төлбөрийг хугацаанд нь төлөөгүй бол хоног тутамд төлөгдөөгүй дүнгийн 1 хувиар алданги тооцно.";
+const VERDICT: Record<ClauseAnswer["verdict"], { label: string; mark: string }> = {
+  danger: { label: "Засуулах нь зүйтэй", mark: "bg-tertiary" },
+  caution: { label: "Анхаарах зүйл байна", mark: "bg-accent" },
+  fine: { label: "Энэ заалтад асуудал олдсонгүй", mark: "bg-muted" },
+  unclear: { label: "Зөвхөн энэ заалтаар дүгнэх боломжгүй", mark: "bg-muted" },
+};
+
+export function ClauseResult({ a, type, fromMnt, left }: { a: ClauseAnswer; type: ContractType; fromMnt: number; left: number }) {
+  const v = VERDICT[a.verdict];
+  return (
+    <section aria-labelledby="clause-h" className="space-y-5 border-t border-line pt-6">
+      <div>
+        <p className="flex items-center gap-2 text-[15px] font-semibold text-ink">
+          <span aria-hidden="true" className={`h-3 w-3 shrink-0 ${v.mark}`} />
+          {v.label}
+        </p>
+        {a.title && (
+          <h2 id="clause-h" tabIndex={-1} className="mt-2 text-xl font-bold leading-snug outline-none">
+            {a.title}
+          </h2>
+        )}
+        <p className="mt-2 text-[16px] leading-relaxed">{a.explanation}</p>
+      </div>
+      {a.law.map((l) => (
+        <div key={`${l.articleId}-${l.paragraphs[0]?.num}`} className="rounded-xl border border-line bg-bg p-4 text-[15px] leading-relaxed">
+          <p className="font-bold text-ink">{lawHeading(l)}</p>
+          {l.paragraphs.map((p, i) => (
+            <p key={i} className="mt-1">
+              {p.num && <b>{p.num}. </b>}
+              {p.text}
+            </p>
+          ))}
+          <a href={l.sourceUrl} target="_blank" rel="noopener noreferrer" className="link mt-1 inline-block py-1 text-[14px]">
+            legalinfo.mn дээр харах
+          </a>
+        </div>
+      ))}
+      {a.recommendation && (
+        <div>
+          <h3 className="text-[15px] font-bold text-ink">Юу хийх вэ?</h3>
+          <p className="mt-1 text-[16px] leading-relaxed">{a.recommendation}</p>
+        </div>
+      )}
+      {a.suggestedText && (
+        <div className="rounded-xl border-2 border-ink p-4">
+          <h3 className="text-[15px] font-bold text-ink">Ингэж засуулахыг санал болгоно</h3>
+          <p className="mt-2 font-serif text-[17px] leading-relaxed text-ink">{a.suggestedText}</p>
+          <CopyButton text={a.suggestedText} className="mt-3" />
+        </div>
+      )}
+      <p className="text-[14px] leading-relaxed text-muted">
+        AI зөвхөн энэ нэг заалтыг харсан. Хуулийн зөвлөгөө биш, алдаа байж болно. {left > 0 ? `Өнөөдөр дахин ${left} заалт үнэгүй шалгуулж болно.` : ""}
+      </p>
+      <div className="rounded-xl bg-accent-soft p-4 sm:p-5">
+        <p className="text-[16px] font-bold text-ink">Гэрээний үлдсэн заалтууд яаж бичигдсэн бэ?</p>
+        <p className="mt-1 text-[15px] leading-relaxed">Гэрээгээ бүтнээр нь оруулбал заалт бүрийг уншиж, дутуу зүйлийг олж, нөгөө талд өгөх засварын саналыг бэлдэж өгнө.</p>
+        <Link href={`/geree?type=${type}`} className="btn-primary mt-4 w-full text-center sm:w-auto">
+          Бүтнээр нь шалгуулах · {tg(fromMnt)}-өөс
+        </Link>
+      </div>
+    </section>
+  );
+}
+
+export function ClauseForm({ initialType, fromMnt }: { initialType: ContractType | null; fromMnt: number }) {
+  const [type, setType] = useState<ContractType | null>(initialType);
+  const [text, setText] = useState("");
+  const [ok, setOk] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<{ a: ClauseAnswer; left: number; type: ContractType } | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const length = text.trim().length;
+  const missing = [...(type ? [] : ["гэрээний төрлөө сонгох"]), ...(length < MIN ? ["заалтаа бичих"] : []), ...(ok ? [] : ["нөхцөлийг зөвшөөрөх"])];
+
+  useEffect(() => {
+    if (result) box.current?.querySelector<HTMLElement>("#clause-h")?.focus();
+  }, [result]);
+
+  async function submit() {
+    if (busy || missing.length || !type) return;
+    setBusy(true);
+    setError(null);
+    setResult(null);
+    try {
+      const r = await fetch("/api/zaalt", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type, text, consent: true }) });
+      const b = (await r.json().catch(() => ({}))) as { answer?: ClauseAnswer; left?: number; error?: string };
+      if (!r.ok || !b.answer) throw new Error(b.error ?? "Уучлаарай, шалгаж чадсангүй. Дахин оролдоно уу.");
+      setResult({ a: b.answer, left: b.left ?? 0, type });
+    } catch (e) {
+      setError(e instanceof Error && !(e instanceof TypeError) ? e.message : "Уучлаарай, интернэт холболтоо шалгаад дахин оролдоно уу.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="space-y-7">
+      <fieldset>
+        <legend className="text-lg font-bold text-ink">1. Ямар гэрээ вэ?</legend>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {CONTRACT_TYPES.map((t) => (
+            <label
+              key={t}
+              className={`inline-flex min-h-[44px] cursor-pointer items-center rounded-full border px-4 text-[15px] font-semibold transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ink ${
+                type === t ? "border-ink bg-ink text-surface" : "border-line bg-surface text-ink hover:border-ink"
+              }`}
+            >
+              <input type="radio" name="type" value={t} className="sr-only" checked={type === t} onChange={() => setType(t)} />
+              {CONTRACT_TYPE_LABEL[t]}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <div>
+        <label htmlFor="clause" className="text-lg font-bold text-ink">
+          2. Эргэлзэж байгаа заалт
+        </label>
+        <p id="clause-hint" className="mt-1 text-[14px] leading-relaxed text-muted">
+          Гэрээн дээрх шигээ үгчлэн бичээрэй. Хүний нэр, регистр, дансны дугаар бичих шаардлагагүй.
+        </p>
+        <textarea id="clause" className="field mt-2 min-h-[150px] py-3" value={text} maxLength={MAX} aria-describedby="clause-hint" onChange={(e) => setText(e.target.value)} />
+        <div className="mt-1 flex items-center justify-between gap-3 text-[13px] text-muted">
+          <button type="button" className="link min-h-[44px] text-[14px]" onClick={() => { setText(SAMPLE); setType("rental"); }}>
+            Жишээ заалтаар туршиж үзэх
+          </button>
+          <span className="tabular-nums">
+            {length}/{MAX}
+          </span>
+        </div>
+      </div>
+      <label className="flex cursor-pointer items-start gap-3 text-[15px] leading-snug">
+        <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-[rgb(var(--ink-rgb))]" checked={ok} onChange={(e) => setOk(e.target.checked)} />
+        <span>
+          Энэ бол хуулийн зөвлөгөө биш гэдгийг ойлгосон.{" "}
+          <Link href="/terms#zaalt" className="link" target="_blank" rel="noopener noreferrer">
+            Үйлчилгээний нөхцөл
+          </Link>
+          ,{" "}
+          <Link href="/privacy#zaalt" className="link" target="_blank" rel="noopener noreferrer">
+            Нууцлалын бодлого
+          </Link>
+          -ыг зөвшөөрч байна.
+        </span>
+      </label>
+      {error && (
+        <p className="rounded-lg border border-tertiary/40 bg-tertiary/10 px-3 py-2 text-[15px] text-ink" role="alert">
+          {error}
+        </p>
+      )}
+      <div>
+        <button type="button" className="btn-primary w-full sm:w-auto" disabled={busy || missing.length > 0} onClick={submit}>
+          {busy ? "Шалгаж байна…" : "Үнэгүй шалгуулах"}
+        </button>
+        <p className="mt-3 text-[15px] text-ink" role="status">
+          {busy ? "Хуулийн заалтуудтай тулгаж байна. Нэг минут хүртэл болж магадгүй." : missing.length && !result ? `Үлдсэн нь: ${missing.join(", ")}.` : ""}
+        </p>
+      </div>
+      <div ref={box}>{result && <ClauseResult a={result.a} type={result.type} fromMnt={fromMnt} left={result.left} />}</div>
+    </div>
+  );
+}

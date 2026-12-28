@@ -5,8 +5,7 @@ import "server-only";
  * Telegram: https://api.telegram.org/bot<TOKEN>/sendMessage?chat_id=<CHAT_ID>
  * Бусад webhook-д { text, ...extra } JSON илгээнэ. Алдаа гарвал үндсэн үйлдлийг унагахгүй.
  */
-export async function notifyText(text: string, extra: Record<string, unknown> = {}): Promise<void> {
-  const raw = process.env.ORDER_WEBHOOK_URL;
+export async function notifyText(text: string, extra: Record<string, unknown> = {}, raw = process.env.ORDER_WEBHOOK_URL): Promise<void> {
   if (!raw) return;
   try {
     const url = new URL(raw);

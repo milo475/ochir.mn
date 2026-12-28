@@ -30,6 +30,14 @@ describe("админы хамгаалалт", () => {
     expect(bare).toEqual([]);
   });
 
+  it("хуульчийн хуудас: isLawyer() бүр await-тай, нэвтрээгүй хүн хариу илгээж чадахгүй", async () => {
+    const bare = [...files("app"), ...files("components")].flatMap((f) => (read(f).match(/^.*\bisLawyer\(\).*$/gm) ?? []).filter((l) => !/await isLawyer\(\)/.test(l)));
+    expect(bare).toEqual([]);
+    vi.stubEnv("LAWYER_PASSWORD", "huulchiin-nuuts-ug");
+    const { sendAnswer } = await import("@/app/huulch/actions");
+    await expect(sendAnswer(undefined, new FormData())).rejects.toThrow("REDIRECT /huulch");
+  });
+
   it("админы хуудас, хаяг бүр нэвтэрснийг шалгана", () => {
     const entries = admin.filter((f) => /\/(page|route)\.tsx?$/.test(f));
     expect(entries.length).toBeGreaterThanOrEqual(7);

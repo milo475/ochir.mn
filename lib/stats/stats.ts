@@ -14,6 +14,7 @@ export const STAT_PAGES = [
   "/margaan",
   "/services/geree-bichuuleh",
   "/geree-bichuuleh",
+  "/zaalt",
   "/faq",
   "/minii-bichig",
   "/terms",
@@ -57,6 +58,10 @@ export type StatKey =
   | `miss:${string}`
   /** Нээж уншсан асуулт */
   | `faq:${string}`
+  /** Нэг заалтын үнэгүй шалгалт: AI дуудсан, хариу гарсан, өдрийн хязгаарт тулсан */
+  | "zaalt:asked"
+  | "zaalt:done"
+  | "zaalt:full"
   /** Хязгаарт тулж тоологдоогүй хаягийн тоо (хаяг нь хадгалагдахгүй) */
   | "drop:limit";
 

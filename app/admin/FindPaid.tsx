@@ -63,7 +63,9 @@ export async function FindPaid({ params }: { params: FindParams }) {
                   </p>
                   <p>Төлсөн: {fmt.format(o.paidAt)}</p>
                 </div>
-                {canReissue(o) ? (
+                {o.svc === "huulch" ? (
+                  <p className="text-muted">Хариу нь тухайн гэрээ, гомдлынх нь линк дээр гарна</p>
+                ) : canReissue(o) ? (
                   <NewLink svc={actionSvc(o.svc)} id={o.id} />
                 ) : (
                   <p className="text-muted">{o.refundedAt ? "Төлбөрийг нь буцаасан" : "Бичиг нь устсан"} тул шинэ линк гарахгүй</p>

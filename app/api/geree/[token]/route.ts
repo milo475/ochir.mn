@@ -1,5 +1,7 @@
 import { getDeps } from "@/lib/geree/deps";
 import { deleteCheck, viewByToken } from "@/lib/geree/service";
+import { getReviewDeps } from "@/lib/huulch/deps";
+import { wipeReview } from "@/lib/huulch/service";
 import { errorResponse, json } from "../http";
 
 export const runtime = "nodejs";
@@ -20,7 +22,9 @@ export async function GET(_req: Request, { params }: Ctx) {
 export async function DELETE(_req: Request, { params }: Ctx) {
   const { token } = await params;
   try {
+    const id = (await viewByToken(getDeps(), token))?.id;
     const ok = await deleteCheck(getDeps(), token);
+    if (ok && id) await wipeReview(getReviewDeps(), "geree", id);
     return ok ? new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } }) : json({ error: "Шалгалт олдсонгүй" }, 404);
   } catch (e) {
     return errorResponse(e, "delete");

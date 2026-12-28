@@ -8,6 +8,10 @@ import { proposalModel, renderProposal } from "@/lib/geree/proposal";
 import type { TranscriptPage, VerifiedReport } from "@/lib/geree/types";
 import { EMPTY_ME, type Me } from "@/lib/gomdol/v2/docs";
 import { loadMe, saveMe } from "@/lib/gomdol/v2/local";
+import { letterPdf } from "@/lib/pdf/document";
+import { PROPOSAL_GUIDE } from "@/lib/gomdol/v2/guide";
+import { NextSteps } from "../gomdol/v2/NextSteps";
+import { PdfButtons } from "../PdfButtons";
 import { CopyButton } from "./CopyButton";
 
 const FIELDS: { k: keyof Me; label: string; auto: string; wide?: boolean }[] = [
@@ -26,7 +30,8 @@ export function ProposalPanel({ report, transcript, context, date }: { report: V
   const [me, setMe] = useState<Me>(EMPTY_ME);
   useEffect(() => setMe(loadMe()), []);
   const m = useMemo(() => proposalModel(report, transcript, context, me, new Date(date)), [report, transcript, context, me, date]);
-  if (!m) return null;
+  const doc = useMemo(() => m && letterPdf(m), [m]);
+  if (!m || !doc) return null;
   const update = (k: keyof Me, v: string) =>
     setMe((x) => {
       const n = { ...x, [k]: v };
@@ -48,6 +53,7 @@ export function ProposalPanel({ report, transcript, context, date }: { report: V
           ))}
         </div>
       </section>
+      <PdfButtons doc={doc} />
       <div className="no-print flex flex-wrap gap-3">
         <CopyButton text={renderProposal(m)} label="Хуулах" />
         <button type="button" className="btn-ghost min-h-[36px] text-sm" onClick={() => window.print()}>
@@ -55,6 +61,7 @@ export function ProposalPanel({ report, transcript, context, date }: { report: V
         </button>
       </div>
       <LetterDocument m={m} />
+      <NextSteps steps={PROPOSAL_GUIDE} />
       <PrintStyle css={PRINT_A4_CSS} />
     </div>
   );

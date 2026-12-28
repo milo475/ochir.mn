@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { draftConfig } from "@/lib/bichuuleh/config";
+import { clauseConfig } from "@/lib/zaalt/config";
 import { SITE_URL } from "@/lib/site";
 
 // «Гэрээ бичүүлэх» нээлттэй эсэх ажиллах үед мэдэгдэнэ (app/layout.tsx)
@@ -13,6 +14,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${SITE_URL}/services/geree`, lastModified: now, priority: 0.8 },
     ...(draftConfig().enabled ? [{ url: `${SITE_URL}/services/geree-bichuuleh`, lastModified: now, priority: 0.8 }] : []),
     { url: `${SITE_URL}/services/gomdol`, lastModified: now, priority: 0.8 },
+    ...(clauseConfig().enabled ? [{ url: `${SITE_URL}/zaalt`, lastModified: now, priority: 0.8 }] : []),
     { url: `${SITE_URL}/faq`, lastModified: now, priority: 0.7 },
     { url: `${SITE_URL}/privacy`, lastModified: now, priority: 0.3 },
     { url: `${SITE_URL}/terms`, lastModified: now, priority: 0.3 },

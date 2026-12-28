@@ -9,7 +9,7 @@ import { instagramDmUrl, instagramHandle, messengerUrl, phone, phoneHref } from 
 export function Footer({ drafting }: { drafting: boolean }) {
   const pathname = usePathname();
   const services = serviceLinks(drafting);
-  if (pathname?.startsWith("/admin")) return null;
+  if (pathname?.startsWith("/admin") || pathname === "/huulch") return null;
   return (
     <footer className="mt-16 border-t border-line bg-bg sm:mt-24">
       <div className="container-page grid grid-cols-2 gap-6 py-8 sm:grid-cols-3 sm:gap-10 sm:py-12">

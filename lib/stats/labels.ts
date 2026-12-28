@@ -13,12 +13,16 @@ export const PAGE_LABEL: Record<StatPage, string> = {
   "/services/geree-bichuuleh": "Гэрээ бичүүлэх: танилцуулга",
   "/geree-bichuuleh": "Гэрээ бичүүлэх: маягт",
   "/geree-bichuuleh/*": "Гэрээ бичүүлэх: төлбөр, гэрээ",
+  "/zaalt": "Нэг заалт үнэгүй шалгах",
   "/faq": "Асуулт, хариулт",
   "/minii-bichig": "Миний бичгүүд",
   "/terms": "Үйлчилгээний нөхцөл",
   "/privacy": "Нууцлалын бодлого",
 };
 export const SERVICE_LABEL: Record<StatService, string> = { geree: "Гэрээ шалгах", margaan: "Гэрээ хийсэн", gomdol: "Гэрээ хийгээгүй", bichuuleh: "Гэрээ бичүүлэх" };
+/** Мөнгө төлдөг бүх зүйл: маягттай үйлчилгээнүүд, бэлэн бичигт нэмж авдаг хуульчийн хяналт */
+export type PaidService = StatService | "huulch";
+export const PAID_LABEL: Record<PaidService, string> = { ...SERVICE_LABEL, huulch: "Хуульчийн хяналт" };
 export const SOURCE_LABEL: Record<StatSource, string> = {
   facebook: "Facebook",
   instagram: "Instagram",

@@ -20,7 +20,7 @@ export function Header({ drafting }: { drafting: boolean }) {
     };
   }, [open]);
 
-  if (pathname?.startsWith("/admin")) return null;
+  if (pathname?.startsWith("/admin") || pathname === "/huulch") return null;
 
   return (
     <header className="sticky top-0 z-50 border-b border-line bg-surface">
