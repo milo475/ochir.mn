@@ -60,7 +60,9 @@ describe("AI-аас асуух: хариуг тулгах", () => {
     expect(a.steps).toEqual(["102 руу залгаарай."]);
   });
   it("өгсөн хууль хариулахгүй бол шударгаар хэлнэ; юу ч үлдээгүй бол null", () => {
-    expect(verifyAnswer(raw({ covered: false }), [art()], Q)).toEqual(NO_LAW);
+    expect(verifyAnswer(raw({ covered: false, lawRefs: [] }), [art()], Q)).toEqual(NO_LAW);
+    // Тулгагдсан ишлэлтэй хэсэгчилсэн хариуг хаяхгүй
+    expect(verifyAnswer(raw({ covered: false }), [art()], Q)).toMatchObject({ kind: "law" });
     expect(verifyAnswer(raw({ answer: "45 хоног.", lawRefs: [] }), [art()], Q)).toBeNull();
   });
   it("хуулийн хэмжээ хязгаартай, чухлаас нь", () => {

@@ -72,6 +72,8 @@ export async function askChat(d: ChatDeps, i: Ask): Promise<Asked> {
     else {
       const r = await d.ai.answer({ question, history, articles, signal });
       usage = addUsage(usage, r.usage);
+      // Зөвхөн тоо: яагаад «хууль алга» гэснийг ойлгоход, асуултын агуулгагүй
+      d.log(`[chat] articles=${articles.length} covered=${r.data.covered} refs=${r.data.lawRefs.length}`);
       answer = verifyAnswer(r.data, articles, [question, ...history.map((h) => h.question)].join("\n"));
     }
     if (!answer) throw new Error("ChatNothingLeft");

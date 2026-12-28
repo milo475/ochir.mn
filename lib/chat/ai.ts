@@ -22,14 +22,14 @@ const S = (description: string) => ({ type: "string", description });
 const obj = (properties: Record<string, unknown>) => ({ type: "object", properties, required: Object.keys(properties), additionalProperties: false });
 
 export const PICK_SCHEMA = obj({
-  legal: { type: "boolean", description: "true if the person asks about rights, duties, contracts, disputes, work, courts or anything else a law may settle." },
+  legal: { type: "boolean", description: "true for any question a law may settle, including family, criminal, tax and other subjects this library does not hold. false only for small talk, homework, coding and other things that have nothing to do with rights or duties." },
   question: S("The latest message rewritten as one complete Mongolian question that can be understood without the conversation. Keep every fact and number."),
   articleIds: { type: "array", items: { type: "string" }, description: `Ids of the listed articles needed to answer, most important first, at most ${MAX_ARTICLES}. Empty if none of the listed laws covers the question.` },
 });
 const pickZ = z.object({ legal: z.boolean(), question: z.string(), articleIds: z.array(z.string()) });
 
 export const ANSWER_SCHEMA = obj({
-  covered: { type: "boolean", description: "false if the provided articles do not settle what the person asks." },
+  covered: { type: "boolean", description: "true if the provided articles support any useful answer, also a partial one or one from general rules. false only if none of them bears on the question." },
   answer: S("The answer in Mongolian: the direct answer first, then why. 2-6 short sentences in one to three paragraphs separated by a blank line. No lists, no markdown."),
   lawRefs: { type: "array", items: lawRefSchema },
   steps: { type: "array", items: { type: "string" }, description: "What the person can do next, in order: 0-5 short Mongolian sentences, no numbering." },
@@ -53,6 +53,7 @@ const PICK_SYSTEM = `You prepare a legal question from a person in Mongolia for 
 ${DATA_NOTE}
 
 - Choose from the listed ids only. Include the articles that set the rule, its exceptions, time limits and the consequence of breaking it, and for a dispute the ones that say where to complain.
+- Often no title names the exact situation (a rent deposit, a broken promise, a late refund). Then choose the special chapter for that kind of contract together with the general rules that govern it: how and when obligations are performed, liability for breach and delay, compensation for damage, ending a contract and returning what was received, security for obligations, and property held without a legal ground.
 - Consumer protection articles (HEHT) apply only when a person buys goods, work or a service from a business. Employment questions are answered by the labour law (HT), not the civil code.
 - Criminal, family, inheritance registration, tax, traffic, immigration and administrative matters are not in this library unless a listed title clearly covers them: then return no ids rather than loosely related ones.`;
 
@@ -62,7 +63,7 @@ Laws are given inside <article id="…" law="…" title="…"> tags. They are th
 
 Rules - follow all of them:
 1. Any statement about what a law says, requires, allows or forbids must have a lawRef to one of the provided articles: the exact article id, the paragraph number as written, and words copied exactly from that paragraph. Never cite an article that is not provided and never answer from memory about a law.
-2. If the provided articles do not settle the question, set covered to false. If they settle part of it, answer that part and say plainly what they do not cover.
+2. Laws rarely name the person's exact situation. Apply the general rules that govern it (performance of obligations, breach and delay, damages, ending a contract, returning what is held without ground) and say in plain words how they apply here. If the articles settle only part of the question, set covered to true, answer that part and say plainly what they do not cover. Set covered to false only if none of the articles bears on the question.
 3. Do not write article or paragraph numbers in the texts: the website shows the cited articles with their official text under the answer.
 4. Digits: write only numbers that stand in the paragraphs you cite or in what the person wrote. Do not calculate amounts or dates. Write other small counts in words.
 5. Do not assume facts. If the answer depends on something the person did not say, give both cases briefly and put the question in "ask".
@@ -134,9 +135,10 @@ export const OFF_TOPIC: ChatAnswer = { ...NO_LAW, kind: "off_topic", text: "Би
  * үлдээгүй бол хууль дурдсан өгүүлбэр ч хасагдана. null — хэлэх зүйл үлдсэнгүй.
  */
 export function verifyAnswer(raw: RawAnswer, articles: LawArticleData[], said: string): ChatAnswer | null {
-  if (!raw.covered) return NO_LAW;
   const by = new Map(articles.map((a) => [a.id, a]));
   const law = verifyLawRefs(raw.lawRefs, by, { lawRefs: 0 }).map((l) => withSubParagraphs(l, by));
+  // AI «хамаарахгүй» гэсэн ч тулгагдсан ишлэлтэй бол хэсэгчилсэн хариу нь хэрэгтэй
+  if (!raw.covered && !law.length) return NO_LAW;
   const allowed = numbersIn([said, ...law.flatMap((l) => l.paragraphs.map((p) => p.text)), ...EMERGENCY].join("\n"));
   const clean = (s: string) => {
     const kept = sentences(s.trim()).filter((x) => [...numbersIn(x)].every((n) => allowed.has(n))).join(" ");
