@@ -39,6 +39,7 @@ describe("орлого, AI зардал, ашиг", () => {
       ["geree", 45000],
       ["margaan", 25000],
       ["gomdol", 0],
+      ["bichuuleh", 0],
     ]);
   });
 

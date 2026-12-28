@@ -447,3 +447,55 @@ h3 {
     margin-right: 0.35em;
   }
 }
+
+/* Гэрээ бичүүлэх — гэрээ, хавсралт. Зай нь lib/pdf/document.ts → contractPdf-тэй ижил */
+.doc-contract .doc-title {
+  margin-top: 0;
+  letter-spacing: 0.12em;
+}
+.doc-split {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.2em 2em;
+  margin-top: 1.25em;
+}
+.doc-contract .doc-section > h3 {
+  text-align: center;
+}
+.doc-contract .doc-body p.doc-numbered {
+  display: grid;
+  grid-template-columns: 2.6em 1fr;
+  text-indent: 0;
+  margin-top: 0.25em;
+  break-inside: avoid;
+}
+.doc-numbered > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.doc-contract .doc-body p.doc-plain {
+  text-indent: 0;
+}
+/* Сүүлийн заалт, хоёр талын гарын үсэг нэг хуудсанд */
+.doc-closing {
+  break-inside: avoid;
+}
+.doc-signer {
+  margin-top: 1.4em;
+}
+.doc-signer .doc-sign {
+  margin-top: 1.4em;
+}
+.doc-contract .doc-signer p {
+  text-indent: 0;
+}
+.doc-attachment {
+  margin-top: 1.25rem;
+}
+@media print {
+  .doc-attachment {
+    margin-top: 0;
+    break-before: page;
+  }
+}

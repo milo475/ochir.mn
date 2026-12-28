@@ -3,13 +3,14 @@
 import { unstable_rethrow } from "next/navigation";
 import { useState, useTransition } from "react";
 import { CopyButton } from "@/components/geree/CopyButton";
+import type { ActionSvc } from "./orders";
 import { newLink } from "./order-actions";
 
 const REFUSED = "Шинэ линк гарсангүй. Зөвхөн төлсөн, буцаагаагүй, бичиг нь устаагүй захиалгад гарна. Хуудсаа шинэчлээд дахин үзээрэй.";
 const LOST = "Уучлаарай, хариу ирсэнгүй. Интернэтээ шалгаад дахин оролдоорой.";
 
 /** Линкээ алдсан хүнд шинэ линк. Гарсан линк зөвхөн энэ дэлгэцэнд, хуудсаа хаатал байна — хаана ч хадгалахгүй */
-export function NewLink({ svc, id }: { svc: "geree" | "gomdol"; id: string }) {
+export function NewLink({ svc, id }: { svc: ActionSvc; id: string }) {
   const [link, setLink] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [busy, start] = useTransition();

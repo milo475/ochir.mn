@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { isAdmin } from "@/lib/auth";
+import { getDraftDeps } from "@/lib/bichuuleh/deps";
+import * as draft from "@/lib/bichuuleh/service";
 import { getDeps } from "@/lib/geree/deps";
 import * as geree from "@/lib/geree/service";
 import { getGomdolDeps } from "@/lib/gomdol/deps";
@@ -13,8 +15,9 @@ type Op = "adminRetry" | "markRefunded" | "undoRefund" | "acceptPayment";
 /** Боломжгүй үйлдэл (жишээ нь бичиг нь аль хэдийн гарсан) бол service өөрөө татгалзана — жагсаалт шинэчлэгдээд л харагдана */
 async function run(form: FormData, op: Op) {
   const id = String(form.get("id") ?? "");
-  if (id) await (form.get("svc") === "geree" ? geree[op](getDeps(), id) : gomdol[op](getGomdolDeps(), id));
-  for (const p of ["/admin", "/admin/geree", "/admin/gomdol", "/admin/orlogo"]) revalidatePath(p);
+  const svc = form.get("svc");
+  if (id) await (svc === "geree" ? geree[op](getDeps(), id) : svc === "bichuuleh" ? draft[op](getDraftDeps(), id) : gomdol[op](getGomdolDeps(), id));
+  for (const p of ["/admin", "/admin/geree", "/admin/gomdol", "/admin/bichuuleh", "/admin/orlogo"]) revalidatePath(p);
 }
 
 export async function retryOrder(form: FormData) {
@@ -43,5 +46,7 @@ export async function acceptOrder(form: FormData) {
 export async function newLink(form: FormData) {
   if (!(await isAdmin())) redirect("/admin");
   const id = String(form.get("id") ?? "");
-  return form.get("svc") === "geree" ? geree.reissueLink(getDeps(), id) : gomdol.reissueLink(getGomdolDeps(), id);
+  const svc = form.get("svc");
+  if (svc === "bichuuleh") return draft.reissueLink(getDraftDeps(), id);
+  return svc === "geree" ? geree.reissueLink(getDeps(), id) : gomdol.reissueLink(getGomdolDeps(), id);
 }

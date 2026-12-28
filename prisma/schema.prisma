@@ -177,3 +177,38 @@ model DailyStat {
 
   @@id([day, key])
 }
+
+/// Гэрээ бичүүлэх (/geree-bichuuleh). Нэр, регистр, хаяг, утас, данс ЭНД БАЙХГҮЙ — зөвхөн хөтөчид
+model ContractDraft {
+  id            String    @id
+  /// Нууц линкийн token-ий sha256 (token өөрөө хадгалагдахгүй)
+  tokenHash     String    @unique
+  type          String
+  status        String
+  priceMnt      Int
+  input         Json?
+  /// AI-аар дахин найруулуулахаар ирсэн хариулт — амжилттай болтол өмнөх нь хэвээр
+  pendingInput  Json?
+  /// AI-ийн нэмэлт заалт, тайлбар (үндсэн гэрээг код input-ээс гаргана)
+  result        Json?
+  wirePaymentId String?   @unique
+  wireCheckedAt DateTime?
+  paidAt        DateTime?
+  revisionUsed  Boolean   @default(false)
+  attempts      Int       @default(0)
+  aiFailures    Int       @default(0)
+  resubmits     Int       @default(0)
+  lockedUntil   DateTime?
+  message       String?
+  error         String?
+  test          Boolean   @default(false)
+  usage         Json?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  doneAt        DateTime?
+  deliveredAt   DateTime?
+  refundedAt    DateTime?
+
+  @@index([status, createdAt])
+  @@index([paidAt])
+}

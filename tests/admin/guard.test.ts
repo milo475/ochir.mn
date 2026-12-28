@@ -45,7 +45,7 @@ describe("админы хамгаалалт", () => {
 
   it("нэвтрээгүй хүн туршилтын хаягийг ажиллуулж чадахгүй", async () => {
     vi.stubEnv("ADMIN_PASSWORD", "zuv-nuuts-ug");
-    for (const m of [await import("@/app/admin/geree/test/route"), await import("@/app/admin/gomdol/test/route")]) {
+    for (const m of [await import("@/app/admin/geree/test/route"), await import("@/app/admin/gomdol/test/route"), await import("@/app/admin/bichuuleh/test/route")]) {
       expect((await m.POST(new Request("https://ochirservice.com/x", { method: "POST" }))).status).toBe(401);
     }
   });

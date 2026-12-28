@@ -59,7 +59,7 @@ describe("админ хуудас", () => {
   });
 
   it("гэрээ, гомдлын агуулгыг админ хуудас уншдаггүй", () => {
-    for (const p of ["app/admin/page.tsx", "app/admin/orlogo/page.tsx", "app/admin/geree/page.tsx", "app/admin/gomdol/page.tsx", "app/admin/FindPaid.tsx", "lib/admin/attention.ts", "lib/admin/find-paid.ts", "lib/admin/money.ts"]) {
+    for (const p of ["app/admin/page.tsx", "app/admin/orlogo/page.tsx", "app/admin/geree/page.tsx", "app/admin/gomdol/page.tsx", "app/admin/bichuuleh/page.tsx", "app/admin/FindPaid.tsx", "lib/admin/attention.ts", "lib/admin/find-paid.ts", "lib/admin/money.ts"]) {
       expect(readFileSync(new URL(`../../${p}`, import.meta.url), "utf8")).not.toMatch(/\.(transcript|report|result|input|pendingInput|context)\b/);
     }
   });

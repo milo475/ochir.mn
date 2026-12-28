@@ -1,3 +1,4 @@
+import type { ContractModel } from "@/lib/bichuuleh/build";
 import type { LetterModel } from "@/lib/gomdol/letter";
 import type { ClaimModel } from "@/lib/gomdol/v2/docs";
 
@@ -31,8 +32,12 @@ export type PdfBlock =
       keepNext?: boolean;
     }
   /** «Нэр: утга» мөр */
-  | { kind: "pair"; label: string; value: string; before: number }
-  | { kind: "sign"; role: string; name: string };
+  | { kind: "pair"; label: string; value: string; before: number; keepNext?: boolean }
+  /** Нэг мөрөнд зүүн, баруун талд (гэрээний газар, огноо) */
+  | { kind: "split"; left: string; right: string; before: number }
+  /** Шинэ хуудаснаас (гэрээний хавсралт) */
+  | { kind: "break" }
+  | { kind: "sign"; role: string; name: string; before?: number };
 
 export interface PdfDoc {
   /** Файлын мэдээлэлд орох нэр — хувийн мэдээлэлгүй */
@@ -42,7 +47,7 @@ export interface PdfDoc {
 }
 
 /** Файлын нэр: бичгийн төрөл, огноо. Нэр, хаяг орохгүй. Латин үсэг — аль ч төхөөрөмж, апп дээр эвдрэхгүй */
-const FILE_NAME: Record<string, string> = { ШААРДЛАГА: "Shaardlaga", ГОМДОЛ: "Gomdol", НЭХЭМЖЛЭЛ: "Nehemjlel", ӨРГӨДӨЛ: "Urgudul" };
+const FILE_NAME: Record<string, string> = { ШААРДЛАГА: "Shaardlaga", ГОМДОЛ: "Gomdol", НЭХЭМЖЛЭЛ: "Nehemjlel", ӨРГӨДӨЛ: "Urgudul", "ЗЭЭЛИЙН ГЭРЭЭ": "Zeeliin-geree" };
 const fileName = (title: string, date: string) => `${FILE_NAME[title] ?? "Bichig"}-${date.replace(/\./g, "-")}.pdf`;
 
 const list = (items: string[], left: number, align: "left" | "justify"): PdfBlock[] =>
@@ -57,7 +62,7 @@ const titles = (title: string, subject: string): PdfBlock[] => [
 /** Биеийн эхний хэсгийн дээд зай — .doc-body-ийнхтэй нийлнэ (margin collapse) */
 function body(blocks: PdfBlock[]): PdfBlock[] {
   const first = blocks[0];
-  return first && "before" in first ? [{ ...first, before: Math.max(first.before, 1) }, ...blocks.slice(1)] : blocks;
+  return first && "before" in first ? [{ ...first, before: Math.max(first.before ?? 0, 1) }, ...blocks.slice(1)] : blocks;
 }
 
 /** Гарын үсэг шинэ хуудсанд ганцаараа гарахгүй — өмнөх хэсэгтэйгээ хамт */
@@ -123,6 +128,39 @@ export function claimPdf(m: ClaimModel): PdfDoc {
         m.signature,
       ),
       { kind: "text", text: "AI загвар — хуулийн зөвлөгөө биш", align: "center", small: true, before: 2.5 },
+    ],
+  };
+}
+
+/** Гэрээ, хавсралтууд (ContractDocument.tsx). `date` — файлын нэрэнд орох огноо, 2026.12.28 */
+export function contractPdf(m: ContractModel, date: string): PdfDoc {
+  const heading = (text: string, before: number): PdfBlock => ({ kind: "text", text, style: "bold", align: "center", before, keepNext: true });
+  /** Гарын үсэгтэй хуудсанд заавал гэрээний заалт хамт байна — дан гарын үсэгтэй хуудсыг өөр гэрээнд хавсаргаж болохгүй */
+  const lastTwo = (s: number, c: number) => s === m.sections.length - 1 && c >= m.sections[s]!.clauses.length - 2;
+  return {
+    title: `${m.title} ${date}`,
+    fileName: fileName(m.title, date),
+    blocks: [
+      { kind: "text", text: m.title, style: "bold", align: "center", letterSpacing: 0.12, before: 0, keepNext: true },
+      { kind: "split", left: m.place, right: m.date, before: 1.25 },
+      { ...paragraph(m.preamble), before: 1 } as PdfBlock,
+      ...m.sections.flatMap((s, k): PdfBlock[] => [
+        heading(`${s.no}. ${s.heading.toUpperCase()}`, 1.1),
+        ...s.clauses.map((c, i): PdfBlock => ({ kind: "text", text: c.text, marker: `${c.no}.`, left: 2.6, align: "justify", before: i ? 0.25 : 0.4, keepNext: lastTwo(k, i) })),
+      ]),
+      ...m.signatures.flatMap((s, i): PdfBlock[] => [
+        { kind: "text", text: `${s.role.toUpperCase()}:`, style: "bold", before: i ? 1.8 : 1.4, keepNext: true },
+        ...s.lines.map(([label, value], k): PdfBlock => ({ kind: "pair", label: `${label}:`, value, before: k ? 0 : 0.2, keepNext: true })),
+        { kind: "sign", role: s.role, name: s.name, before: 1.4 },
+      ]),
+      ...m.attachments.flatMap((a): PdfBlock[] => [
+        { kind: "break" },
+        { kind: "text", text: `Хавсралт ${a.no}`, style: "italic", before: 0, keepNext: true },
+        heading(a.title.toUpperCase(), 1),
+        ...a.paragraphs.map((text, i): PdfBlock => ({ kind: "text", text, align: "justify", before: i ? 0.4 : 1 })),
+        ...a.items.map((text, i): PdfBlock => ({ kind: "text", text, marker: `${i + 1}.`, left: 2.2, align: "left", before: i ? 0.2 : 0.6 })),
+        ...a.signatures.map((s): PdfBlock => ({ kind: "sign", ...s })),
+      ]),
     ],
   };
 }

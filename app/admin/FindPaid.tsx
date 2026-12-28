@@ -2,7 +2,7 @@ import { tg } from "@/data/prices";
 import { FIND_DAYS, parseFind } from "@/lib/admin/find-paid";
 import { canReissue } from "@/lib/geree/delivery";
 import { NewLink } from "./NewLink";
-import { findPaidOrders, SERVICE } from "./orders";
+import { actionSvc, findPaidOrders, SERVICE } from "./orders";
 
 export interface FindParams {
   dugaar?: string | string[];
@@ -64,7 +64,7 @@ export async function FindPaid({ params }: { params: FindParams }) {
                   <p>Төлсөн: {fmt.format(o.paidAt)}</p>
                 </div>
                 {canReissue(o) ? (
-                  <NewLink svc={o.svc === "geree" ? "geree" : "gomdol"} id={o.id} />
+                  <NewLink svc={actionSvc(o.svc)} id={o.id} />
                 ) : (
                   <p className="text-muted">{o.refundedAt ? "Төлбөрийг нь буцаасан" : "Бичиг нь устсан"} тул шинэ линк гарахгүй</p>
                 )}

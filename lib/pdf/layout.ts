@@ -54,6 +54,8 @@ interface Row {
   height: number;
   /** Дараагийн мөртэйгээ нэг хуудсанд */
   keep: boolean;
+  /** Шинэ хуудаснаас эхэлнэ */
+  fresh?: boolean;
   texts: TextItem[];
   rules: RuleItem[];
 }
@@ -151,7 +153,15 @@ export function layout(blocks: PdfBlock[], fonts: Fonts): PdfPage[] {
 
   const rows: Row[] = [];
   for (const b of blocks) {
-    if (b.kind === "head") {
+    if (b.kind === "break") {
+      rows.push({ before: 0, height: 0, keep: true, fresh: true, texts: [], rules: [] });
+    } else if (b.kind === "split") {
+      const right = cleanText(b.right);
+      const max = WIDTH - width(right) - 2 * EM;
+      wrap(b.left, "regular", max).forEach((line, i) =>
+        rows.push({ before: i ? 0 : b.before * EM, height: LH, keep: true, texts: [item(line, 0, 0), ...(i ? [] : [item(right, WIDTH - width(right), 0)])], rules: [] }),
+      );
+    } else if (b.kind === "head") {
       const col = (WIDTH - 2 * EM) / 2;
       const texts: TextItem[] = [];
       let y = 0;
@@ -174,13 +184,13 @@ export function layout(blocks: PdfBlock[], fonts: Fonts): PdfPage[] {
         rows.push({
           before: i ? 0 : b.before * EM,
           height: LH,
-          keep: i < all.length - 1,
+          keep: i < all.length - 1 || !!b.keepNext,
           texts: [...(i ? [] : [item(label, left, 0)]), item(line, x, 0)],
           rules: [],
         }),
       );
     } else if (b.kind === "sign") {
-      signature(b.role, b.name);
+      signature(b.role, b.name, b.before);
     } else {
       const style = b.style ?? "regular";
       const size = b.small ? EM * 0.75 : EM;
@@ -230,7 +240,7 @@ export function layout(blocks: PdfBlock[], fonts: Fonts): PdfPage[] {
   return paginate(rows);
 
   /** «Нэхэмжлэгч: ......... /Б.Нэр/» — голлож; багтахгүй урт нэр дараагийн мөрөнд */
-  function signature(role: string, name: string) {
+  function signature(role: string, name: string, before = 3.5) {
     const LINE = 9 * EM;
     const CAPTION = 0.7 * EM;
     const parts: { text: string | null; width: number }[] = [
@@ -252,7 +262,7 @@ export function layout(blocks: PdfBlock[], fonts: Fonts): PdfPage[] {
     }
     lines.forEach((line, i) => {
       let x = (WIDTH - line.reduce((s, p) => s + p.width, (line.length - 1) * EM)) / 2;
-      const row: Row = { before: i ? 0.6 * EM : 3.5 * EM, height: LH, keep: true, texts: [], rules: [] };
+      const row: Row = { before: (i ? 0.6 : before) * EM, height: LH, keep: true, texts: [], rules: [] };
       for (const p of line) {
         if (p.text !== null) row.texts.push(item(p.text, x, 0));
         else {
@@ -281,7 +291,8 @@ function paginate(rows: Row[]): PdfPage[] {
   };
   for (let i = 0; i < rows.length; ) {
     let end = i;
-    while (end < rows.length - 1 && rows[end]!.keep) end++;
+    while (end < rows.length - 1 && rows[end]!.keep && !rows[end + 1]!.fresh) end++;
+    if (rows[i]!.fresh && y) next();
     const group = rows.slice(i, end + 1);
     const need = group.reduce((s, r, k) => s + r.height + (k || y ? r.before : 0), 0);
     if (y && y + need > HEIGHT) next();

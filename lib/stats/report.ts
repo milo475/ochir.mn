@@ -20,7 +20,7 @@ export function funnel(rows: StatRow[], days: string[], svc: StatService): { row
   const n = counter(rows, days);
   const out = days.map((day) => ({
     day,
-    opened: n(day, `view:/${svc}`),
+    opened: n(day, svc === "bichuuleh" ? "view:/geree-bichuuleh" : `view:/${svc}`),
     started: n(day, `${svc}:start`),
     created: n(day, `${svc}:created`),
     paid: n(day, `${svc}:paid`),

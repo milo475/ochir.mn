@@ -1,0 +1,427 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { sendHit } from "@/components/stats/Hit";
+import { PayNote } from "../PayNote";
+import { buildContract } from "@/lib/bichuuleh/build";
+import { BLANK, SITUATION_MAX, answerError, draftInputError, draftInputZ, normalizeDraftAnswer, situationError, visibleDraftQuestions } from "@/lib/bichuuleh/input";
+import { CONTRACTS, contractDef } from "@/lib/bichuuleh/registry";
+import { group, percent } from "@/lib/bichuuleh/text";
+import type { Answers, DraftInput, DraftQuestion, DraftType } from "@/lib/bichuuleh/types";
+import { clearWizard, readWizard, saveWizard } from "@/lib/gomdol/v2/local";
+import { saveDraft, wizardKey } from "./storage";
+
+/**
+ * Гэрээний нөхцөлийг асуулт бүр тусдаа дэлгэцэнд асууна. Нэр, регистр, хаяг, данс энд асуухгүй —
+ * гэрээ бэлэн болсны дараа хүний өөрийн төхөөрөмж дээр бөглөнө (DetailsForm).
+ */
+interface State {
+  type: DraftType | null;
+  answers: Answers;
+  situation: string;
+}
+type Step = { key: "type" } | { key: "q"; q: DraftQuestion } | { key: "situation" } | { key: "review" };
+
+const only = CONTRACTS.length === 1 ? CONTRACTS[0]!.type : null;
+const EMPTY: State = { type: only, answers: {}, situation: "" };
+
+const display = (q: DraftQuestion, raw: string | undefined): string => {
+  const v = raw ? normalizeDraftAnswer(q, raw) : null;
+  if (v === null) return "—";
+  if (v === BLANK) return "Хоосон — гэрээн дээр гараар бөглөнө";
+  if (q.kind === "money") return `${group(Number(v))}₮`;
+  if (q.kind === "percent") return `${percent(v)} хувь`;
+  return q.kind === "date" ? v.replace(/-/g, ".") : v;
+};
+
+function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={onClick}
+      className={`min-h-[44px] rounded-xl border px-3.5 py-2 text-left text-[15px] transition-colors ${on ? "border-ink bg-ink text-surface" : "border-line bg-surface text-ink hover:border-ink"}`}
+    >
+      {children}
+    </button>
+  );
+}
+
+type Props =
+  | { mode: "create"; priceMnt: number }
+  /** Админы төлбөргүй туршилт */
+  | { mode: "test" }
+  | { mode: "revise"; token: string; type: DraftType; initial: DraftInput | null; redraftAvailable: boolean; onDone: () => void; onCancel?: () => void };
+
+export function DraftWizard(p: Props) {
+  const revise = p.mode === "revise" ? p : null;
+  const key = p.mode === "test" ? "ochir-bichuuleh-test" : wizardKey(revise?.token);
+  const [base] = useState<State>(() => (revise ? { type: revise.type, answers: revise.initial?.answers ?? {}, situation: revise.initial?.situation ?? "" } : EMPTY));
+  /** Бэлэн гэрээг засаж байгаа — шууд хураангуйгаас эхэлнэ */
+  const editing = !!revise?.initial;
+  const [s, setS] = useState<State>(base);
+  const [i, setI] = useState(editing ? 999 : 0);
+  const [redraft, setRedraft] = useState(false);
+  const [restored, setRestored] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
+  const [consent, setConsent] = useState(p.mode !== "create");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const started = useRef(false);
+
+  useEffect(() => {
+    const d = readWizard<State>(key, base);
+    if (d) {
+      setS({ ...EMPTY, ...d.state, ...(revise ? { type: revise.type } : {}) });
+      setI(d.step);
+      setRestored(true);
+    }
+    setHydrated(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- зөвхөн эхний удаа сэргээнэ
+  }, []);
+
+  const steps = useMemo<Step[]>(
+    () => [
+      ...(only || revise ? [] : [{ key: "type" } as const]),
+      ...(s.type ? visibleDraftQuestions(s.type, s.answers).map((q) => ({ key: "q", q }) as const) : []),
+      { key: "situation" },
+      { key: "review" },
+    ],
+    [s.type, s.answers, revise],
+  );
+  const idx = Math.min(i, steps.length - 1);
+  const step = steps[idx]!;
+  const def = s.type ? contractDef(s.type) : null;
+  const parsed = useMemo(
+    () => (step.key === "review" && s.type ? draftInputZ.safeParse({ v: 1, type: s.type, answers: s.answers, situation: s.situation }) : null),
+    [step.key, s],
+  );
+  const plan = useMemo(() => (parsed?.success ? buildContract(parsed.data) : null), [parsed]);
+  const situationChanged = !!revise?.initial && s.situation.trim() !== revise.initial.situation;
+  /** Дахин найруулах эрхгүй бол өөрийн үгээр бичсэн хэсгийг өөрчлөх боломжгүй */
+  const situationLocked = editing && !revise!.redraftAvailable;
+
+  useEffect(() => {
+    if (hydrated) saveWizard(key, idx, s, base);
+  }, [hydrated, key, idx, s, base]);
+
+  const go = (n: number) => {
+    setError(null);
+    setI(Math.max(0, n));
+    requestAnimationFrame(() => heading.current?.focus());
+  };
+  const stepError = (st: Step): string | null => {
+    if (st.key === "type") return s.type ? null : "Гэрээнийхээ төрлийг сонгоорой.";
+    if (st.key === "q") return answerError(st.q, s.answers[st.q.id]);
+    return st.key === "situation" ? situationError(s.situation) : null;
+  };
+  const next = () => {
+    const e = stepError(step);
+    if (e) return setError(e);
+    if (p.mode === "create" && !started.current) {
+      started.current = true;
+      sendHit("bichuuleh:start");
+    }
+    // Засварт нэг хариуг өөрчлөөд, шинэ асуулт гараагүй бол шууд хураангуй руу буцна
+    const open = steps.findIndex((st, n) => n > idx && stepError(st) !== null);
+    go(editing ? (open < 0 ? steps.length - 1 : open) : idx + 1);
+  };
+  const answer = (id: string, v: string) => {
+    setError(null);
+    setS((x) => ({ ...x, answers: { ...x.answers, [id]: v } }));
+  };
+
+  async function submit() {
+    for (const [n, st] of steps.entries()) {
+      const e = stepError(st);
+      if (e) {
+        go(n);
+        setError(e);
+        return;
+      }
+    }
+    if (!parsed) return;
+    if (!parsed.success) {
+      const at = steps.findIndex((st) => st.key === "q" && st.q.id === parsed.error.issues[0]?.path[0]);
+      if (at >= 0) go(at);
+      setError(draftInputError(parsed.error));
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const url = p.mode === "create" ? "/api/bichuuleh" : p.mode === "test" ? "/admin/bichuuleh/test" : `/api/bichuuleh/${p.token}/revise`;
+      const r = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...parsed.data, ...(revise ? { redraft: redraft || situationChanged } : { consent: true }) }),
+      });
+      const res = (await r.json().catch(() => ({}))) as { id?: string; token?: string; error?: string };
+      if (!r.ok) throw new Error(res.error ?? "Уучлаарай, илгээж чадсангүй. Дахин оролдоно уу.");
+      clearWizard(key);
+      if (!revise && res.id && res.token) {
+        saveDraft({ id: res.id, token: res.token, type: def!.label, createdAt: new Date().toISOString() });
+        location.assign(`/geree-bichuuleh/${res.token}`);
+        return;
+      }
+      revise?.onDone();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Уучлаарай, алдаа гарлаа. Дахин оролдоно уу.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const title =
+    step.key === "type"
+      ? "Ямар гэрээ хэрэгтэй вэ?"
+      : step.key === "q"
+        ? step.q.label
+        : step.key === "situation"
+          ? "Өөр юу тохирсон бэ?"
+          : editing
+            ? "Гэрээний нөхцлөө засах"
+            : "Шалгаад илгээх";
+
+  return (
+    <div className="space-y-5">
+      {restored && (
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-line bg-bg px-4 py-3 text-[14px]" role="status">
+          Өмнө бичсэн хариултуудыг тань сэргээлээ.
+          <button
+            type="button"
+            className="link text-[14px]"
+            onClick={() => {
+              clearWizard(key);
+              setS(base);
+              setI(editing ? 999 : 0);
+              setRestored(false);
+              setError(null);
+            }}
+          >
+            Арилгах
+          </button>
+        </p>
+      )}
+
+      {!editing && (
+        <div>
+          <div className="flex items-center justify-between text-[13px] font-semibold text-muted">
+            <span>
+              {idx + 1} / {steps.length}
+            </span>
+            {def && <span>{def.label}</span>}
+          </div>
+          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-line" aria-hidden>
+            <div className="h-full rounded-full bg-ink transition-[width] duration-300" style={{ width: `${((idx + 1) / steps.length) * 100}%` }} />
+          </div>
+        </div>
+      )}
+
+      <form
+        className="space-y-5"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (step.key === "review") void submit();
+          else next();
+        }}
+      >
+        <div>
+          <h2 ref={heading} tabIndex={-1} className="scroll-mt-24 text-[22px] font-bold leading-snug tracking-tight outline-none sm:text-2xl">
+            {title}
+          </h2>
+          {step.key === "q" && step.q.help && <p className="mt-1.5 text-[14px] leading-relaxed text-muted">{step.q.help}</p>}
+        </div>
+
+        {step.key === "type" && (
+          <div className="grid gap-2 sm:grid-cols-2">
+            {CONTRACTS.map((c) => (
+              <button
+                key={c.type}
+                type="button"
+                aria-pressed={s.type === c.type}
+                onClick={() => {
+                  setS((x) => (x.type === c.type ? x : { ...EMPTY, type: c.type }));
+                  go(1);
+                }}
+                className={`rounded-xl border p-4 text-left transition-colors ${s.type === c.type ? "border-ink bg-ink text-surface" : "border-line bg-surface hover:border-ink"}`}
+              >
+                <span className="block text-[16px] font-semibold">{c.label}</span>
+                <span className={`mt-0.5 block text-[13px] ${s.type === c.type ? "text-surface/80" : "text-muted"}`}>{c.hint}</span>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {step.key === "q" && <QuestionInput key={step.q.id} q={step.q} value={s.answers[step.q.id] ?? ""} onChange={(v) => answer(step.q.id, v)} />}
+
+        {step.key === "situation" && def && (
+          <div className="space-y-3">
+            <p className="text-[14px] leading-relaxed text-muted">
+              Дээрх асуултад ороогүй тохиролцоогоо энгийн үгээр бичээрэй. AI гэрээний хэлээр найруулж нэмнэ. Байхгүй бол алгасаарай.
+            </p>
+            <textarea
+              className="field min-h-[150px] py-3"
+              aria-label="Нэмэлт тохиролцоо"
+              value={s.situation}
+              disabled={situationLocked}
+              maxLength={SITUATION_MAX}
+              placeholder={`Жишээ: ${def.situationExamples.join(" ")}`}
+              onChange={(e) => {
+                setError(null);
+                setS((x) => ({ ...x, situation: e.target.value }));
+              }}
+            />
+            {situationLocked ? (
+              <p className="text-[14px] text-muted">AI-аар дахин найруулуулах үнэгүй боломжоо ашигласан тул энэ хэсгийг өөрчлөх боломжгүй.</p>
+            ) : (
+              <p className="text-[14px] leading-relaxed text-muted">Нэр, регистр, утас, хаяггүйгээр бичээрэй. Энд бичсэн зүйл AI-д очно. Хүнийг «{def.roles.a}», «{def.roles.b}» эсвэл «миний ах» гэх мэтээр нэрлээрэй.</p>
+            )}
+          </div>
+        )}
+
+        {step.key === "review" && def && (
+          <>
+            <dl className="divide-y divide-line rounded-xl border border-line">
+              {steps.map((st, n) => {
+                if (st.key !== "q" && st.key !== "situation") return null;
+                const [name, value] = st.key === "q" ? [st.q.short, display(st.q, s.answers[st.q.id])] : ["Нэмэлт тохиролцоо", s.situation.trim() || "Байхгүй"];
+                return (
+                  <div key={name} className="flex items-start justify-between gap-3 p-4">
+                    <div className="min-w-0">
+                      <dt className="text-[13px] font-semibold text-muted">{name}</dt>
+                      <dd className="mt-0.5 whitespace-pre-line break-words text-[15px]">{value}</dd>
+                    </div>
+                    <button type="button" className="link shrink-0 text-[14px]" aria-label={`${name} — засах`} onClick={() => go(n)}>
+                      Засах
+                    </button>
+                  </div>
+                );
+              })}
+            </dl>
+            {parsed && !parsed.success && (
+              <p className="rounded-lg border border-accent/50 bg-accent-soft p-3.5 text-[15px] text-ink" role="status">
+                {draftInputError(parsed.error)}
+              </p>
+            )}
+            {plan && !editing && (
+              <section className="rounded-xl border border-line bg-bg p-4 text-[15px]">
+                <h3 className="font-semibold text-ink">Таны гэрээнд орох зүйл</h3>
+                <ul className="mt-2 list-disc space-y-1 pl-5">
+                  {plan.sections.map((x) => (
+                    <li key={x.no}>{x.heading}</li>
+                  ))}
+                  {s.situation.trim() && <li>Таны бичсэн нэмэлт тохиролцоо</li>}
+                  {plan.attachments.map((x) => (
+                    <li key={x.no}>
+                      Хавсралт {x.no}: {x.title}
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-2 text-[14px] text-muted">Хажууд нь энгийн тайлбар, анхаарах зүйл, гарын үсэг зурахаас өмнөх жагсаалт хамт очно.</p>
+              </section>
+            )}
+          </>
+        )}
+
+        {step.key === "review" && editing && !situationChanged && revise!.redraftAvailable && (
+          <label className="flex items-start gap-3 text-[15px] leading-relaxed">
+            <input type="checkbox" className="mt-1 h-5 w-5 shrink-0 accent-ink" checked={redraft} onChange={(e) => setRedraft(e.target.checked)} />
+            <span>AI-аар нэмэлт нөхцөл, тайлбарыг дахин бичүүлэх. Нэг удаа үнэгүй, хэдэн минут болно.</span>
+          </label>
+        )}
+        {step.key === "review" && editing && situationChanged && (
+          <p className="text-[15px] leading-relaxed">Нэмэлт тохиролцоогоо өөрчилсөн тул AI дахин найруулна. Энэ боломж нэг удаа үнэгүй.</p>
+        )}
+
+        {step.key === "review" && p.mode === "create" && (
+          <label className="flex items-start gap-3 text-[15px] leading-relaxed">
+            <input type="checkbox" className="mt-1 h-5 w-5 shrink-0 accent-ink" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+            <span>
+              <Link href="/terms" className="link" target="_blank">
+                Үйлчилгээний нөхцөл
+              </Link>
+              ,{" "}
+              <Link href="/privacy" className="link" target="_blank">
+                нууцлалын бодлогыг
+              </Link>{" "}
+              зөвшөөрч байна. Гэрээг гарын үсэг зурахаасаа өмнө өөрөө уншиж, шалгана.
+            </span>
+          </label>
+        )}
+
+        {error && (
+          <p className="rounded-lg border border-tertiary/40 bg-tertiary/10 p-3 text-[15px] text-ink" role="alert">
+            {error}
+          </p>
+        )}
+
+        <div className="flex flex-wrap items-center gap-3">
+          {idx > 0 && !(editing && step.key === "review") && (
+            <button type="button" className="btn-ghost" onClick={() => go(editing ? steps.length - 1 : idx - 1)}>
+              Буцах
+            </button>
+          )}
+          {editing && step.key === "review" && revise!.onCancel && (
+            <button
+              type="button"
+              className="btn-ghost"
+              onClick={() => {
+                clearWizard(key);
+                revise!.onCancel?.();
+              }}
+            >
+              Болих
+            </button>
+          )}
+          {step.key === "review" ? (
+            <button type="submit" className="btn-primary" disabled={busy || !consent}>
+              {busy ? "Илгээж байна…" : p.mode === "create" ? `Үргэлжлүүлэх — ${group(p.priceMnt)}₮` : p.mode === "test" ? "Туршилт эхлүүлэх" : redraft || situationChanged || !editing ? "Дахин бичүүлэх — үнэгүй" : "Хадгалах"}
+            </button>
+          ) : (
+            (step.key !== "type" || s.type) && (
+              <button type="submit" className="btn-primary min-w-[8rem]">
+                {step.key === "situation" && !s.situation.trim() ? "Алгасах" : "Цааш"}
+              </button>
+            )
+          )}
+        </div>
+        {step.key === "review" && p.mode === "create" && <PayNote before />}
+      </form>
+    </div>
+  );
+}
+
+function QuestionInput({ q, value, onChange }: { q: DraftQuestion; value: string; onChange: (v: string) => void }) {
+  const blank = value === BLANK;
+  const common = { "aria-label": q.label, className: "field", value: blank ? "" : value, disabled: blank };
+  return (
+    <div className="space-y-3">
+      {(q.kind === "choice" || q.kind === "yesno") && (
+        <div className="flex flex-wrap gap-2">
+          {q.options?.map((o) => (
+            <Chip key={o} on={value === o} onClick={() => onChange(o)}>
+              {o}
+            </Chip>
+          ))}
+        </div>
+      )}
+      {q.kind === "date" && <input type="date" {...common} onChange={(e) => onChange(e.target.value)} />}
+      {(q.kind === "money" || q.kind === "count" || q.kind === "percent") && (
+        <div className="flex items-center gap-3">
+          <input {...common} inputMode={q.kind === "percent" ? "decimal" : "numeric"} placeholder={`Жишээ: ${q.example}`} onChange={(e) => onChange(e.target.value)} />
+          <span className="shrink-0 text-[15px] font-semibold" aria-hidden>
+            {q.kind === "money" ? "₮" : q.kind === "percent" ? "%" : "сар"}
+          </span>
+        </div>
+      )}
+      {q.blankAllowed && (
+        <Chip on={blank} onClick={() => onChange(blank ? "" : BLANK)}>
+          {BLANK}
+        </Chip>
+      )}
+    </div>
+  );
+}

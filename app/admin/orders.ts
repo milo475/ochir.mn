@@ -2,6 +2,9 @@ import "server-only";
 import type { OwedOrder } from "@/lib/admin/attention";
 import { matchPaid, type FoundOrder, type PaidFind } from "@/lib/admin/find-paid";
 import type { MoneyOrder } from "@/lib/admin/money";
+import { draftConfig } from "@/lib/bichuuleh/config";
+import { getDraftDeps } from "@/lib/bichuuleh/deps";
+import type { DraftRecord } from "@/lib/bichuuleh/store";
 import { gereeConfig } from "@/lib/geree/config";
 import { getDeps } from "@/lib/geree/deps";
 import type { CheckRecord } from "@/lib/geree/store";
@@ -10,16 +13,20 @@ import { getGomdolDeps } from "@/lib/gomdol/deps";
 import type { ComplaintRecord } from "@/lib/gomdol/store";
 import type { StatService } from "@/lib/stats/stats";
 
-/** Үйлчилгээний нэр — админд гурван хаалга гэж харна */
-export const SERVICE: Record<StatService, string> = { geree: "Гэрээ шалгах", margaan: "Гэрээ хийсэн", gomdol: "Гэрээ хийгээгүй" };
+/** Үйлчилгээний нэр — админд хаалга бүрээр */
+export const SERVICE: Record<StatService, string> = { geree: "Гэрээ шалгах", margaan: "Гэрээ хийсэн", gomdol: "Гэрээ хийгээгүй", bichuuleh: "Гэрээ бичүүлэх" };
 
-type Owed = OwedOrder & Pick<CheckRecord | ComplaintRecord, "deliveredAt" | "refundedAt" | "test">;
+/** Админы товчнууд аль сервис рүү очих вэ («Гэрээ хийсэн» нь gomdol-той нэг) */
+export type ActionSvc = "geree" | "gomdol" | "bichuuleh";
+export const actionSvc = (s: StatService): ActionSvc => (s === "margaan" ? "gomdol" : s);
+
+type Owed = OwedOrder & Pick<CheckRecord | ComplaintRecord | DraftRecord, "deliveredAt" | "refundedAt" | "test">;
 const LIMIT = 100;
 
-/** Мөнгө төлсөн ч бичгээ аваагүй захиалгууд (хоёр сангаас) */
+/** Мөнгө төлсөн ч бичгээ аваагүй захиалгууд (бүх үйлчилгээнээс) */
 export async function owedOrders(): Promise<Owed[]> {
-  const [checks, complaints] = await Promise.all([getDeps().store.listOwed(LIMIT), getGomdolDeps().store.listOwed(LIMIT)]);
-  const pick = (c: CheckRecord | ComplaintRecord, svc: StatService): Owed => ({
+  const [checks, complaints, drafts] = await Promise.all([getDeps().store.listOwed(LIMIT), getGomdolDeps().store.listOwed(LIMIT), getDraftDeps().store.listOwed(LIMIT)]);
+  const pick = (c: CheckRecord | ComplaintRecord | DraftRecord, svc: StatService): Owed => ({
     svc,
     id: c.id,
     status: c.status,
@@ -33,20 +40,21 @@ export async function owedOrders(): Promise<Owed[]> {
     refundedAt: c.refundedAt,
     test: c.test,
   });
-  return [...checks.map((c) => pick(c, "geree")), ...complaints.map((c) => pick(c, c.door === "signed" ? "margaan" : "gomdol"))];
+  return [...checks.map((c) => pick(c, "geree")), ...complaints.map((c) => pick(c, c.door === "signed" ? "margaan" : "gomdol")), ...drafts.map((c) => pick(c, "bichuuleh"))];
 }
 
-/** Төлсөн цаг, дүн, дугаараар нь хайна (хоёр сангаас) */
+/** Төлсөн цаг, дүн, дугаараар нь хайна (бүх үйлчилгээнээс) */
 export async function findPaidOrders(q: PaidFind): Promise<FoundOrder[]> {
-  const [checks, complaints] = await Promise.all([getDeps().store.listPaid(q.from), getGomdolDeps().store.listPaid(q.from)]);
-  return matchPaid([...checks.map((c) => ({ ...c, svc: "geree" as const })), ...complaints.map((c) => ({ ...c, svc: c.door === "signed" ? ("margaan" as const) : ("gomdol" as const) }))], q);
+  const [checks, complaints, drafts] = await Promise.all([getDeps().store.listPaid(q.from), getGomdolDeps().store.listPaid(q.from), getDraftDeps().store.listPaid(q.from)]);
+  return matchPaid([...checks.map((c) => ({ ...c, svc: "geree" as const })), ...complaints.map((c) => ({ ...c, svc: c.door === "signed" ? ("margaan" as const) : ("gomdol" as const) })), ...drafts.map((c) => ({ ...c, svc: "bichuuleh" as const }))], q);
 }
 
 export async function paidOrders(since: Date): Promise<MoneyOrder[]> {
-  const [checks, complaints] = await Promise.all([getDeps().store.listPaid(since), getGomdolDeps().store.listPaid(since)]);
-  const [cm, gm] = [gereeConfig().model, gomdolConfig().model];
+  const [checks, complaints, drafts] = await Promise.all([getDeps().store.listPaid(since), getGomdolDeps().store.listPaid(since), getDraftDeps().store.listPaid(since)]);
+  const [cm, gm, dm] = [gereeConfig().model, gomdolConfig().model, draftConfig().model];
   return [
     ...checks.map((c): MoneyOrder => ({ ...c, svc: "geree", model: cm })),
     ...complaints.map(({ door, ...c }): MoneyOrder => ({ ...c, svc: door === "signed" ? "margaan" : "gomdol", model: gm })),
+    ...drafts.map((c): MoneyOrder => ({ ...c, svc: "bichuuleh", model: dm })),
   ];
 }

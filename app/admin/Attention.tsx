@@ -5,7 +5,7 @@ import { gereeOpen } from "@/lib/geree/service";
 import { getGomdolDeps } from "@/lib/gomdol/deps";
 import { gomdolOpen } from "@/lib/gomdol/service";
 import { OrderActions } from "./OrderActions";
-import { owedOrders, SERVICE } from "./orders";
+import { actionSvc, owedOrders, SERVICE } from "./orders";
 
 const KIND: Record<AttentionKind, { title: string; text: string }> = {
   mismatch: { title: "Төлбөр таараагүй", text: "" },
@@ -60,7 +60,7 @@ export async function Attention() {
                   {(o.kind === "customer" ? [KIND.customer.text, o.resubmits > 0 ? `Одоогоор ${o.resubmits} удаа дахин илгээсэн.` : ""] : [explainError(o.error), KIND[o.kind].text]).filter(Boolean).join(" ")}
                 </p>
               </div>
-              <OrderActions svc={o.svc === "geree" ? "geree" : "gomdol"} row={orders.get(`${o.svc}:${o.id}`)!} />
+              <OrderActions svc={actionSvc(o.svc)} row={orders.get(`${o.svc}:${o.id}`)!} />
             </li>
           ))}
         </ul>

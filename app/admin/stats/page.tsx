@@ -15,6 +15,7 @@ const SERVICES: { svc: StatService; title: string }[] = [
   { svc: "geree", title: "Гэрээ шалгах (/geree)" },
   { svc: "margaan", title: "Гэрээ хийсэн (/margaan)" },
   { svc: "gomdol", title: "Гомдол бичих (/gomdol)" },
+  { svc: "bichuuleh", title: "Гэрээ бичүүлэх (/geree-bichuuleh)" },
 ];
 const COLS: { k: keyof Omit<FunnelRow, "day">; label: string }[] = [
   { k: "opened", label: "Нээсэн" },
@@ -30,6 +31,7 @@ const PAGE_LABEL: Record<string, string> = {
   "/services/gomdol": "Гомдол бичих — танилцуулга",
   "/gomdol": "Гомдол бичих — маягт",
   "/margaan": "Гэрээ хийсэн — маягт",
+  "/geree-bichuuleh": "Гэрээ бичүүлэх — маягт",
 };
 const short = (day: string) => `${day.slice(5, 7)}/${day.slice(8, 10)}`;
 

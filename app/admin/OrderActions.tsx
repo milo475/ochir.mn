@@ -1,6 +1,7 @@
 import { tg } from "@/data/prices";
 import { canReissue, isRefundable } from "@/lib/geree/delivery";
 import { PAYMENT_MISMATCH } from "@/lib/geree/store";
+import type { ActionSvc } from "./orders";
 import { NewLink } from "./NewLink";
 import { acceptOrder, refundOrder, retryOrder, undoRefundOrder } from "./order-actions";
 
@@ -15,7 +16,7 @@ interface Row {
   test: boolean;
 }
 
-function Action({ svc, id, action, label, cls = "btn-ghost" }: { svc: "geree" | "gomdol"; id: string; action: (f: FormData) => Promise<void>; label: string; cls?: string }) {
+function Action({ svc, id, action, label, cls = "btn-ghost" }: { svc: ActionSvc; id: string; action: (f: FormData) => Promise<void>; label: string; cls?: string }) {
   return (
     <form action={action}>
       <input type="hidden" name="svc" value={svc} />
@@ -26,7 +27,7 @@ function Action({ svc, id, action, label, cls = "btn-ghost" }: { svc: "geree" | 
 }
 
 /** Нэг захиалгад боломжтой үйлдлүүд. Бичиг нь гарсан захиалгад буцаалт огт харагдахгүй */
-export function OrderActions({ svc, row }: { svc: "geree" | "gomdol"; row: Row }) {
+export function OrderActions({ svc, row }: { svc: ActionSvc; row: Row }) {
   if (row.refundedAt) return <Action svc={svc} id={row.id} action={undoRefundOrder} label="Буцаасныг болих" />;
   return (
     <div className="flex flex-wrap items-start gap-2 lg:shrink-0">
