@@ -21,7 +21,7 @@ const icons = [
 
 describe("лого, дүрснүүд", () => {
   it("толгой, админ нэг лого ашиглана", () => {
-    for (const C of [Header, Logo]) expect(renderToStaticMarkup(createElement(C))).toContain(`src="${LOGO_SRC}"`);
+    for (const el of [createElement(Header, { drafting: false }), createElement(Logo)]) expect(renderToStaticMarkup(el)).toContain(`src="${LOGO_SRC}"`);
     expect(png(LOGO_SRC)).toEqual({ w: 128, h: 128 });
   });
 

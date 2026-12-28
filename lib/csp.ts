@@ -9,13 +9,13 @@ const CF_REPORT = "https://cloudflareinsights.com";
 
 /**
  * Хувийн мэдээлэлтэй, хүсэлт бүрт шинээр үүсдэг (force-dynamic) хуудсууд. Яг таарах ёстой: байхгүй зам
- * (/geree/a/b/c) нь урьдчилан бэлтгэсэн 404 тул nonce-той бодлого түүний скриптийг хаана.
+ * (/geree/a/b/c), нийтийн хуудсууд nonce-гүй бодлоготой (`contentSecurityPolicy(null)`).
  */
 const NONCE_PAGES = /^\/(?:(?:geree|gomdol|geree-bichuuleh)(?:\/(?:r\/)?[^/]+)?|geree\/[^/]+\/print|margaan|admin(?:\/(?:geree|gomdol|bichuuleh|stats|orlogo))?)?$/;
 
 export const usesNonce = (pathname: string): boolean => NONCE_PAGES.test(pathname);
 
-/** `nonce` null — урьдчилан бэлтгэсэн хуудас: Next-ийн дотоод скриптэд nonce орох боломжгүй тул 'unsafe-inline' */
+/** `nonce` null — хувийн мэдээлэлгүй нийтийн хуудас, 404: nonce өгдөггүй тул 'unsafe-inline' */
 export function contentSecurityPolicy(nonce: string | null, dev = false): string {
   return [
     "default-src 'self'",

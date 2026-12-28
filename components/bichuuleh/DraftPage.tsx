@@ -71,6 +71,11 @@ export function DraftPage({ token, initial }: { token: string; initial: DraftVie
     return () => clearInterval(t);
   }, [v.status, refresh]);
 
+  // 30 хоногийн дараа серверээс устсан гэрээний нэр, хаяг хөтөчид үлдэхгүй (Нууцлалын бодлого, 7-р хэсэг)
+  useEffect(() => {
+    if (v.status === "DELETED") forgetDraft(v.id, token);
+  }, [v.status, v.id, token]);
+
   async function act(run: () => Promise<void>) {
     setBusy(true);
     setError(null);

@@ -2,7 +2,8 @@ import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
-import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
+import { draftConfig } from "@/lib/bichuuleh/config";
+import { SITE_NAME, SITE_URL, siteDescription } from "@/lib/site";
 import "./globals.css";
 
 const inter = Inter({
@@ -11,34 +12,44 @@ const inter = Inter({
   variable: "--font-inter",
 });
 
-export const metadata: Metadata = {
-  metadataBase: new URL(SITE_URL),
-  title: {
-    default: "Ochir — Гэрээ шалгах, гомдол бичих",
-    template: "%s | Ochir",
-  },
-  description: SITE_DESCRIPTION,
-  applicationName: SITE_NAME,
-  keywords: ["гэрээ шалгах", "гомдол бичих", "нэхэмжлэл", "шаардлага", "хэрэглэгчийн эрх", "хөдөлмөрийн маргаан", "AI"],
-  openGraph: {
-    type: "website",
-    locale: "mn_MN",
-    siteName: SITE_NAME,
-    url: "/",
-    title: "Гэрээг тань шалгаж, гомдол бичиж өгье | Ochir",
-    description: SITE_DESCRIPTION,
-  },
-  twitter: { card: "summary_large_image" },
-  alternates: { canonical: "/" },
-  icons: {
-    icon: [
-      { url: "/brand/logo-icon-32.png", sizes: "32x32", type: "image/png" },
-      { url: "/brand/logo-icon-192.png", sizes: "192x192", type: "image/png" },
-    ],
-    apple: [{ url: "/brand/logo-apple-180.png", sizes: "180x180", type: "image/png" }],
-  },
-  manifest: "/manifest.webmanifest",
-};
+/**
+ * Цэс, хөл бүх хуудсанд байгаа бөгөөд «Гэрээ бичүүлэх» нээлттэй эсэх (BICHUULEH_ENABLED) нь зөвхөн ажиллах үед мэдэгдэнэ —
+ * build-д энэ хувьсагч байхгүй. Урьдчилан бэлтгэвэл нээсний дараа ч хаалттай хэвээр харагдах тул хүсэлт бүрт үүсгэнэ.
+ */
+export const dynamic = "force-dynamic";
+
+export function generateMetadata(): Metadata {
+  const { enabled } = draftConfig();
+  const description = siteDescription(enabled);
+  return {
+    metadataBase: new URL(SITE_URL),
+    title: {
+      default: enabled ? "Ochir — Гэрээ шалгах, гэрээ бичүүлэх, гомдол бичих" : "Ochir — Гэрээ шалгах, гомдол бичих",
+      template: "%s | Ochir",
+    },
+    description,
+    applicationName: SITE_NAME,
+    keywords: ["гэрээ шалгах", ...(enabled ? ["гэрээ бичүүлэх", "зээлийн гэрээ", "түрээсийн гэрээ", "гэрээний загвар"] : []), "гомдол бичих", "нэхэмжлэл", "шаардлага", "хэрэглэгчийн эрх", "хөдөлмөрийн маргаан", "AI"],
+    openGraph: {
+      type: "website",
+      locale: "mn_MN",
+      siteName: SITE_NAME,
+      url: "/",
+      title: enabled ? "Гэрээ бичиж, шалгаж, гомдол бичиж өгье | Ochir" : "Гэрээг тань шалгаж, гомдол бичиж өгье | Ochir",
+      description,
+    },
+    twitter: { card: "summary_large_image" },
+    alternates: { canonical: "/" },
+    icons: {
+      icon: [
+        { url: "/brand/logo-icon-32.png", sizes: "32x32", type: "image/png" },
+        { url: "/brand/logo-icon-192.png", sizes: "192x192", type: "image/png" },
+      ],
+      apple: [{ url: "/brand/logo-apple-180.png", sizes: "180x180", type: "image/png" }],
+    },
+    manifest: "/manifest.webmanifest",
+  };
+}
 
 export const viewport: Viewport = {
   themeColor: "#fffffe",
@@ -47,6 +58,7 @@ export const viewport: Viewport = {
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
+  const { enabled } = draftConfig();
   return (
     <html lang="mn" className={inter.variable} data-scroll-behavior="smooth">
       <body className="min-h-dvh font-sans">
@@ -56,9 +68,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         >
           Үндсэн агуулга руу шилжих
         </a>
-        <Header />
+        <Header drafting={enabled} />
         <main id="main">{children}</main>
-        <Footer />
+        <Footer drafting={enabled} />
       </body>
     </html>
   );

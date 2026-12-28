@@ -1,4 +1,11 @@
 import Link from "next/link";
+import { Fragment } from "react";
+
+interface WrongDoor {
+  q: string;
+  href: string;
+  label: string;
+}
 
 /** Маягтын хуудсуудын дээд хэсэг: юу хийх, хэд, хэр удаан, юу авах. Буруу хаалгаар орсон хүнд зөвийг нь заана. */
 export function FormIntro({
@@ -15,7 +22,7 @@ export function FormIntro({
   price: string;
   time: string;
   get: string;
-  wrong?: { q: string; href: string; label: string };
+  wrong?: WrongDoor | WrongDoor[];
   more?: string;
 }) {
   const facts = [
@@ -23,6 +30,7 @@ export function FormIntro({
     { k: "Хугацаа", v: time },
     { k: "Та авна", v: get },
   ];
+  const doors = wrong ? [wrong].flat() : [];
   return (
     <div>
       <h1 className="text-balance text-[28px] font-bold leading-tight tracking-tight sm:text-4xl">{title}</h1>
@@ -35,17 +43,17 @@ export function FormIntro({
           </div>
         ))}
       </dl>
-      {(wrong || more) && (
+      {(doors.length > 0 || more) && (
         <p className="mt-3 text-[14px] leading-relaxed text-muted">
-          {wrong && (
-            <>
-              {wrong.q}{" "}
-              <Link href={wrong.href} className="link">
-                {wrong.label}
+          {doors.map((d) => (
+            <Fragment key={d.href}>
+              {d.q}{" "}
+              <Link href={d.href} className="link">
+                {d.label}
               </Link>
-            </>
-          )}
-          {wrong && more && " · "}
+              {(more || d !== doors[doors.length - 1]) && " · "}
+            </Fragment>
+          ))}
           {more && (
             <Link href={more} className="link">
               Дэлгэрэнгүй, жишээ

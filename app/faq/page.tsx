@@ -2,23 +2,26 @@ import type { Metadata } from "next";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { FaqBrowser } from "@/components/faq/FaqBrowser";
 import { InstagramIcon, MessengerIcon } from "@/components/SocialIcons";
-import { allFaq } from "@/data/faq";
+import { faqCategories } from "@/data/faq";
+import { draftConfig } from "@/lib/bichuuleh/config";
 import { instagramDmUrl, messengerUrl } from "@/lib/site";
 
-const description = "Гэрээ шалгах, Гомдол бичих — үнэ, хугацаа, нууцлал, хуулийн ишлэлийн талаар түгээмэл асуултууд ба хариултууд.";
-
-export const metadata: Metadata = {
-  title: "Асуулт, хариулт",
-  description,
-  alternates: { canonical: "/faq" },
-  openGraph: { title: "Асуулт, хариулт | Ochir", description, url: "/faq" },
-};
+export function generateMetadata(): Metadata {
+  const description = `Гэрээ шалгах, ${draftConfig().enabled ? "Гэрээ бичүүлэх, " : ""}Гомдол бичих — үнэ, хугацаа, нууцлал, хуулийн ишлэлийн талаар түгээмэл асуултууд ба хариултууд.`;
+  return {
+    title: "Асуулт, хариулт",
+    description,
+    alternates: { canonical: "/faq" },
+    openGraph: { title: "Асуулт, хариулт | Ochir", description, url: "/faq" },
+  };
+}
 
 export default function FaqPage() {
+  const categories = faqCategories(draftConfig().enabled);
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "FAQPage",
-    mainEntity: allFaq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
+    mainEntity: categories.flatMap((c) => c.items).map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
   };
   return (
     <>
@@ -30,7 +33,7 @@ export default function FaqPage() {
             <h1 className="text-[34px] font-bold leading-tight tracking-tight sm:text-5xl">Асуулт, хариулт</h1>
             <p className="mt-4 text-[16px] leading-relaxed text-muted sm:text-lg">Хайж олоорой — эсвэл ангиллаар нь гүйлгэж үзээрэй.</p>
           </div>
-          <FaqBrowser />
+          <FaqBrowser categories={categories} />
         </div>
       </section>
 

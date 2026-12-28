@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { faqCategories } from "@/data/faq";
+import { faqCategories as categoriesFor } from "@/data/faq";
 import { FAQ_EXAMPLES, searchFaq } from "@/lib/faq-search";
+
+const faqCategories = categoriesFor(true);
 
 /** 2026-12-24: хайлт зөвхөн асуултыг хардаг байсан тул өөрийн санал болгосон «хугацаа», «нэхэмжлэл»-д 0 хариу өгч байв */
 const hits = (q: string) => searchFaq(faqCategories, q).flatMap((c) => c.items.map((i) => i.q));

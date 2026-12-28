@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { isActive, mainNav as nav } from "@/lib/nav";
+import { isActive, mainNav } from "@/lib/nav";
 import { BRAND, LOGO_SRC } from "@/lib/site";
 
-export function Header() {
+export function Header({ drafting }: { drafting: boolean }) {
   const pathname = usePathname();
+  const nav = mainNav(drafting);
   const [open, setOpen] = useState(false);
 
   useEffect(() => setOpen(false), [pathname]);
@@ -30,7 +31,7 @@ export function Header() {
           <span className="whitespace-nowrap text-[16px] font-semibold leading-none tracking-[0.08em] text-ink sm:text-lg sm:tracking-[0.12em]">{BRAND}</span>
         </Link>
         <div className="flex items-center gap-6">
-          {/* 12/19-өөс 4 цэс (сайт зөвхөн «Хувь хүнд») — 1024px-д багтана, түүнээс доош гамбургер */}
+          {/* Зургаа хүртэл цэс 1024px-д багтана, түүнээс доош гамбургер */}
           <nav className="hidden items-center gap-6 text-sm lg:flex" aria-label="Үндсэн цэс">
             {nav.map((n) => {
               const on = isActive(pathname, n.href);

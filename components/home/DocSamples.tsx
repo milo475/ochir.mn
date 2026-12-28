@@ -1,9 +1,12 @@
 import Link from "next/link";
+import { ContractDocument } from "@/components/bichuuleh/ContractDocument";
+import { SAMPLE_CLAUSES, SAMPLE_DETAILS, SAMPLE_INPUT } from "@/components/bichuuleh/landing/sample";
 import { ReportView } from "@/components/geree/ReportView";
 import { SAMPLE_REPORT } from "@/components/geree/landing/sample";
 import { LetterDocument } from "@/components/gomdol/LetterDocument";
 import { SAMPLE_V2_COURT, SAMPLE_V2_INPUT, SAMPLE_V2_ME, SAMPLE_V2_RESULT } from "@/components/gomdol/landing/sample-v2";
 import { ClaimDocument } from "@/components/gomdol/v2/ClaimDocument";
+import { buildContract } from "@/lib/bichuuleh/build";
 import { claimModel, demandLetter } from "@/lib/gomdol/v2/docs";
 
 const DATE = new Date("2026-12-16T03:00:00Z");
@@ -22,7 +25,7 @@ function Thumb({ children }: { children: React.ReactNode }) {
 }
 
 /** «Та юу авах вэ?» — бичиг бүр юу болох, хэнд өгөхийг энгийн үгээр, жинхэнэ жишээтэй нь */
-export function DocSamples() {
+export function DocSamples({ drafting }: { drafting: boolean }) {
   const docs = [
     {
       name: "Тайлан",
@@ -32,6 +35,18 @@ export function DocSamples() {
       link: "Бүтэн тайлан үзэх",
       doc: <ReportView report={SAMPLE_REPORT} transcript={null} typeLabel="Байр түрээс" date="2026-12-14T03:00:00Z" pages={2} />,
     },
+    ...(drafting
+      ? [
+          {
+            name: "Гэрээ",
+            who: "Хоёр талд",
+            text: "Тохирсон дүн, хугацаа, нөхцөлийг тань бичсэн гэрээ. Хавсралт, гарын үсэг зурахаас өмнө шалгах зүйлсийн жагсаалттай.",
+            href: "/services/geree-bichuuleh#sample",
+            link: "Бүтэн гэрээ үзэх",
+            doc: <ContractDocument m={{ ...buildContract(SAMPLE_INPUT, SAMPLE_CLAUSES, SAMPLE_DETAILS), attachments: [] }} />,
+          },
+        ]
+      : []),
     {
       name: "Шаардлага",
       who: "Нөгөө талд",
@@ -49,7 +64,7 @@ export function DocSamples() {
   ];
   return (
     <>
-      <ul className="mt-8 grid gap-4 md:grid-cols-3">
+      <ul className={`mt-8 grid gap-4 ${drafting ? "sm:grid-cols-2 lg:grid-cols-4" : "md:grid-cols-3"}`}>
         {docs.map((d) => (
           <li key={d.name} data-doc={d.name} className="card flex min-w-0 flex-col">
             <Thumb>{d.doc}</Thumb>

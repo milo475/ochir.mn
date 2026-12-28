@@ -3,6 +3,7 @@ import { InAppHint } from "@/components/InAppHint";
 import { SavedChecks } from "@/components/geree/SavedChecks";
 import { UploadForm } from "@/components/geree/UploadForm";
 import { tg } from "@/data/prices";
+import { draftConfig } from "@/lib/bichuuleh/config";
 import { gereeConfig } from "@/lib/geree/config";
 import { getDeps } from "@/lib/geree/deps";
 import { tierLabels } from "@/lib/geree/price";
@@ -26,7 +27,10 @@ export default async function GereeUploadPage({ searchParams }: { searchParams: 
         price={`${tg(d.pricing.baseMnt)} (${tierLabels(d.pricing).large} бол ${tg(d.pricing.largeMnt)})`}
         time="Төлсний дараа ихэвчлэн хэдэн минут"
         get={gereeConfig().v2 ? "Тайлан, гэрээг засуулах санал" : "Тайлан"}
-        wrong={{ q: "Гарын үсэг зурчихсан, асуудал гарсан уу?", href: "/margaan", label: "«Гэрээ хийсэн» хэсэг рүү" }}
+        wrong={[
+          ...(draftConfig().enabled ? [{ q: "Бэлэн гэрээ байхгүй юу?", href: "/geree-bichuuleh", label: "Гэрээ бичүүлэх" }] : []),
+          { q: "Гарын үсэг зурчихсан, асуудал гарсан уу?", href: "/margaan", label: "«Гэрээ хийсэн» хэсэг рүү" },
+        ]}
         more="/services/geree"
       />
       {open ? (

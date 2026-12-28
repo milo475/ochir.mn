@@ -31,6 +31,7 @@ const PAGE_LABEL: Record<string, string> = {
   "/services/gomdol": "Гомдол бичих — танилцуулга",
   "/gomdol": "Гомдол бичих — маягт",
   "/margaan": "Гэрээ хийсэн — маягт",
+  "/services/geree-bichuuleh": "Гэрээ бичүүлэх — танилцуулга",
   "/geree-bichuuleh": "Гэрээ бичүүлэх — маягт",
 };
 const short = (day: string) => `${day.slice(5, 7)}/${day.slice(8, 10)}`;

@@ -55,7 +55,10 @@ const person = (v: unknown): Person => {
 export function loadDetails(token: string): Details {
   try {
     const v = JSON.parse(localStorage.getItem(detailsKey(token)) ?? "null") as { at?: number; d?: Record<string, unknown> } | null;
-    if (!v?.d || typeof v.at !== "number" || Date.now() - v.at > 2 * DRAFT_TTL_MS) return EMPTY_DETAILS;
+    if (!v?.d || typeof v.at !== "number" || Date.now() - v.at > 2 * DRAFT_TTL_MS) {
+      localStorage.removeItem(detailsKey(token));
+      return EMPTY_DETAILS;
+    }
     const extra = (v.d.extra ?? {}) as Record<string, unknown>;
     return {
       place: str(v.d.place, 100),

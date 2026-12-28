@@ -6,8 +6,9 @@ import { InstagramIcon, MessengerIcon } from "./SocialIcons";
 import { isActive, mainNav, serviceLinks } from "@/lib/nav";
 import { instagramDmUrl, instagramHandle, messengerUrl, phone, phoneHref } from "@/lib/site";
 
-export function Footer() {
+export function Footer({ drafting }: { drafting: boolean }) {
   const pathname = usePathname();
+  const services = serviceLinks(drafting);
   if (pathname?.startsWith("/admin")) return null;
   return (
     <footer className="mt-16 border-t border-line bg-bg sm:mt-24">
@@ -15,7 +16,7 @@ export function Footer() {
         <div>
           <p className="text-sm font-semibold text-ink">Үйлчилгээ</p>
           <ul className="mt-3 space-y-2 text-sm text-text">
-            {serviceLinks.map((it) => (
+            {services.map((it) => (
               <li key={it.href}>
                 <Link className="hover:text-ink hover:underline" href={it.href} aria-current={isActive(pathname, it.href) ? "page" : undefined}>
                   {it.label}
@@ -27,8 +28,8 @@ export function Footer() {
         <div>
           <p className="text-sm font-semibold text-ink">Цэс</p>
           <ul className="mt-3 space-y-2 text-sm text-text">
-            {mainNav
-              .filter((n) => !serviceLinks.some((l) => l.href === n.href))
+            {mainNav(drafting)
+              .filter((n) => !services.some((l) => l.href === n.href))
               .map((n) => (
                 <li key={n.href}>
                   <Link className="hover:text-ink hover:underline" href={n.href} aria-current={isActive(pathname, n.href) ? "page" : undefined}>

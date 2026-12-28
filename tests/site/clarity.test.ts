@@ -39,7 +39,7 @@ describe("нүүр: юу хийдэг сайт вэ", () => {
 
   it("бүлгийн нэр цэсний нэртэй ижил", () => {
     const groups = [...home.matchAll(/data-service="([^"]+)"/g)].map((m) => m[1]);
-    const menu = mainNav.filter((n) => n.href.startsWith("/services/")).map((n) => n.label);
+    const menu = mainNav(false).filter((n) => n.href.startsWith("/services/")).map((n) => n.label);
     expect(groups).toEqual(menu);
   });
 
@@ -128,12 +128,12 @@ describe("асуудлын төрлийн жагсаалт", () => {
 });
 
 describe("брэндийн нэр (2026-12-23: SERVICE → OCHIR SERVICE)", () => {
-  it.each([["толгой", Header], ["админы лого", Logo]] as const)("%s: OCHIR SERVICE", (_n, C) => {
-    expect(text(html(createElement(C)))).toContain("OCHIR SERVICE");
+  it.each([["толгой", createElement(Header, { drafting: false })], ["админы лого", createElement(Logo)]] as const)("%s: OCHIR SERVICE", (_n, el) => {
+    expect(text(html(el))).toContain("OCHIR SERVICE");
   });
 
   it("толгойн холбоосыг дэлгэц уншигч нэрээр нь уншина", () => {
-    expect(html(createElement(Header))).toContain('aria-label="Ochir Service нүүр хуудас"');
+    expect(html(createElement(Header, { drafting: false }))).toContain('aria-label="Ochir Service нүүр хуудас"');
   });
 });
 

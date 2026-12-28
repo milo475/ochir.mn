@@ -38,7 +38,7 @@ describe("Миний бичгүүд", () => {
   });
 
   it("цэснээс олдоно; хувийн хуудас тул хайлтад орохгүй", () => {
-    expect(mainNav.map((n) => n.href)).toContain("/minii-bichig");
+    expect(mainNav(false).map((n) => n.href)).toContain("/minii-bichig");
     expect(metadata.robots).toMatchObject({ index: false });
     expect(metadata.referrer).toBe("no-referrer");
     expect(renderToStaticMarkup(createElement(MyDocsPage))).toMatch(/<h1[^>]*>Миний бичгүүд<\/h1>/);

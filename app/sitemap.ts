@@ -1,5 +1,9 @@
 import type { MetadataRoute } from "next";
+import { draftConfig } from "@/lib/bichuuleh/config";
 import { SITE_URL } from "@/lib/site";
+
+// «Гэрээ бичүүлэх» нээлттэй эсэх ажиллах үед мэдэгдэнэ (app/layout.tsx)
+export const dynamic = "force-dynamic";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const now = new Date();
@@ -7,6 +11,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     // Нүүр = «Танд юу тохиолдов?» (12/19)
     { url: `${SITE_URL}/`, lastModified: now, priority: 1 },
     { url: `${SITE_URL}/services/geree`, lastModified: now, priority: 0.8 },
+    ...(draftConfig().enabled ? [{ url: `${SITE_URL}/services/geree-bichuuleh`, lastModified: now, priority: 0.8 }] : []),
     { url: `${SITE_URL}/services/gomdol`, lastModified: now, priority: 0.8 },
     { url: `${SITE_URL}/faq`, lastModified: now, priority: 0.7 },
     { url: `${SITE_URL}/privacy`, lastModified: now, priority: 0.3 },

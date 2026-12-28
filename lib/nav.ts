@@ -9,22 +9,24 @@ export interface NavLink {
 
 /**
  * 2026-12-19: сайт зөвхөн «Хувь хүнд» — Хүргэлт тусдаа сайт руу шилжиж, Вэб & AI хасагдсан
- * (lib/moved.ts). Нүүр = «Танд юу тохиолдов?» (3 хаалга).
+ * (lib/moved.ts). Нүүр = «Танд юу тохиолдов?».
+ * `drafting` — «Гэрээ бичүүлэх» нээлттэй эсэх (BICHUULEH_ENABLED). Хаалттай үед цэсэнд гарахгүй.
  */
-export const mainNav: NavLink[] = [
-  { href: "/", label: "Нүүр" },
+const services = (drafting: boolean): NavLink[] => [
   { href: "/services/geree", label: "Гэрээ шалгах", hint: "Гарын үсэг зурахаас өмнө" },
+  ...(drafting ? [{ href: "/services/geree-bichuuleh", label: "Гэрээ бичүүлэх", hint: "Бэлэн гэрээ байхгүй үед" }] : []),
   { href: "/services/gomdol", label: "Гомдол бичих", hint: "Асуудал гарсны дараа" },
+];
+
+export const mainNav = (drafting: boolean): NavLink[] => [
+  { href: "/", label: "Нүүр" },
+  ...services(drafting),
   { href: "/minii-bichig", label: "Миний бичгүүд" },
   { href: "/faq", label: "Асуулт" },
 ];
 
 /** Хөлийн «Үйлчилгээ» багана */
-export const serviceLinks: NavLink[] = [
-  { href: "/", label: "Танд юу тохиолдов?" },
-  { href: "/services/geree", label: "Гэрээ шалгах" },
-  { href: "/services/gomdol", label: "Гомдол бичих" },
-];
+export const serviceLinks = (drafting: boolean): NavLink[] => [{ href: "/", label: "Танд юу тохиолдов?" }, ...services(drafting)];
 
 export function isActive(pathname: string | null, href: string): boolean {
   if (!pathname) return false;

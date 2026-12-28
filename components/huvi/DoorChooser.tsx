@@ -3,16 +3,26 @@
 import Link from "next/link";
 import { useState } from "react";
 
-const ANSWERS = [
+interface Answer {
+  label: string;
+  href: string;
+  door: string;
+}
+
+/** `drafting` — «Гэрээ бичүүлэх» нээлттэй эсэх */
+const answers = (drafting: boolean): Answer[] => [
   { label: "Тийм, гарын үсэг зурсан", href: "/margaan", door: "«Гэрээ хийсэн»" },
-  { label: "Үгүй, одоо зурах гэж байна", href: "/geree", door: "«Гэрээ хийх гэж байна»" },
-  { label: "Бичгээр гэрээ байхгүй", href: "/gomdol", door: "«Гэрээ хийгээгүй»" },
-] as const;
+  drafting
+    ? { label: "Үгүй, гэрээ бэлэн байгаа, гарын үсэг зураагүй", href: "/geree", door: "«Бэлэн гэрээнд гарын үсэг зурах гэж байна»" }
+    : { label: "Үгүй, одоо зурах гэж байна", href: "/geree", door: "«Гэрээ хийх гэж байна»" },
+  ...(drafting ? [{ label: "Үгүй, бэлэн гэрээ байхгүй, бичүүлэх гэж байна", href: "/geree-bichuuleh", door: "«Бэлэн гэрээ байхгүй, бичүүлэх гэж байна»" }] : []),
+  { label: drafting ? "Бичгээр гэрээ байхгүй, асуудал гарсан" : "Бичгээр гэрээ байхгүй", href: "/gomdol", door: "«Гэрээ хийгээгүй»" },
+];
 
 /** «Мэдэхгүй байна» — нэг асуултаар хаалгаа олно */
-export function DoorChooser() {
+export function DoorChooser({ drafting }: { drafting: boolean }) {
   const [open, setOpen] = useState(false);
-  const [pick, setPick] = useState<(typeof ANSWERS)[number] | null>(null);
+  const [pick, setPick] = useState<Answer | null>(null);
   if (!open) {
     return (
       <button type="button" className="btn-ghost" onClick={() => setOpen(true)} aria-expanded={false}>
@@ -23,10 +33,10 @@ export function DoorChooser() {
   return (
     <div className="card max-w-2xl space-y-4 p-5 sm:p-6" role="group" aria-labelledby="chooser-q">
       <p id="chooser-q" className="text-lg font-bold leading-snug text-ink">
-        Энэ асуудлаар нөгөө талтайгаа бичгээр гэрээ байгуулсан уу?
+        {drafting ? "Нөгөө талтайгаа" : "Энэ асуудлаар нөгөө талтайгаа"} бичгээр гэрээ байгуулсан уу?
       </p>
       <div className="flex flex-wrap gap-2">
-        {ANSWERS.map((a) => (
+        {answers(drafting).map((a) => (
           <button
             key={a.href}
             type="button"

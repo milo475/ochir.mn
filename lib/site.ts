@@ -13,8 +13,9 @@ export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://ochirservi
  * frontend/src/lib/site.js-д солино.
  */
 export const DELIVERY_SITE_URL = "https://web-production-d50ea6e0.up.railway.app";
-export const SITE_DESCRIPTION =
-  "Хувь хүнд зориулсан AI үйлчилгээ: гэрээгээ гарын үсэг зурахаас өмнө шалгуулах, гэрээ хийсэн эсвэл бичгээр гэрээгүй маргаандаа тайлан, шаардлага, нэхэмжлэл бичүүлэх.";
+/** `drafting` — «Гэрээ бичүүлэх» нээлттэй эсэх */
+export const siteDescription = (drafting: boolean): string =>
+  `Хувь хүнд зориулсан AI үйлчилгээ: гэрээгээ гарын үсэг зурахаас өмнө шалгуулах, ${drafting ? "зээл, байр, машин, ажлын гэрээ бичүүлэх, " : ""}гэрээ хийсэн эсвэл бичгээр гэрээгүй маргаандаа тайлан, шаардлага, нэхэмжлэл бичүүлэх.`;
 
 // Холбоо барих
 export const messengerUrl = "https://m.me/100081803454757";

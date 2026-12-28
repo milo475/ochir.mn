@@ -9,45 +9,49 @@ import { DoorChooser } from "@/components/huvi/DoorChooser";
 import { Hit } from "@/components/stats/Hit";
 import { TalkEnd } from "@/components/TalkEnd";
 import { tg } from "@/data/prices";
+import { draftConfig } from "@/lib/bichuuleh/config";
 import { gereeConfig } from "@/lib/geree/config";
 import { tierLabels } from "@/lib/geree/price";
 import { gomdolConfig } from "@/lib/gomdol/config";
 import { DOOR_CHOICES, restOf, type ChoiceDoor } from "@/lib/home/choices";
 import { SITE_NAME, SITE_URL, phone, phoneHref } from "@/lib/site";
 
-// Үнэ env-ээс (gereeConfig, gomdolConfig) ажиллах үед уншигдана
+// Үнэ, «Гэрээ бичүүлэх» нээлттэй эсэх env-ээс (gereeConfig, gomdolConfig, draftConfig) ажиллах үед уншигдана
 export const dynamic = "force-dynamic";
 
 /**
  * Нүүр (2026-12-23): анх орсон хүн эхлээд сайт юу хийдгийг (гарчиг), дараа нь өөрт тохирохыг («Танд юу
- * тохиолдов?»), хэрхэн явагдах, юу авахаа харна. Гурван байдлыг цэсний хоёр үйлчилгээний нэрээр бүлэглэсэн —
+ * тохиолдов?»), хэрхэн явагдах, юу авахаа харна. Байдлуудыг цэсний үйлчилгээний нэрээр бүлэглэсэн —
  * цэс, нүүр хоёрт нэг зүйл хоёр өөр нэртэй байхгүй.
- * GEREE_V2=0 (яаралтай буцаалт) үед ч нүүр нээлттэй.
+ * GEREE_V2=0 (яаралтай буцаалт) үед ч нүүр нээлттэй. «Гэрээ бичүүлэх» хаалттай (`drafting` false) үед энд огт гарахгүй.
  */
 interface Door {
   href: ChoiceDoor;
   name: string;
   does: string;
   get: string[];
+  /** Товчнуудын доорх мөр; өгөхгүй бол товчгүй үлдсэн төрлүүдийн нэр */
+  note?: string;
   price: string;
   priceNote?: string;
   cta: string;
 }
 
-const STEPS = [
+const steps = (drafting: boolean) => [
   { t: "Зургаа оруулаарай, эсвэл асуултад хариулаарай", d: "Утсаараа хийж болно. Асуултад хариулахад ихэвчлэн 10 минут хүрэхгүй." },
   { t: "Төлбөрөө төлөөрэй", d: "QPay эсвэл банкны аппаар нэг удаа төлнө. Бүртгүүлэх шаардлагагүй." },
-  { t: "Бэлэн бичгээ аваарай", d: "AI ихэвчлэн хэдэн минутад бичнэ. Уншиж шалгаад, хэвлэж эсвэл PDF болгоод өөрөө өгөөрэй." },
+  { t: "Бэлэн бичгээ аваарай", d: drafting ? "Ихэвчлэн хэдэн минутад бэлэн болно. Уншиж шалгаад, хэвлэж эсвэл PDF болгоорой. Гэрээнд хоёр тал гарын үсэг зурна, бусад бичгээ өөрөө өгнө." : "AI ихэвчлэн хэдэн минутад бичнэ. Уншиж шалгаад, хэвлэж эсвэл PDF болгоод өөрөө өгөөрэй." },
 ];
 
-const FACTS = [
-  { t: "Бичгийг хуульч биш, AI бэлддэг", d: "Тиймээс загвар, мэдээлэл гэж үзээрэй. Хуулийн зөвлөгөөг орлохгүй тул чухал шийдвэр гаргахаасаа өмнө хуульчаас асуугаарай." },
+const facts = (drafting: boolean) => [
+  { t: "Бичгийг хуульч биш, AI бэлддэг", d: `Тиймээс загвар, мэдээлэл гэж үзээрэй. Хуулийн зөвлөгөөг орлохгүй тул чухал шийдвэр гаргахаасаа өмнө хуульчаас асуугаарай.${drafting ? " «Гэрээ бичүүлэх»-ийн үндсэн заалтыг AI биш, бид урьдчилан бичсэн. Гэхдээ энэ нь ч бас загвар." : ""}` },
   { t: "Гомдлоо нэг удаа үнэгүй дахин бичүүлнэ", d: "Бичгүүд бэлэн болсны дараа хариултаа засаж, эсвэл AI-ийн нэмэлт асуултад хариулаад дахин бичүүлж болно." },
+  ...(drafting ? [{ t: "Бичүүлсэн гэрээгээ үнэгүй засаж болно", d: "Гэрээ бичүүлсэн бол дүн, хугацаа, сонголтоо 30 хоногийн турш хэдэн ч удаа өөрөө засаж болно. Нэмэлт тохиролцоогоо AI-аар нэг удаа үнэгүй дахин найруулуулж болно." }] : []),
   { t: "Бичгүүд тань 30 хоногийн дараа устна", d: "Зөвхөн танд өгсөн нууц линкээр нээгдэнэ. Хүссэн үедээ «Одоо устгах» дарж болно." },
   { t: "Бичиг гарахгүй бол мөнгийг тань буцаана", d: "Зураг уншигдахгүй, мэдээлэл дутуу бол үнэгүй дахин илгээж болно. Тэгээд ч бичиг гарахгүй бол бидэнд хэлээрэй, төлбөрийг тань буцаана. Бэлэн болсон бичгийн төлбөрийг буцаадаггүй." },
 ];
 
-/** Эхний дэлгэцийн гурван баталгаа — доорх «Ямар хуульд үндэслэдэг вэ?», FACTS-ийн товчлол. Шинэ амлалт энд нэмэхгүй */
+/** Эхний дэлгэцийн гурван баталгаа — доорх «Ямар хуульд үндэслэдэг вэ?», `facts`-ийн товчлол. Шинэ амлалт энд нэмэхгүй */
 const ASSURANCES = [
   "Хуулийн ишлэл бүрийг legalinfo.mn-тэй тулгадаг",
   "Бичиг гарахгүй бол бидэнд хэлээрэй, төлбөрийг буцаана",
@@ -58,12 +62,13 @@ const HERO_BTN = "min-h-[64px] w-full flex-col !gap-0.5 py-2.5 text-center";
 const H2 = "text-[28px] font-bold leading-tight tracking-tight sm:text-4xl";
 
 function DoorCard({ d }: { d: Door }) {
+  const choices = DOOR_CHOICES[d.href];
   return (
     <li className="card flex min-w-0 flex-col p-5 sm:p-6">
       <h4 className="text-[22px] font-bold leading-tight tracking-tight text-ink">{d.name}</h4>
       <p className="mt-2 flex-1 text-[15px] leading-relaxed">{d.does}</p>
-      <ul aria-label="Төрлөө сонгох" className="mt-4 grid grid-cols-3 gap-2">
-        {DOOR_CHOICES[d.href].map((x) => (
+      <ul aria-label="Төрлөө сонгох" className={`mt-4 grid gap-2 ${choices.length % 3 ? "grid-cols-2" : "grid-cols-3"}`}>
+        {choices.map((x) => (
           <li key={x.type} className="min-w-0">
             <Link
               href={`${d.href}?type=${x.type}`}
@@ -78,7 +83,7 @@ function DoorCard({ d }: { d: Door }) {
           </li>
         ))}
       </ul>
-      <p className="mt-3 text-[14px] leading-snug text-muted lg:min-h-[2.75em]">Бас: {restOf(d.href).join(" · ")}</p>
+      <p className="mt-3 text-[14px] leading-snug text-muted lg:min-h-[2.75em]">{d.note ?? `Бас: ${restOf(d.href).join(" · ")}`}</p>
       <p className="mt-4 text-[15px] leading-snug">
         <span className="font-semibold text-ink">Та авна: </span>
         {d.get.join(", ")}
@@ -97,6 +102,7 @@ function DoorCard({ d }: { d: Door }) {
 export default function HomePage() {
   const { pricing } = gereeConfig();
   const c = gomdolConfig();
+  const { enabled: drafting, priceMnt: draftMnt } = draftConfig();
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "LocalBusiness",
@@ -104,7 +110,7 @@ export default function HomePage() {
     url: SITE_URL,
     areaServed: "Монгол Улс",
     description:
-      "Хувь хүнд зориулсан AI үйлчилгээ: гарын үсэг зурахаас өмнө гэрээ шалгах; гэрээ хийсэн эсвэл бичгээр гэрээгүй маргаанд тайлан, шаардлага, нэхэмжлэл бичих.",
+      `Хувь хүнд зориулсан AI үйлчилгээ: гарын үсэг зурахаас өмнө гэрээ шалгах; ${drafting ? "зээл, байр, машин, ажлын гэрээ бичих; " : ""}гэрээ хийсэн эсвэл бичгээр гэрээгүй маргаанд тайлан, шаардлага, нэхэмжлэл бичих.`,
   };
   // Бүгд нэг хэрэгт гардаг бичгүүд — нэрсийг доорх «Та юу авах вэ?» хэсэг тайлбарлана
   const three = ["тайлан", "шаардлага", "нэхэмжлэл"];
@@ -115,7 +121,7 @@ export default function HomePage() {
       doors: [
         {
           href: "/geree",
-          name: "Гэрээ хийх гэж байна",
+          name: drafting ? "Бэлэн гэрээнд гарын үсэг зурах гэж байна" : "Гэрээ хийх гэж байна",
           does: "Гэрээнийхээ зургийг оруулаарай. Эрсдэлтэй заалт, дутуу зүйлийг олж, яаж засуулахыг хэлж өгнө.",
           get: ["тайлан", "гэрээг засуулах санал"],
           price: tg(pricing.baseMnt),
@@ -124,6 +130,25 @@ export default function HomePage() {
         },
       ],
     },
+    ...(drafting
+      ? [
+          {
+            service: "Гэрээ бичүүлэх",
+            when: "Бэлэн гэрээ байхгүй үед",
+            doors: [
+              {
+                href: "/geree-bichuuleh" as const,
+                name: "Бэлэн гэрээ байхгүй, бичүүлэх гэж байна",
+                does: "Юу тохирсноо асуултад хариулж хэлээрэй. Үндсэн заалтыг нь хуультай тулгасан гэрээ гарна. Нэрээ бөглөөд хоёулаа гарын үсэг зурна.",
+                note: "Өөр тохиролцоогоо өөрийн үгээр нэмж болно",
+                get: ["гэрээ", "хавсралт", "энгийн тайлбар"],
+                price: tg(draftMnt),
+                cta: "Гэрээгээ бичүүлэх",
+              },
+            ],
+          },
+        ]
+      : []),
     {
       id: "gomdol-bichih",
       service: "Гомдол бичих",
@@ -155,18 +180,24 @@ export default function HomePage() {
       <section className="overflow-hidden">
         <div className="container-page grid gap-x-12 gap-y-8 pt-6 sm:pt-14 lg:grid-cols-[1.1fr_1fr] lg:items-center">
           <div>
-            <h1 className="text-[clamp(27px,8.8vw,38px)] font-bold leading-[1.08] tracking-tight sm:text-5xl xl:text-[52px]">
-              <span className="block">Гэрээг тань шалгаж,</span> <span className="block">гомдол бичиж өгье.</span>
+            <h1 className={`font-bold leading-[1.08] tracking-tight ${drafting ? "text-[clamp(25px,8.1vw,35px)] sm:text-[42px] xl:text-[46px]" : "text-[clamp(27px,8.8vw,38px)] sm:text-5xl xl:text-[52px]"}`}>
+              <span className="block">{drafting ? "Гэрээ бичиж, шалгаж," : "Гэрээг тань шалгаж,"}</span> <span className="block">гомдол бичиж өгье.</span>
             </h1>
             <p className="mt-3 max-w-xl text-[16px] leading-relaxed text-text sm:mt-5 sm:text-lg">
               Зургаа оруулах эсвэл асуултад хариулахад AI хуулийн үндэслэлтэй бичгийг бэлдэж өгнө.
             </p>
-            {/* Утсанд товчнууд зургийн өмнө — жижиг дэлгэцэд ч хоёулаа эхний дэлгэцэд багтана */}
-            <div className="mt-4 grid max-w-md gap-3 sm:mt-7 md:max-lg:max-w-none md:max-lg:grid-cols-2">
+            {/* Утсанд товчнууд зургийн өмнө — жижиг дэлгэцэд ч бүгд эхний дэлгэцэд багтана */}
+            <div className={`mt-4 grid max-w-md gap-3 sm:mt-7 md:max-lg:max-w-none ${drafting ? "md:max-lg:grid-cols-3" : "md:max-lg:grid-cols-2"}`}>
               <Link href="/geree" className={`btn-primary ${HERO_BTN}`}>
                 <span className="block text-[17px] font-bold leading-tight">Гэрээ шалгуулах</span>{" "}
                 <span className="block text-[13px] font-medium leading-snug">Гарын үсэг зурахаас өмнө · {tg(Math.min(pricing.baseMnt, pricing.largeMnt))}-өөс</span>
               </Link>
+              {drafting && (
+                <Link href="/geree-bichuuleh" className={`btn-ghost ${HERO_BTN}`}>
+                  <span className="block text-[17px] font-bold leading-tight">Гэрээ бичүүлэх</span>{" "}
+                  <span className="block text-[13px] font-medium leading-snug">Бэлэн гэрээ байхгүй үед · {tg(draftMnt)}</span>
+                </Link>
+              )}
               <a href="#gomdol-bichih" className={`btn-dark ${HERO_BTN}`}>
                 <span className="block text-[17px] font-bold leading-tight">Гомдол бичүүлэх</span>{" "}
                 <span className="block text-[13px] font-medium leading-snug">Асуудал гарсны дараа · {tg(Math.min(c.priceMnt, c.signedPriceMnt))}-өөс</span>
@@ -204,7 +235,7 @@ export default function HomePage() {
           Танд юу тохиолдов?
         </h2>
         <p className="mt-2 text-[16px] text-text">Өөрт тохирохоо сонгоорой, шууд эхэлнэ.</p>
-        <div className="mt-6 grid gap-8 lg:grid-cols-3 lg:gap-4">
+        <div className={`mt-6 grid gap-8 lg:gap-x-4 ${drafting ? "lg:grid-cols-2" : "lg:grid-cols-3"}`}>
           {groups.map((g) => (
             <div key={g.service} id={g.id} data-service={g.service} className={`scroll-mt-20 flex flex-col ${g.doors.length > 1 ? "lg:col-span-2" : ""}`}>
               <h3 className="flex flex-wrap items-baseline gap-x-2.5 border-t-2 border-ink pt-3 text-[17px] font-bold">
@@ -220,7 +251,7 @@ export default function HomePage() {
           ))}
         </div>
         <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-4">
-          <DoorChooser />
+          <DoorChooser drafting={drafting} />
           <Link href="/minii-bichig" className="link inline-block py-2 text-[15px]">
             Өмнө захиалсан бичгээ нээх
           </Link>
@@ -240,7 +271,7 @@ export default function HomePage() {
           Хэрхэн явагддаг вэ?
         </h2>
         <ol className="card mt-6 grid divide-y divide-line md:grid-cols-3 md:divide-x md:divide-y-0">
-          {STEPS.map((s, i) => (
+          {steps(drafting).map((s, i) => (
             <li key={s.t} className="flex gap-4 p-5 sm:p-6">
               <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-ink text-[15px] font-bold text-surface">
                 {i + 1}
@@ -268,7 +299,7 @@ export default function HomePage() {
         <h2 id="jishee-h" className={H2}>
           Та юу авах вэ?
         </h2>
-        <DocSamples />
+        <DocSamples drafting={drafting} />
       </section>
 
       <section aria-labelledby="laws-h" className="mt-16 bg-ink py-14 text-surface sm:mt-24 sm:py-20">
@@ -289,7 +320,7 @@ export default function HomePage() {
           Эхлэхээсээ өмнө мэдээд аваарай
         </h2>
         <dl className="mt-6 grid gap-x-10 gap-y-6 sm:grid-cols-2">
-          {FACTS.map((f) => (
+          {facts(drafting).map((f) => (
             <div key={f.t} className="border-t border-line pt-4">
               <dt className="text-[17px] font-bold text-ink">{f.t}</dt>
               <dd className="mt-1.5 text-[15px] leading-relaxed">{f.d}</dd>

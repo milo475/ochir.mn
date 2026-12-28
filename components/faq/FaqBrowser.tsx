@@ -1,15 +1,15 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { faqCategories } from "@/data/faq";
+import type { FaqCategory } from "@/data/faq";
 import { FaqAccordion } from "@/components/FaqAccordion";
 import { FAQ_EXAMPLES, searchFaq } from "@/lib/faq-search";
 
-export function FaqBrowser() {
+export function FaqBrowser({ categories }: { categories: FaqCategory[] }) {
   const [query, setQuery] = useState("");
-  const [active, setActive] = useState<string>(faqCategories[0]!.id);
+  const [active, setActive] = useState<string>(categories[0]!.id);
 
-  const filtered = useMemo(() => searchFaq(faqCategories, query), [query]);
+  const filtered = useMemo(() => searchFaq(categories, query), [categories, query]);
   const total = filtered.reduce((n, c) => n + c.items.length, 0);
 
   // Scroll-spy: одоо харагдаж буй ангиллыг цэсэнд тодруулна
@@ -55,7 +55,7 @@ export function FaqBrowser() {
       <div className="mt-12 grid grid-cols-1 gap-8 lg:grid-cols-[220px_1fr] lg:gap-12">
         <nav aria-label="Асуултын ангилал" className="min-w-0 lg:sticky lg:top-24 lg:self-start">
           <ul className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] lg:mx-0 lg:flex-col lg:gap-1 lg:overflow-visible lg:px-0">
-            {faqCategories.map((c) => {
+            {categories.map((c) => {
               const count = filtered.find((f) => f.id === c.id)?.items.length ?? 0;
               const on = active === c.id && count > 0;
               return (

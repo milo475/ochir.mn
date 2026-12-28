@@ -7,7 +7,7 @@ const REMOVED = /^\/(pricing|order)(\/|$)|^\/services\/(delivery|fleet|subscript
 
 describe("цэс — зөвхөн хувь хүнд (12/19)", () => {
   it("үндсэн цэс: Нүүр · Гэрээ шалгах · Гомдол бичих · Миний бичгүүд · Асуулт", () => {
-    expect(mainNav.map(({ href, label }) => ({ href, label }))).toEqual([
+    expect(mainNav(false).map(({ href, label }) => ({ href, label }))).toEqual([
       { href: "/", label: "Нүүр" },
       { href: "/services/geree", label: "Гэрээ шалгах" },
       { href: "/services/gomdol", label: "Гомдол бичих" },
@@ -17,16 +17,16 @@ describe("цэс — зөвхөн хувь хүнд (12/19)", () => {
   });
 
   it("үйлчилгээ бүр хэзээ хэрэгтэйг нэг мөрөөр хэлнэ (утасны цэс)", () => {
-    for (const n of mainNav.filter((x) => x.href.startsWith("/services/"))) expect(n.hint?.length ?? 0).toBeGreaterThan(5);
+    for (const n of mainNav(true).filter((x) => x.href.startsWith("/services/"))) expect(n.hint?.length ?? 0).toBeGreaterThan(5);
   });
 
   it("хөлийн үйлчилгээ: «Танд юу тохиолдов?» нь нүүр", () => {
-    expect(serviceLinks.map((l) => l.href)).toEqual(["/", "/services/geree", "/services/gomdol"]);
-    expect(serviceLinks[0]!.label).toBe("Танд юу тохиолдов?");
+    expect(serviceLinks(false).map((l) => l.href)).toEqual(["/", "/services/geree", "/services/gomdol"]);
+    expect(serviceLinks(false)[0]!.label).toBe("Танд юу тохиолдов?");
   });
 
   it("хасагдсан хуудас руу холбоос алга", () => {
-    for (const l of [...mainNav, ...serviceLinks]) expect(l.href).not.toMatch(REMOVED);
+    for (const l of [...mainNav(true), ...serviceLinks(true)]) expect(l.href).not.toMatch(REMOVED);
   });
 
   it("isActive хэвээр", () => {

@@ -89,7 +89,7 @@ describe("удааширвал хэрэглэгчийг орхихгүй", () =>
 });
 
 describe("буцаалтын дүрэм бүх хуудсанд ижил", () => {
-  const faq = allFaq.map((i) => i.a).filter((a) => /төлбөрийг тань буцаана|төлбөрийг буцаана/.test(a));
+  const faq = allFaq(true).map((i) => i.a).filter((a) => /төлбөрийг тань буцаана|төлбөрийг буцаана/.test(a));
 
   it("«нэг удаа» гэсэн хуучин хязгаар үлдээгүй", () => {
     const all = [read("app/page.tsx"), read("app/terms/page.tsx"), read("app/services/geree/page.tsx"), read("app/services/gomdol/page.tsx"), read("components/geree/CheckPage.tsx"), read("components/gomdol/ComplaintPage.tsx"), ...faq].join("\n");

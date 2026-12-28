@@ -8,7 +8,8 @@ import { buildContract } from "@/lib/bichuuleh/build";
 import { BLANK, SITUATION_MAX, answerError, draftInputError, draftInputZ, normalizeDraftAnswer, situationError, visibleDraftQuestions } from "@/lib/bichuuleh/input";
 import { CONTRACTS, contractDef } from "@/lib/bichuuleh/registry";
 import { group, percent } from "@/lib/bichuuleh/text";
-import type { Answers, DraftInput, DraftQuestion, DraftType } from "@/lib/bichuuleh/types";
+import { startDraft, withDraftType, type WizardState as State } from "@/lib/bichuuleh/start";
+import type { DraftInput, DraftQuestion, DraftType } from "@/lib/bichuuleh/types";
 import { clearWizard, readWizard, saveWizard } from "@/lib/gomdol/v2/local";
 import { saveDraft, wizardKey } from "./storage";
 
@@ -16,11 +17,6 @@ import { saveDraft, wizardKey } from "./storage";
  * Гэрээний нөхцөлийг асуулт бүр тусдаа дэлгэцэнд асууна. Нэр, регистр, хаяг, данс энд асуухгүй —
  * гэрээ бэлэн болсны дараа хүний өөрийн төхөөрөмж дээр бөглөнө (DetailsForm).
  */
-interface State {
-  type: DraftType | null;
-  answers: Answers;
-  situation: string;
-}
 type Step = { key: "type" } | { key: "q"; q: DraftQuestion } | { key: "situation" } | { key: "review" };
 
 const only = CONTRACTS.length === 1 ? CONTRACTS[0]!.type : null;
@@ -50,7 +46,8 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
 }
 
 type Props =
-  | { mode: "create"; priceMnt: number }
+  /** `preset` — нүүрнээс сонгосон төрөл (?type=) */
+  | { mode: "create"; priceMnt: number; preset?: DraftType | null }
   /** Админы төлбөргүй туршилт */
   | { mode: "test" }
   | { mode: "revise"; token: string; type: DraftType; initial: DraftInput | null; redraftAvailable: boolean; onDone: () => void; onCancel?: () => void };
@@ -74,12 +71,20 @@ export function DraftWizard(p: Props) {
 
   useEffect(() => {
     const d = readWizard<State>(key, base);
-    if (d) {
-      setS({ ...EMPTY, ...d.state, ...(revise ? { type: revise.type } : {}) });
-      setI(d.step);
-      setRestored(true);
+    const draft = d && { step: d.step, state: { ...EMPTY, ...d.state, ...(revise ? { type: revise.type } : {}) } };
+    // Хаягт нь байгаа үед л: буцах товчоор ирэхэд хуучин ?type= дараа нь сольсон төрлийг дарахгүй
+    const preset = p.mode === "create" && new URLSearchParams(window.location.search).has("type") ? (p.preset ?? null) : null;
+    const at = revise ? draft && { ...draft, restored: true } : startDraft({ draft, preset, base });
+    if (at) {
+      setS(at.state);
+      setI(at.step);
+      setRestored(at.restored);
     }
+    // Сонгосон төрөл ноорогт орсон тул хаягаас арилгана — эс бөгөөс дахин ачаалахад маягт эхнээсээ эхэлнэ
+    // Дараагийн мөчид: Next өөрийн түүхээ бичиж дууссаны дараа, эс бөгөөс буцах товч эвдэрнэ
+    const t = preset ? window.setTimeout(() => window.history.replaceState(null, "", window.location.pathname), 0) : undefined;
     setHydrated(true);
+    return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- зөвхөн эхний удаа сэргээнэ
   }, []);
 
@@ -244,7 +249,7 @@ export function DraftWizard(p: Props) {
                 type="button"
                 aria-pressed={s.type === c.type}
                 onClick={() => {
-                  setS((x) => (x.type === c.type ? x : { ...EMPTY, type: c.type }));
+                  setS((x) => withDraftType(x, c.type));
                   go(1);
                 }}
                 className={`rounded-xl border p-4 text-left transition-colors ${s.type === c.type ? "border-ink bg-ink text-surface" : "border-line bg-surface hover:border-ink"}`}
@@ -333,6 +338,9 @@ export function DraftWizard(p: Props) {
             <span>AI-аар нэмэлт нөхцөл, тайлбарыг дахин бичүүлэх. Нэг удаа үнэгүй, хэдэн минут болно.</span>
           </label>
         )}
+        {step.key === "review" && editing && !situationChanged && !redraft && s.situation.trim() !== "" && (
+          <p className="text-[14px] leading-relaxed text-muted">Ингэж засахад AI-ийн өмнө бичсэн нэмэлт тайлбар, анхааруулга хасагдана. Үндсэн тайлбар шинэ нөхцөлөөр тань гарна.</p>
+        )}
         {step.key === "review" && editing && situationChanged && (
           <p className="text-[15px] leading-relaxed">Нэмэлт тохиролцоогоо өөрчилсөн тул AI дахин найруулна. Энэ боломж нэг удаа үнэгүй.</p>
         )}
@@ -341,11 +349,11 @@ export function DraftWizard(p: Props) {
           <label className="flex items-start gap-3 text-[15px] leading-relaxed">
             <input type="checkbox" className="mt-1 h-5 w-5 shrink-0 accent-ink" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
             <span>
-              <Link href="/terms" className="link" target="_blank">
+              <Link href="/terms#geree-bichuuleh" className="link" target="_blank">
                 Үйлчилгээний нөхцөл
               </Link>
               ,{" "}
-              <Link href="/privacy" className="link" target="_blank">
+              <Link href="/privacy#geree-bichuuleh" className="link" target="_blank">
                 нууцлалын бодлогыг
               </Link>{" "}
               зөвшөөрч байна. Гэрээг гарын үсэг зурахаасаа өмнө өөрөө уншиж, шалгана.

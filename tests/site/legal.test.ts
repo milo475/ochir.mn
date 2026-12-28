@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import robots from "@/app/robots";
-import { SITE_DESCRIPTION } from "@/lib/site";
+import { siteDescription } from "@/lib/site";
 
 const read = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
 
@@ -40,9 +40,9 @@ describe("Үйлчилгээний нөхцөл — зөвхөн хувь хүн
 });
 
 describe("мета", () => {
-  it("SITE_DESCRIPTION хувь хүнд", () => {
-    expect(SITE_DESCRIPTION).not.toMatch(/хүргэлт|вэб сайт|автоматжуулалт/i);
-    expect(SITE_DESCRIPTION).toMatch(/гэрээ/i);
+  it.each([false, true])("сайтын тайлбар хувь хүнд (Гэрээ бичүүлэх нээлттэй: %s)", (drafting) => {
+    expect(siteDescription(drafting)).not.toMatch(/хүргэлт|вэб сайт|автоматжуулалт/i);
+    expect(siteDescription(drafting)).toMatch(/гэрээ/i);
   });
 
   it("robots-д хасагдсан /order/success алга", () => {

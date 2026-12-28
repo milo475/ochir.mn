@@ -3,7 +3,7 @@
  * Хөтөч зөвхөн «нээсэн» (`view:*`), «эхэлсэн» (`*:start`)-ийг илгээнэ; үүссэн/төлсөн/бичиг гарсныг
  * үйлчилгээ өөрөө тоолно. Загвар: docs/superpowers/specs/2026-12-19-hemjilt-tovch-dun-design.md
  */
-export const STAT_PAGES = ["/", "/services/geree", "/geree", "/services/gomdol", "/gomdol", "/margaan", "/geree-bichuuleh"] as const;
+export const STAT_PAGES = ["/", "/services/geree", "/geree", "/services/gomdol", "/gomdol", "/margaan", "/services/geree-bichuuleh", "/geree-bichuuleh"] as const;
 export const STAT_SERVICES = ["geree", "margaan", "gomdol", "bichuuleh"] as const;
 export const STAT_STEPS = ["start", "created", "paid", "done"] as const;
 
