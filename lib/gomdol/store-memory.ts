@@ -1,3 +1,4 @@
+import { canReissue } from "@/lib/geree/delivery";
 import { PAYMENT_MISMATCH, type StoredFile } from "@/lib/geree/store";
 import type { ComplaintPatch, ComplaintRecord, CreateComplaintInput, GomdolStore } from "@/lib/gomdol/store";
 
@@ -71,6 +72,12 @@ export function memoryGomdolStore(clock: () => Date = () => new Date()): GomdolS
       Object.assign(c, copy(patch), { updatedAt: clock() });
       return copy(c);
     },
+    async swapToken(id, from, to) {
+      const c = rows.get(id);
+      if (!c || c.tokenHash !== from || !canReissue(c)) return false;
+      Object.assign(c, { tokenHash: to, updatedAt: clock() });
+      return true;
+    },
     async claim(id, from, to, leaseMs, now) {
       const c = rows.get(id);
       if (!c || !from.includes(c.status)) return null;
@@ -117,7 +124,7 @@ export function memoryGomdolStore(clock: () => Date = () => new Date()): GomdolS
     async listPaid(since) {
       return [...rows.values()]
         .filter((c) => c.paidAt && c.paidAt >= since)
-        .map((c) => copy({ id: c.id, paidAt: c.paidAt!, priceMnt: c.priceMnt, usage: c.usage, refundedAt: c.refundedAt, test: c.test, door: c.door }));
+        .map((c) => copy({ id: c.id, paidAt: c.paidAt!, priceMnt: c.priceMnt, usage: c.usage, refundedAt: c.refundedAt, test: c.test, status: c.status, door: c.door }));
     },
     async files(id) {
       return copy(files.get(id) ?? []);

@@ -1,6 +1,7 @@
 import { tg } from "@/data/prices";
-import { isRefundable } from "@/lib/geree/delivery";
+import { canReissue, isRefundable } from "@/lib/geree/delivery";
 import { PAYMENT_MISMATCH } from "@/lib/geree/store";
+import { NewLink } from "./NewLink";
 import { acceptOrder, refundOrder, retryOrder, undoRefundOrder } from "./order-actions";
 
 interface Row {
@@ -43,6 +44,7 @@ export function OrderActions({ svc, row }: { svc: "geree" | "gomdol"; row: Row }
           <Action svc={svc} id={row.id} action={refundOrder} label="Тийм, буцаасан" cls="btn-dark" />
         </Confirm>
       )}
+      {canReissue(row) && <NewLink svc={svc} id={row.id} />}
     </div>
   );
 }

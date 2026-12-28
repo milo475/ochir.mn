@@ -93,6 +93,14 @@ function storeFor(prisma: PrismaClient): GomdolStore {
       const c = await prisma.complaint.findUnique({ where: { id } });
       return c ? toRecord(c) : null;
     },
+    async swapToken(id, from, to) {
+      // Нөхцөл нь lib/geree/delivery.ts → canReissue-тай ижил
+      const r = await prisma.complaint.updateMany({
+        where: { id, tokenHash: from, paidAt: { not: null }, refundedAt: null, status: { not: "DELETED" } },
+        data: { tokenHash: to },
+      });
+      return r.count === 1;
+    },
     async claim(id, from, to, leaseMs, now) {
       const r = await prisma.complaint.updateMany({
         where: { id, status: { in: from }, OR: [{ lockedUntil: null }, { lockedUntil: { lt: now } }] },
@@ -152,9 +160,9 @@ function storeFor(prisma: PrismaClient): GomdolStore {
     async listPaid(since) {
       const rows = await prisma.complaint.findMany({
         where: { paidAt: { gte: since } },
-        select: { id: true, paidAt: true, priceMnt: true, usage: true, refundedAt: true, test: true, door: true },
+        select: { id: true, paidAt: true, priceMnt: true, usage: true, refundedAt: true, test: true, status: true, door: true },
       });
-      return rows.map((r) => ({ ...r, paidAt: r.paidAt!, usage: (r.usage as unknown as Usage | null) ?? null, door: (r.door === "signed" ? "signed" : "none") as Door }));
+      return rows.map((r) => ({ ...r, paidAt: r.paidAt!, status: r.status as ComplaintStatus, usage: (r.usage as unknown as Usage | null) ?? null, door: (r.door === "signed" ? "signed" : "none") as Door }));
     },
     async files(id) {
       const rows = await prisma.complaintFile.findMany({ where: { complaintId: id }, orderBy: { index: "asc" } });
@@ -184,6 +192,7 @@ export function prismaGomdolStore(source: () => Promise<PrismaClient>): GomdolSt
     getByTokenHash: m("getByTokenHash"),
     update: m("update"),
     updateIf: m("updateIf"),
+    swapToken: m("swapToken"),
     claim: m("claim"),
     listUnpaidOlderThan: m("listUnpaidOlderThan"),
     listDoneOlderThan: m("listDoneOlderThan"),

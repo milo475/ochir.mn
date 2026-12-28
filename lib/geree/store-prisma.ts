@@ -106,6 +106,14 @@ function storeFor(prisma: PrismaClient): GereeStore {
       const c = await prisma.contractCheck.findUnique({ where: { id } });
       return c ? toRecord(c) : null;
     },
+    async swapToken(id, from, to) {
+      // Нөхцөл нь lib/geree/delivery.ts → canReissue-тай ижил
+      const r = await prisma.contractCheck.updateMany({
+        where: { id, tokenHash: from, paidAt: { not: null }, refundedAt: null, status: { not: "DELETED" } },
+        data: { tokenHash: to },
+      });
+      return r.count === 1;
+    },
     async claim(id, from, to, leaseMs, now) {
       const r = await prisma.contractCheck.updateMany({
         where: { id, status: { in: from }, OR: [{ lockedUntil: null }, { lockedUntil: { lt: now } }] },
@@ -181,9 +189,9 @@ function storeFor(prisma: PrismaClient): GereeStore {
     async listPaid(since) {
       const rows = await prisma.contractCheck.findMany({
         where: { paidAt: { gte: since } },
-        select: { id: true, paidAt: true, priceMnt: true, usage: true, refundedAt: true, test: true },
+        select: { id: true, paidAt: true, priceMnt: true, usage: true, refundedAt: true, test: true, status: true },
       });
-      return rows.map((r) => ({ ...r, paidAt: r.paidAt!, usage: (r.usage as unknown as Usage | null) ?? null }));
+      return rows.map((r) => ({ ...r, paidAt: r.paidAt!, usage: (r.usage as unknown as Usage | null) ?? null, status: r.status as CheckStatus }));
     },
     async replaceLaw(code, meta, list) {
       await prisma.$transaction([
@@ -267,6 +275,7 @@ export function prismaStore(source: PrismaClient | (() => Promise<PrismaClient>)
     getByTokenHash: m("getByTokenHash"),
     update: m("update"),
     updateIf: m("updateIf"),
+    swapToken: m("swapToken"),
     claim: m("claim"),
     files: m("files"),
     replaceFiles: m("replaceFiles"),

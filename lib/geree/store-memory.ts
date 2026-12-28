@@ -1,3 +1,4 @@
+import { canReissue } from "@/lib/geree/delivery";
 import { PAYMENT_MISMATCH } from "@/lib/geree/store";
 import type {
   CheckPatch,
@@ -77,6 +78,12 @@ export function memoryStore(clock: () => Date = () => new Date()): GereeStore {
       Object.assign(c, copy(patch), { updatedAt: clock() });
       return copy(c);
     },
+    async swapToken(id, from, to) {
+      const c = checks.get(id);
+      if (!c || c.tokenHash !== from || !canReissue(c)) return false;
+      Object.assign(c, { tokenHash: to, updatedAt: clock() });
+      return true;
+    },
     async claim(id, from, to, leaseMs, now) {
       const c = checks.get(id);
       if (!c || !from.includes(c.status)) return null;
@@ -133,7 +140,7 @@ export function memoryStore(clock: () => Date = () => new Date()): GereeStore {
     async listPaid(since) {
       return [...checks.values()]
         .filter((c) => c.paidAt && c.paidAt >= since)
-        .map((c) => copy({ id: c.id, paidAt: c.paidAt!, priceMnt: c.priceMnt, usage: c.usage, refundedAt: c.refundedAt, test: c.test }));
+        .map((c) => copy({ id: c.id, paidAt: c.paidAt!, priceMnt: c.priceMnt, usage: c.usage, refundedAt: c.refundedAt, test: c.test, status: c.status }));
     },
     async replaceLaw(code, meta, list) {
       for (const [id, a] of articles) if (a.lawCode === code) articles.delete(id);

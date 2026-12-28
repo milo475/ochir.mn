@@ -12,6 +12,7 @@ import {
   REFUNDED_MESSAGE,
   REWRITE_PATIENCE,
   TOO_MANY_MESSAGE,
+  canReissue,
   errLabel,
   isFileProblem,
   isOwed,
@@ -430,6 +431,18 @@ export async function deleteComplaint(d: GomdolDeps, token: string): Promise<boo
   await d.store.update(c.id, { status: "DELETED", input: null, pendingInput: null, result: null, transcript: null, message: null, error: null, lockedUntil: null });
   controllers.get(d.store)?.get(c.id)?.abort();
   return true;
+}
+
+/**
+ * Админ: линкээ алдсан хүнд шинэ нууц линк (/gomdol, /margaan хоёул): хуучин нь тэр дороо хаагдана. Линк зөвхөн энэ
+ * хариунд, нэг удаа гарна — санд hash л үлдэнэ, log, мэдэгдэлд бичихгүй. Төлөөгүй, буцаасан, устгасан захиалгад null.
+ */
+export async function reissueLink(d: GomdolDeps, id: string): Promise<string | null> {
+  if (!CHECK_ID_RE.test(id)) return null;
+  const c = await d.store.getById(id);
+  if (!c || !canReissue(c)) return null;
+  const token = newToken();
+  return (await d.store.swapToken(id, c.tokenHash, hashToken(token))) ? `${d.siteUrl}/gomdol/${token}` : null;
 }
 
 /** Админ: амжилтгүй (FAILED) гомдлыг дахин ажиллуулах. Буцаасан захиалгыг ажиллуулахгүй */

@@ -72,6 +72,11 @@ export interface GomdolStore {
   update(id: string, patch: ComplaintPatch): Promise<ComplaintRecord>;
   /** Атомаар: төлөв `from`-д байвал л өөрчилнө, үгүй бол null */
   updateIf(id: string, from: ComplaintStatus[], patch: ComplaintPatch): Promise<ComplaintRecord | null>;
+  /**
+   * Атомаар: нууц линкийн hash-ийг солино — хуучин линк тэр дороо хаагдана. Hash нь `from` хэвээр, захиалга нь
+   * `canReissue` (lib/geree/delivery.ts) үед л; үгүй бол false.
+   */
+  swapToken(id: string, from: string, to: string): Promise<boolean>;
   /** Атомаар «түрээслэх»: төлөв `from`-д, lease чөлөөтэй үед `to` болгож, lockedUntil = now + leaseMs, attempts += 1 */
   claim(id: string, from: ComplaintStatus[], to: ComplaintStatus, leaseMs: number, now: Date): Promise<ComplaintRecord | null>;
   listUnpaidOlderThan(t: Date): Promise<ComplaintRecord[]>;
@@ -86,7 +91,7 @@ export interface GomdolStore {
   /** Төлсөн, бичиг гараагүй, буцаагаагүй (туршилт, устгасан ороогүй) + таараагүй төлбөр. Агуулгагүй */
   listOwed(limit: number): Promise<ComplaintRecord[]>;
   /** `since`-ээс хойш төлсөн бүгд */
-  listPaid(since: Date): Promise<(PaidRow & { door: Door })[]>;
+  listPaid(since: Date): Promise<(PaidRow & { door: Door; status: ComplaintStatus })[]>;
   files(id: string): Promise<StoredFile[]>;
   replaceFiles(id: string, files: StoredFile[]): Promise<void>;
   deleteFiles(id: string): Promise<void>;

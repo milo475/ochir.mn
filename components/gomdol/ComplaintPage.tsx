@@ -73,6 +73,8 @@ export function ComplaintPage({ token, initial }: { token: string; initial: Comp
     try {
       const r = await fetch(`/api/gomdol/${token}`, { cache: "no-store" });
       if (r.ok) setV((await r.json()) as ComplaintView);
+      // Линк солигдсон — дахин ачаалахад тайлбар нь гарна (app/gomdol/not-found.tsx)
+      else if (r.status === 404) location.reload();
     } catch {
       /* сүлжээ — дараагийн удаа */
     }

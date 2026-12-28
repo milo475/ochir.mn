@@ -11,6 +11,7 @@ import {
   REFUNDED_MESSAGE,
   REVIEW_PATIENCE,
   TOO_MANY_MESSAGE,
+  canReissue,
   errLabel,
   isFileProblem,
   isOwed,
@@ -355,6 +356,18 @@ export async function deleteCheck(d: GereeDeps, token: string): Promise<boolean>
 }
 
 // ───────────────────────── Админ ─────────────────────────
+
+/**
+ * Линкээ алдсан хүнд шинэ нууц линк: хуучин нь тэр дороо хаагдана. Линк зөвхөн энэ хариунд, нэг удаа гарна — санд hash
+ * л үлдэнэ, log, мэдэгдэлд бичихгүй. Төлөөгүй, буцаасан, устгасан захиалгад null.
+ */
+export async function reissueLink(d: GereeDeps, id: string): Promise<string | null> {
+  if (!CHECK_ID_RE.test(id)) return null;
+  const c = await d.store.getById(id);
+  if (!c || !canReissue(c)) return null;
+  const token = newToken();
+  return (await d.store.swapToken(id, c.tokenHash, hashToken(token))) ? `${d.siteUrl}/geree/${token}` : null;
+}
 
 /** Амжилтгүй (FAILED) шалгалтыг дахин ажиллуулах — оролдлогыг 0-ээс. Буцаасан захиалгыг ажиллуулахгүй */
 export async function adminRetry(d: GereeDeps, id: string): Promise<boolean> {

@@ -101,6 +101,11 @@ export interface GereeStore {
   /** Атомаар: төлөв `from`-д байвал л өөрчилнө, үгүй бол null (зэрэг ажиллахад дарж бичихгүй) */
   updateIf(id: string, from: CheckStatus[], patch: CheckPatch): Promise<CheckRecord | null>;
   /**
+   * Атомаар: нууц линкийн hash-ийг солино — хуучин линк тэр дороо хаагдана. Hash нь `from` хэвээр, захиалга нь
+   * `canReissue` (lib/geree/delivery.ts) үед л; үгүй бол false.
+   */
+  swapToken(id: string, from: string, to: string): Promise<boolean>;
+  /**
    * Атомаар «түрээслэх»: төлөв `from`-д байгаа бөгөөд lease чөлөөтэй (null
    * эсвэл `< now`) үед л `to` болгож, lockedUntil = now + leaseMs, attempts += 1.
    */
@@ -120,7 +125,7 @@ export interface GereeStore {
   /** Төлсөн, бичиг гараагүй, буцаагаагүй (туршилт, устгасан ороогүй) + таараагүй төлбөр. Агуулгагүй */
   listOwed(limit: number): Promise<CheckRecord[]>;
   /** `since`-ээс хойш төлсөн бүгд */
-  listPaid(since: Date): Promise<PaidRow[]>;
+  listPaid(since: Date): Promise<(PaidRow & { status: CheckStatus })[]>;
   replaceLaw(code: LawCode, meta: { title: string; url: string; syncedAt: Date }, articles: LawArticleData[]): Promise<void>;
   lawSources(): Promise<LawSourceRecord[]>;
   articles(ids: string[]): Promise<LawArticleData[]>;

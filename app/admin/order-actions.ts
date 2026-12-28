@@ -38,3 +38,10 @@ export async function acceptOrder(form: FormData) {
   if (!(await isAdmin())) redirect("/admin");
   await run(form, "acceptPayment");
 }
+
+/** Линкээ алдсан хүнд: шинэ линк энэ хариунд л нэг удаа гарна, хуучин нь хаагдана. Эзэн өөрөө хүнд нь явуулна */
+export async function newLink(form: FormData) {
+  if (!(await isAdmin())) redirect("/admin");
+  const id = String(form.get("id") ?? "");
+  return form.get("svc") === "geree" ? geree.reissueLink(getDeps(), id) : gomdol.reissueLink(getGomdolDeps(), id);
+}

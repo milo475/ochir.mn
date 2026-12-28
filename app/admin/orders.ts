@@ -1,5 +1,6 @@
 import "server-only";
 import type { OwedOrder } from "@/lib/admin/attention";
+import { matchPaid, type FoundOrder, type PaidFind } from "@/lib/admin/find-paid";
 import type { MoneyOrder } from "@/lib/admin/money";
 import { gereeConfig } from "@/lib/geree/config";
 import { getDeps } from "@/lib/geree/deps";
@@ -33,6 +34,12 @@ export async function owedOrders(): Promise<Owed[]> {
     test: c.test,
   });
   return [...checks.map((c) => pick(c, "geree")), ...complaints.map((c) => pick(c, c.door === "signed" ? "margaan" : "gomdol"))];
+}
+
+/** Төлсөн цаг, дүн, дугаараар нь хайна (хоёр сангаас) */
+export async function findPaidOrders(q: PaidFind): Promise<FoundOrder[]> {
+  const [checks, complaints] = await Promise.all([getDeps().store.listPaid(q.from), getGomdolDeps().store.listPaid(q.from)]);
+  return matchPaid([...checks.map((c) => ({ ...c, svc: "geree" as const })), ...complaints.map((c) => ({ ...c, svc: c.door === "signed" ? ("margaan" as const) : ("gomdol" as const) }))], q);
 }
 
 export async function paidOrders(since: Date): Promise<MoneyOrder[]> {

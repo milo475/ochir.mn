@@ -73,6 +73,8 @@ export function CheckPage({ token, initial, proposal = false }: { token: string;
     try {
       const r = await fetch(`/api/geree/${token}`, { cache: "no-store" });
       if (r.ok) setV((await r.json()) as CheckView);
+      // Линк солигдсон — дахин ачаалахад тайлбар нь гарна (app/geree/not-found.tsx)
+      else if (r.status === 404) location.reload();
     } catch {
       /* сүлжээ — дараагийн удаа */
     }

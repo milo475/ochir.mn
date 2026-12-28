@@ -54,12 +54,12 @@ describe("админ хуудас", () => {
   it("захиалга өөрчлөх үйлдэл бүр эхлээд админ эсэхийг шалгана", () => {
     const src = readFileSync(new URL("../../app/admin/order-actions.ts", import.meta.url), "utf8");
     const fns = src.split(/export async function /).slice(1);
-    expect(fns.map((f) => f.slice(0, f.indexOf("(")))).toEqual(["retryOrder", "refundOrder", "undoRefundOrder", "acceptOrder"]);
+    expect(fns.map((f) => f.slice(0, f.indexOf("(")))).toEqual(["retryOrder", "refundOrder", "undoRefundOrder", "acceptOrder", "newLink"]);
     for (const f of fns) expect(f).toMatch(/^\w+\(form: FormData\) \{\n\s+if \(!\(await isAdmin\(\)\)\) redirect\("\/admin"\);/);
   });
 
   it("гэрээ, гомдлын агуулгыг админ хуудас уншдаггүй", () => {
-    for (const p of ["app/admin/page.tsx", "app/admin/orlogo/page.tsx", "app/admin/geree/page.tsx", "app/admin/gomdol/page.tsx", "lib/admin/attention.ts", "lib/admin/money.ts"]) {
+    for (const p of ["app/admin/page.tsx", "app/admin/orlogo/page.tsx", "app/admin/geree/page.tsx", "app/admin/gomdol/page.tsx", "app/admin/FindPaid.tsx", "lib/admin/attention.ts", "lib/admin/find-paid.ts", "lib/admin/money.ts"]) {
       expect(readFileSync(new URL(`../../${p}`, import.meta.url), "utf8")).not.toMatch(/\.(transcript|report|result|input|pendingInput|context)\b/);
     }
   });

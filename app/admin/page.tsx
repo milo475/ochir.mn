@@ -4,6 +4,7 @@ import { adminConfigured, isAdmin } from "@/lib/auth";
 import { Logo } from "@/components/Logo";
 import { logout } from "./actions";
 import { Attention } from "./Attention";
+import { FindPaid, type FindParams } from "./FindPaid";
 import { LoginForm } from "./LoginForm";
 import { LOGO_SRC } from "@/lib/site";
 
@@ -21,7 +22,7 @@ const SECTIONS = [
   { href: "/admin/stats", title: "Тоо", text: "Сүүлийн 14 хоногийн нээсэн, эхэлсэн, төлсөн тоо" },
 ];
 
-export default async function AdminPage() {
+export default async function AdminPage({ searchParams }: { searchParams: Promise<FindParams> }) {
   if (!adminConfigured()) {
     return (
       <Shell>
@@ -72,6 +73,7 @@ export default async function AdminPage() {
       </ul>
 
       <Attention />
+      <FindPaid params={await searchParams} />
     </Shell>
   );
 }

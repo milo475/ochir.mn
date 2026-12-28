@@ -124,6 +124,9 @@ export const isRefundable = (c: Order): boolean => !c.test && c.paidAt !== null 
 /** Төлсөн, бичгээ аваагүй, мөнгөө буцааж аваагүй — алга болгож болохгүй захиалга */
 export const isOwed = isRefundable;
 
+/** Линкээ алдсан хүнд шинийг гаргаж болох эсэх: төлсөн, мөнгөө буцааж аваагүй, бичиг нь устаагүй */
+export const canReissue = (c: Pick<Order, "status" | "paidAt" | "refundedAt">): boolean => c.paidAt !== null && c.refundedAt === null && c.status !== "DELETED";
+
 /** Нягтлагч (хоёр дахь AI) ийм олон оролдлогод хүрэхгүй бол түүнгүйгээр, эргэлзээтэй зүйлийг хасаад өгнө (~1 цаг) */
 export const REVIEW_PATIENCE = 6;
 

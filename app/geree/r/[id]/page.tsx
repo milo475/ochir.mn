@@ -4,6 +4,7 @@ import { ReturnRedirect } from "@/components/geree/ReturnRedirect";
 import { getDeps } from "@/lib/geree/deps";
 import { confirmById } from "@/lib/geree/service";
 import { TOKEN_RE, hashToken } from "@/lib/geree/token";
+import { orderNo } from "@/lib/order-no";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -23,7 +24,7 @@ export default async function GereeReturnPage({ params, searchParams }: { params
     <div className="mx-auto max-w-xl space-y-4">
       <h1 className="text-[28px] font-bold leading-tight tracking-tight">{paid ? "Төлбөр баталгаажлаа" : "Гэрээ шалгалт"}</h1>
       {!paid && (await searchParams).paid === "1" && <p className="text-[15px] text-muted">Төлбөр хараахан баталгаажаагүй байна — шалгалтын хуудсанд автоматаар шинэчлэгдэнэ.</p>}
-      <ReturnRedirect id={c.id} paid={paid} />
+      <ReturnRedirect id={c.id} orderNo={orderNo(c.id)}paid={paid} />
     </div>
   );
 }

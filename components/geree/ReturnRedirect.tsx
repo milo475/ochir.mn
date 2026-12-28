@@ -1,28 +1,26 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
+import { LostLink } from "../LostLink";
+import { linkWorks } from "../link-works";
 import { tokenFor } from "./storage";
 
-/** Wire-аас буцаж ирэхэд: cookie байхгүй бол энэ хөтчийн localStorage-оос token хайна */
-export function ReturnRedirect({ id, paid }: { id: string; paid: boolean }) {
+/** Wire-аас буцаж ирэхэд: cookie байхгүй бол энэ хөтчийн localStorage-оос token хайна. Олдохгүй, солигдсон бол хаана хандахыг хэлнэ */
+export function ReturnRedirect({ id, orderNo, paid }: { id: string; orderNo: string; paid: boolean }) {
   const [missing, setMissing] = useState(false);
   useEffect(() => {
-    const t = tokenFor(id);
-    if (t) location.replace(`/geree/${t}`);
-    else setMissing(true);
+    let left = false;
+    void (async () => {
+      const t = tokenFor(id);
+      const ok = !!t && (await linkWorks(`/api/geree/${t}`));
+      if (left) return;
+      if (ok) location.replace(`/geree/${t}`);
+      else setMissing(true);
+    })();
+    return () => {
+      left = true;
+    };
   }, [id]);
   if (!missing) return <p className="text-[15px] text-muted">Шалгалт руу шилжиж байна…</p>;
-  return (
-    <div className="space-y-3">
-      <p className="text-[15px] leading-relaxed text-ink">
-        {paid
-          ? "Төлбөр баталгаажлаа. Тайланг харахын тулд гэрээгээ оруулсан хөтөч (утас, компьютер) дээрээ шалгалтын линкээ нээнэ үү."
-          : "Энэ хөтөч дээр шалгалтын линк олдсонгүй. Гэрээгээ оруулсан хөтөч дээрээ нээнэ үү."}
-      </p>
-      <Link href="/geree" className="link inline-block text-[15px]">
-        Гэрээ шалгах хуудас
-      </Link>
-    </div>
-  );
+  return <LostLink orderNo={orderNo} paid={paid} />;
 }
