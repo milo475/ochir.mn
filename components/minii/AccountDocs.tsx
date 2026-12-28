@@ -152,7 +152,7 @@ export function AccountDocs({ email, docs }: { email: string; docs: DocItem[] })
         </div>
         {asking === "account" && (
           <div className="mt-3 rounded-lg border border-tertiary/40 bg-tertiary/10 p-4 text-ink">
-            <p>Бүртгэл, доторх бүх бичиг, AI-тай ярьсан яриа тань бүгд устна. Бэлдэж байгаа захиалга зогсож, AI чатын авсан эрх ч дуусна. Сэргээх боломжгүй.</p>
+            <p>Бүртгэл, доторх бүх бичиг, AI-тай ярьсан яриа тань бүгд устна. Бэлдэж байгаа захиалга зогсож, авсан багц ч дуусна. Сэргээх боломжгүй.</p>
             <div className="mt-2 flex flex-wrap gap-x-6">
               <button type="button" className={SMALL} onClick={() => void close()} disabled={busy}>
                 Тийм, бүгдийг устгах

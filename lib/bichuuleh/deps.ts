@@ -4,6 +4,8 @@ import { missingKeyError } from "@/lib/geree/delivery";
 import { getDeps as getGereeDeps } from "@/lib/geree/deps";
 import { notifyText } from "@/lib/notify";
 import { SITE_URL } from "@/lib/site";
+import { passDocs } from "@/lib/pass/docs";
+import { passStore } from "@/lib/pass/store-deps";
 import { docKeys } from "@/lib/account/store-deps";
 import { getStats } from "@/lib/stats/deps";
 import { anthropicDraftAi, fakeDraftAi, type DraftAi } from "@/lib/bichuuleh/ai";
@@ -36,6 +38,7 @@ export function getDraftDeps(): DraftDeps {
     enabled: c.enabled,
     stats: getStats(),
     keys: docKeys,
+    pass: passDocs(passStore(), () => new Date()),
   };
   return g.__draftDeps;
 }

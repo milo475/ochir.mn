@@ -12,6 +12,8 @@ import type { ComplaintView } from "@/lib/gomdol/service";
 import type { ComplaintStatus, Door } from "@/lib/gomdol/types";
 import { pageLink, shareLink } from "@/lib/share-link";
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => undefined }) }));
+
 /** Маягтаас төлбөр хүртэлх зам (2026-12-25): линк хадгалах, нөхцөл унших, төлөх товчны доорх баталгаа */
 
 const text = (html: string) => html.replace(/<!-- -->/g, "").replace(/<[^>]+>/g, "");

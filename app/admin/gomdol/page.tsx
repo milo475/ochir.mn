@@ -122,7 +122,7 @@ export default async function GomdolAdminPage() {
                     <td className="whitespace-nowrap p-3">{k.door === "signed" ? "Хийсэн" : "Хийгээгүй"}</td>
                     <td className="p-3">{COMPLAINT_TYPE_LABEL[k.type]}</td>
                     <td className="p-3 font-semibold text-ink">{k.refundedAt ? "Буцаасан" : STATUS[k.status]}</td>
-                    <td className="whitespace-nowrap p-3">{tg(k.priceMnt)}</td>
+                    <td className="whitespace-nowrap p-3">{k.passId ? "Багц" : tg(k.priceMnt)}</td>
                     <td className="whitespace-nowrap p-3">{when(k.paidAt)}</td>
                     <td className="p-3">{k.revisionUsed ? "ашигласан" : "—"}</td>
                     <td className="whitespace-nowrap p-3">{k.usage ? `${k.usage.inputTokens} / ${k.usage.outputTokens}` : "—"}</td>

@@ -4,11 +4,12 @@ import type { LawArticleData, LawCode } from "@/lib/geree/types";
 import { fakeWire } from "@/lib/geree/wire";
 import { fakeGomdolAi, type GomdolAi } from "@/lib/gomdol/ai";
 import { gomdolRequiredIds } from "@/lib/gomdol/selection";
-import { adminRetry, cleanup, createComplaint, deleteComplaint, gomdolOpen, jobsIdle, markRefunded, revise, startPayment, sweep, undoRefund, viewByToken, type GomdolDeps } from "@/lib/gomdol/service";
+import { adminRetry, cleanup, createComplaint, deleteComplaint, gomdolOpen, jobsIdle, markRefunded, payWithPass, revise, startPayment, sweep, undoRefund, viewByToken, type GomdolDeps } from "@/lib/gomdol/service";
 import { AiOutputError } from "@/lib/geree/ai";
 import { orderNo } from "@/lib/order-no";
 import { memoryGomdolStore } from "@/lib/gomdol/store-memory";
 import type { ComplaintInput } from "@/lib/gomdol/types";
+import { onePass } from "../pass/one";
 
 const HOUR = 3_600_000;
 
@@ -361,4 +362,19 @@ describe("гомдол бичих — үйлчилгээ", () => {
     expect(v.result).toBeNull();
     expect(v.input).toBeNull();
   });
+});
+
+it("багцаас эхлүүлнэ: төлбөргүй, бүртгэлд орно; буцаавал багцад нэмэгдэнэ", async () => {
+  const s = await setup();
+  const p = await onePass(s.d.now);
+  s.d.pass = p.pass;
+  const c = await createComplaint(s.d, { input });
+  expect(await payWithPass(s.d, c.token, "b")).toBe("none");
+  expect(await payWithPass(s.d, c.token, "a")).toBe("ok");
+  await jobsIdle();
+  expect(await s.d.store.getById(c.id)).toMatchObject({ status: "DONE", priceMnt: 0, passId: "p", accountId: "a" });
+  expect(await p.used()).toBe(1);
+  await s.d.store.update(c.id, { status: "FAILED", deliveredAt: null });
+  expect(await markRefunded(s.d, c.id)).toBe(true);
+  expect(await p.used()).toBe(0);
 });

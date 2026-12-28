@@ -36,6 +36,8 @@ export interface DraftRecord {
   refundedAt: Date | null;
   /** Бүртгэлтэй хүний бичиг бол Account.id: бэлэн болсон нь 30 хоногт устахгүй. Устгахад null */
   accountId: string | null;
+  /** Багцаас эхлүүлсэн бол багцын дугаар (priceMnt 0) */
+  passId: string | null;
 }
 
 export type DraftPatch = Partial<Omit<DraftRecord, "id" | "tokenHash" | "createdAt" | "updatedAt">>;

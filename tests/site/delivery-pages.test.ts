@@ -1,12 +1,14 @@
 import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { CheckPage } from "@/components/geree/CheckPage";
 import { ComplaintPage } from "@/components/gomdol/ComplaintPage";
 import { allFaq } from "@/data/faq";
 import type { CheckView } from "@/lib/geree/service";
 import type { ComplaintView } from "@/lib/gomdol/service";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => undefined }) }));
 
 /** Төлсөн хүн бичгээ авна, гарахгүй бол буцаана, гарсан бол буцаахгүй (2026-12-23, эзний шийдвэр) */
 const read = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8").replace(/\s+/g, " ");

@@ -14,10 +14,11 @@ interface Row {
   refundedAt: Date | null;
   error: string | null;
   test: boolean;
+  passId?: string | null;
 }
 
 /** Таараагүй төлбөрийг хүлээж авсны дараа юу болох вэ */
-const AFTER: Partial<Record<ActionSvc, string>> = { huulch: "Хуульчийн жагсаалтад орно.", pass: "Чатын эрх нь шууд эхэлнэ." };
+const AFTER: Partial<Record<ActionSvc, string>> = { huulch: "Хуульчийн жагсаалтад орно.", pass: "Багц нь шууд эхэлнэ." };
 
 function Action({ svc, id, action, label, cls = "btn-ghost" }: { svc: ActionSvc; id: string; action: (f: FormData) => Promise<void>; label: string; cls?: string }) {
   return (
@@ -42,10 +43,14 @@ export function OrderActions({ svc, row }: { svc: ActionSvc; row: Row }) {
       )}
       {isRefundable(row) && (
         <Confirm
-          label="Буцаасан гэж тэмдэглэх"
-          text={`Энэ товч мөнгө шилжүүлэхгүй. ${tg(row.priceMnt)}-ийг Wire/QPay-ээс өөрөө буцаасны дараа дарна. ${svc === "pass" ? "Эрх нь тэр дороо" : "Захиалга"} зогсож, орлогоос хасагдана.`}
+          label={row.passId ? "Багцад нь буцаах" : "Буцаасан гэж тэмдэглэх"}
+          text={
+            row.passId
+              ? "Энэ бичиг багцаас эхэлсэн тул буцаах мөнгө байхгүй. Захиалга зогсож, багцад нь нэг бичгийг буцааж нэмнэ."
+              : `Энэ товч мөнгө шилжүүлэхгүй. ${tg(row.priceMnt)}-ийг Wire/QPay-ээс өөрөө буцаасны дараа дарна. ${svc === "pass" ? "Багц нь тэр дороо" : "Захиалга"} зогсож, орлогоос хасагдана.`
+          }
         >
-          <Action svc={svc} id={row.id} action={refundOrder} label="Тийм, буцаасан" cls="btn-dark" />
+          <Action svc={svc} id={row.id} action={refundOrder} label={row.passId ? "Тийм, буцаах" : "Тийм, буцаасан"} cls="btn-dark" />
         </Confirm>
       )}
       {svc !== "huulch" && svc !== "pass" && canReissue(row) && <NewLink svc={svc} id={row.id} />}

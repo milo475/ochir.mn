@@ -4,13 +4,14 @@ import { PAYMENT_MISMATCH } from "@/lib/geree/store";
 import { newCheckId } from "@/lib/geree/token";
 import type { WirePaymentIntent, WirePort } from "@/lib/geree/wire";
 import { orderNo } from "@/lib/order-no";
-import { PERIOD_DAYS, PLANS, type PlanId } from "@/lib/pass/plans";
+import { PLANS, type PlanId } from "@/lib/pass/plans";
 import { ACCOUNT_GONE, type PassRecord, type PassStore } from "@/lib/pass/store";
 
 /**
- * AI чатын эрх (7 хоног, сар, жил): нэвтэрсэн хүн нэг удаа төлж, өдрийн үнэгүй хязгаараас илүү асууна.
+ * Багц (7 хоног, сар, жил): нэвтэрсэн хүн нэг удаа төлж, AI чатаас өдрийн үнэгүй хязгаараас илүү асууж, хэдэн бичиг авна.
  *  - автоматаар сунгагдахгүй; хугацаа дуусахад үнэгүй хэсэг рүүгээ буцна;
- *  - ашиглах тоо үлдсэн эрхтэй байхад дахин авбал шинэ нь өмнөхийнхөө дараа эхэлнэ;
+ *  - асуулт, бичиг хоёулаа үлдсэн багцтай байхад дахин авбал шинэ нь өмнөхийнхөө дараа, аль нэг нь дууссан бол шууд эхэлнэ;
+ *  - бичгийг lib/pass/docs.ts-ээр тооцно;
  *  - тоог санд хадгална: сервер дахин ассан ч хэвээр.
  */
 export interface PassDeps {
@@ -23,10 +24,22 @@ export interface PassDeps {
   onSale: boolean;
 }
 
+export interface PassOpen {
+  orderNo: string;
+  plan: PlanId;
+  left: number;
+  quota: number;
+  docsLeft: number;
+  docs: number;
+  endsAt: string;
+  /** Асуултын тоо шинэчлэгдэх өдөр (хуучин жилийн эрх); шинэчлэгдэхгүй бол null */
+  renewsAt: string | null;
+}
 export interface PassView {
   /** Шинээр авч болно */
   onSale: boolean;
-  active: { orderNo: string; plan: PlanId; left: number; quota: number; endsAt: string; /** Асуултын тоо шинэчлэгдэх өдөр; дахин шинэчлэгдэхгүй бол null */ renewsAt: string | null } | null;
+  /** Одоо хүчинтэй, түрүүлж дуусах нь эхэндээ: асуулт, бичгийг энэ дарааллаар тооцно */
+  open: PassOpen[];
   /** Одоогийнхын дараа эхлэх, төлсөн эрх */
   next: { plan: PlanId; startsAt: string; endsAt: string } | null;
   /** Төлбөрийн хуудас руу орсон, хараахан төлөгдөөгүй */
@@ -40,13 +53,21 @@ const WIRE_THROTTLE_MS = 2_000;
 const CHECKOUT_BUCKET_MS = 10 * MINUTE;
 const MAX_PAYABLE = 5;
 const WIRE_DEAD = new Set(["canceled", "cancelled", "failed", "expired"]);
-export const PASS_SERVICE = "AI чатын эрх";
+/** Хуучин жилийн эрхийн асуултын тоо ийм хоног тутам шинэчлэгддэг */
+const PERIOD_DAYS = 30;
+export const PASS_SERVICE = "Багц";
 
 // ───────────────────────── Хугацаа, тоо ─────────────────────────
 
-const periodOf = (r: PassRecord, now: Date) => Math.min(PLANS[r.plan].periods - 1, Math.max(0, Math.floor((now.getTime() - r.startsAt!.getTime()) / (PERIOD_DAYS * DAY))));
-const leftOf = (r: PassRecord, now: Date) => PLANS[r.plan].quota - (r.period === periodOf(r, now) ? r.used : 0);
+const periodOf = (r: PassRecord, now: Date) => Math.min(r.periods - 1, Math.max(0, Math.floor((now.getTime() - r.startsAt!.getTime()) / (PERIOD_DAYS * DAY))));
+const leftOf = (r: PassRecord, now: Date) => r.quota - (r.period === periodOf(r, now) ? r.used : 0);
+const docsLeftOf = (r: PassRecord) => Math.max(0, r.docs - r.docsUsed);
 const started = (r: PassRecord, now: Date) => r.startsAt! <= now;
+
+/** Багцад нь хэдэн бичиг үлдсэн */
+export async function docsLeft(store: PassStore, accountId: string, now: Date): Promise<number> {
+  return (await store.listLive(accountId, now)).reduce((n, r) => n + (started(r, now) ? docsLeftOf(r) : 0), 0);
+}
 
 /** Одоо хүчинтэй эрхтэй эсэх (энэ үеийн асуулт нь дууссан ч) */
 export async function hasPass(store: PassStore, accountId: string, now: Date): Promise<boolean> {
@@ -58,8 +79,8 @@ export async function takePass(store: PassStore, accountId: string, now: Date): 
   for (const r of await store.listLive(accountId, now)) {
     if (!started(r, now)) continue;
     const period = periodOf(r, now);
-    const t = await store.take(r.id, period, PLANS[r.plan].quota);
-    if (t) return { left: PLANS[r.plan].quota - t.used, refund: () => store.giveBack(r.id, period) };
+    const t = await store.take(r.id, period, r.quota);
+    if (t) return { left: r.quota - t.used, refund: () => store.giveBack(r.id, period) };
   }
   return null;
 }
@@ -75,13 +96,20 @@ export async function viewPass(d: PassDeps, accountId: string, check = false): P
   const now = d.now();
   const live = await d.store.listLive(accountId, now);
   const open = live.filter((r) => started(r, now));
-  const a = open.find((r) => leftOf(r, now) > 0) ?? open.at(-1);
+  const useful = open.filter((r) => leftOf(r, now) > 0 || docsLeftOf(r) > 0);
   const n = live.find((r) => !started(r, now));
-  let renewsAt: string | null = null;
-  if (a && periodOf(a, now) < PLANS[a.plan].periods - 1) renewsAt = new Date(a.startsAt!.getTime() + (periodOf(a, now) + 1) * PERIOD_DAYS * DAY).toISOString();
   return {
     onSale: d.onSale,
-    active: a ? { orderNo: orderNo(a.id), plan: a.plan, left: leftOf(a, now), quota: PLANS[a.plan].quota, endsAt: a.endsAt!.toISOString(), renewsAt } : null,
+    open: (useful.length ? useful : open.slice(-1)).map((r) => ({
+      orderNo: orderNo(r.id),
+      plan: r.plan,
+      left: leftOf(r, now),
+      quota: r.quota,
+      docsLeft: docsLeftOf(r),
+      docs: r.docs,
+      endsAt: r.endsAt!.toISOString(),
+      renewsAt: periodOf(r, now) < r.periods - 1 ? new Date(r.startsAt!.getTime() + (periodOf(r, now) + 1) * PERIOD_DAYS * DAY).toISOString() : null,
+    })),
     next: n ? { plan: n.plan, startsAt: n.startsAt!.toISOString(), endsAt: n.endsAt!.toISOString() } : null,
     pending,
   };
@@ -91,11 +119,11 @@ export async function viewPass(d: PassDeps, accountId: string, check = false): P
 export async function orderPass(d: PassDeps, accountId: string, plan: PlanId): Promise<{ url: string } | "paid" | "closed"> {
   let paid = false;
   let open: PassRecord | null = null;
-  const { priceMnt } = PLANS[plan];
+  const { priceMnt, quota, docs } = PLANS[plan];
   for (const r of await payable(d, accountId)) {
     const f = await refreshPayment(d, r, 0);
     if (f.paidAt) paid = true;
-    else if (f.plan === plan && f.priceMnt === priceMnt && !f.error) open = f;
+    else if (f.plan === plan && f.priceMnt === priceMnt && f.quota === quota && f.docs === docs && f.periods === 1 && !f.error) open = f;
   }
   if (paid) return "paid";
   if (!d.onSale) return "closed";
@@ -107,7 +135,7 @@ export async function orderPass(d: PassDeps, accountId: string, plan: PlanId): P
     if (!WIRE_DEAD.has(pi.status) && !expired && (await d.store.updateUnpaid(open.id, { status: "AWAITING_PAYMENT", orderedAt: now }))) piId = pi.id;
   }
   if (!piId) {
-    const r = await d.store.create({ id: newCheckId(), accountId, plan, priceMnt, now });
+    const r = await d.store.create({ id: newCheckId(), accountId, plan, priceMnt, quota, docs, now });
     const pi = await d.wire.createPaymentIntent({ amount: priceMnt, description: `${PASS_SERVICE}: ${PLANS[plan].label}`, metadata: { app: "ochir-site", kind: "pass", ref: r.id, plan }, idempotencyKey: `pass-${r.id}-pi` });
     piId = pi.id;
     await d.store.update(r.id, { wirePaymentId: piId });
@@ -127,8 +155,8 @@ const piMatches = (pi: WirePaymentIntent, r: PassRecord) => pi.metadata.app === 
 
 async function markPaid(d: PassDeps, r: PassRecord, now: Date): Promise<PassRecord | null> {
   const live = r.accountId ? await d.store.listLive(r.accountId, now) : [];
-  // Ашиглах тоо үлдсэн эрхтэй бол түүний дараа залгана; тоо нь дууссан бол хүлээлгэхгүй, шууд эхэлнэ
-  const startsAt = live.some((x) => !started(x, now) || leftOf(x, now) > 0) ? live.at(-1)!.endsAt! : now;
+  // Асуулт, бичиг хоёулаа үлдсэн бол түүний дараа залгана; аль нэг нь дууссан бол хүлээлгэхгүй, шууд эхэлнэ
+  const startsAt = live.some((x) => !started(x, now) || (leftOf(x, now) > 0 && docsLeftOf(x) > 0)) ? live.at(-1)!.endsAt! : now;
   const p = await d.store.updateUnpaid(r.id, {
     status: "PAID",
     paidAt: now,

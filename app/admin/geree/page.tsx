@@ -164,7 +164,7 @@ export default async function GereeAdminPage() {
                     <td className="p-3">{CONTRACT_TYPE_LABEL[k.type]}</td>
                     <td className="p-3 font-semibold text-ink">{k.refundedAt ? "Буцаасан" : STATUS[k.status]}</td>
                     <td className="p-3">{k.pageCount}</td>
-                    <td className="whitespace-nowrap p-3">{tg(k.priceMnt)}</td>
+                    <td className="whitespace-nowrap p-3">{k.passId ? "Багц" : tg(k.priceMnt)}</td>
                     <td className="whitespace-nowrap p-3">{when(k.paidAt)}</td>
                     <td className="p-3">{k.attempts}</td>
                     <td className="whitespace-nowrap p-3">{k.usage ? `${k.usage.inputTokens} / ${k.usage.outputTokens}` : "—"}</td>

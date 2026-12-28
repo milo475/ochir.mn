@@ -46,6 +46,8 @@ export interface CheckRecord {
   refundedAt: Date | null;
   /** Бүртгэлтэй хүний бичиг бол Account.id: бэлэн болсон нь 30 хоногт устахгүй. Устгахад null */
   accountId: string | null;
+  /** Багцаас эхлүүлсэн бол багцын дугаар (priceMnt 0) */
+  passId: string | null;
 }
 
 /** `error`: мөнгө орсон ч захиалгын дүн, дугаартай таараагүй — эзэн шалгана */

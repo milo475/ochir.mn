@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { InAppHint } from "../InAppHint";
-import { PayNote } from "../PayNote";
+import { PayChoice } from "../pass/PayChoice";
 import { PdfButtons } from "../PdfButtons";
 import { PRINT_A4_CSS, PrintStyle } from "../PrintStyle";
 import { SaveLink } from "../SaveLink";
@@ -17,6 +17,7 @@ import { EMPTY_DETAILS, type Details, type DraftInput, type DraftResult, type Dr
 import { dateMn } from "@/lib/geree/date";
 import type { VerifiedLawRef } from "@/lib/geree/types";
 import { contractPdf } from "@/lib/pdf/document";
+import type { PassOffer } from "@/lib/pass/offer";
 import { messengerUrl, phone, phoneHref } from "@/lib/site";
 import { ContractDocument } from "./ContractDocument";
 import { DraftWizard } from "./DraftWizard";
@@ -41,7 +42,7 @@ function Contact({ orderNo }: { orderNo: string }) {
   );
 }
 
-export function DraftPage({ token, initial }: { token: string; initial: DraftView }) {
+export function DraftPage({ token, initial, offer }: { token: string; initial: DraftView; offer?: PassOffer }) {
   const [v, setV] = useState<DraftView>(initial);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -141,10 +142,7 @@ export function DraftPage({ token, initial }: { token: string; initial: DraftVie
         <section className="card space-y-4 p-5 sm:p-6">
           <p className="text-[15px] leading-relaxed">Төлбөр төлмөгц гэрээг тань бичиж эхэлнэ. Ихэвчлэн 1–3 минут.</p>
           <p className="text-2xl font-bold">{group(v.priceMnt)}₮</p>
-          <button type="button" className="btn-primary w-full sm:w-auto" onClick={() => void pay()} disabled={busy}>
-            {busy ? "Нээж байна…" : "QPay эсвэл банкны аппаар төлөх"}
-          </button>
-          <PayNote />
+          <PayChoice kind="bichuuleh" token={token} offer={offer} label="QPay эсвэл банкны аппаар төлөх" busy={busy} onPay={() => void pay()} onDone={refresh} />
           <p className="text-[13px] text-muted">Бичсэн мэдээллийг тань 24 цаг хадгална. Энэ хугацаанд төлбөр хийгдээгүй бол автоматаар устна.</p>
         </section>
       )}

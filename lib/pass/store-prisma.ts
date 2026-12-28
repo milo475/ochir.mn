@@ -36,6 +36,13 @@ export function passStoreFor(prisma: PrismaClient): PassStore {
     async giveBack(id, period) {
       await t.updateMany({ where: { id, period, used: { gt: 0 } }, data: { used: { decrement: 1 }, usedTotal: { decrement: 1 } } });
     },
+    async takeDoc(id, force) {
+      const where = force ? { id } : { id, refundedAt: null, docsUsed: { lt: t.fields.docs } };
+      return (await t.updateMany({ where, data: { docsUsed: { increment: 1 } } })).count === 1;
+    },
+    async giveBackDoc(id, until) {
+      if ((await t.updateMany({ where: { id, docsUsed: { gt: 0 } }, data: { docsUsed: { decrement: 1 } } })).count && until) await t.updateMany({ where: { id, endsAt: { lt: until } }, data: { endsAt: until } });
+    },
     async expireUnpaid(before) {
       await t.updateMany({ where: { status: "AWAITING_PAYMENT", orderedAt: { lt: before } }, data: { status: "EXPIRED" } });
     },

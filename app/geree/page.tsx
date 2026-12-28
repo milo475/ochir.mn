@@ -2,6 +2,7 @@ import { FormIntro } from "@/components/FormIntro";
 import { InAppHint } from "@/components/InAppHint";
 import { SavedChecks } from "@/components/geree/SavedChecks";
 import { UploadForm } from "@/components/geree/UploadForm";
+import { PassHint } from "@/components/pass/PassHint";
 import { tg } from "@/data/prices";
 import { draftConfig } from "@/lib/bichuuleh/config";
 import { gereeConfig } from "@/lib/geree/config";
@@ -9,13 +10,14 @@ import { getDeps } from "@/lib/geree/deps";
 import { tierLabels } from "@/lib/geree/price";
 import { gereeOpen } from "@/lib/geree/service";
 import { clauseConfig } from "@/lib/zaalt/config";
+import { passOffer } from "@/lib/pass/offer";
 import { contractTypeParam, type TypeQuery } from "@/lib/home/type-param";
 
 export const dynamic = "force-dynamic";
 
 export default async function GereeUploadPage({ searchParams }: { searchParams: TypeQuery }) {
   const d = getDeps();
-  const { open } = await gereeOpen(d);
+  const [{ open }, offer] = await Promise.all([gereeOpen(d), passOffer()]);
   const type = contractTypeParam((await searchParams).type);
   return (
     <div className="mx-auto max-w-3xl space-y-8">
@@ -33,9 +35,10 @@ export default async function GereeUploadPage({ searchParams }: { searchParams: 
         ]}
         more="/services/geree"
       />
+      {open && <PassHint offer={offer} />}
       {open ? (
         <div className="card p-5 sm:p-8">
-          <UploadForm pricing={d.pricing} ask={gereeConfig().v2} initialType={type} />
+          <UploadForm pricing={d.pricing} ask={gereeConfig().v2} initialType={type} inPass={offer.left > 0} />
         </div>
       ) : (
         <div className="card p-5 sm:p-8" role="status">

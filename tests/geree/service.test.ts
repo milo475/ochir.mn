@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { AiOutputError, fakeAi, type FakeAiScript, type GereeAi } from "@/lib/geree/ai";
 import { CHECKLISTS, RELEVANT_ARTICLES, requiredArticleIds } from "@/lib/geree/laws/selection";
-import { acceptPayment, adminRetry, cleanup, confirmById, createCheck, deleteCheck, gereeOpen, jobsIdle, markRefunded, reupload, runJob, startPayment, sweep, undoRefund, viewByToken, type GereeDeps } from "@/lib/geree/service";
+import { acceptPayment, adminRetry, cleanup, confirmById, createCheck, deleteCheck, gereeOpen, jobsIdle, markRefunded, payWithPass, reupload, runJob, startPayment, sweep, undoRefund, viewByToken, type GereeDeps } from "@/lib/geree/service";
 import { memoryStore } from "@/lib/geree/store-memory";
 import type { StoredFile } from "@/lib/geree/store";
 import { hashToken, newToken } from "@/lib/geree/token";
@@ -10,6 +10,7 @@ import { fakeWire, type WirePort } from "@/lib/geree/wire";
 import { DEFAULT_PRICING } from "@/lib/geree/price";
 import { memoryStats, type StatsStore } from "@/lib/stats/stats";
 import { orderNo } from "@/lib/order-no";
+import { onePass } from "../pass/one";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -696,5 +697,75 @@ describe("төлсөн хүн бүр тайлангаа авна", () => {
       await jobsIdle();
     }
     expect(await done()).toBe(12);
+  });
+});
+
+describe("багцаас эхлүүлэх", () => {
+  it("төлбөргүй шууд эхэлж, хүний бүртгэлд орно; тоо нь дуусвал эхлэхгүй", async () => {
+    const s = await setup();
+    const p = await onePass(s.d.now);
+    s.d.pass = p.pass;
+    const { id, token } = await createCheck(s.d, { type: "rental", files: [jpeg(0)] });
+    expect(await payWithPass(s.d, "x".repeat(20), "a")).toBe("not_found");
+    expect(await payWithPass(s.d, token, "b")).toBe("none");
+    expect(await payWithPass(s.d, token, "a")).toBe("ok");
+    expect(await payWithPass(s.d, token, "a")).toBe("ok"); // хоёр дахь даралт дахин тооцохгүй
+    await jobsIdle();
+    expect(await p.used()).toBe(1);
+    expect(await s.store.getById(id)).toMatchObject({ status: "DONE", priceMnt: 0, passId: "p", accountId: "a" });
+    expect(await viewByToken(s.d, token)).toMatchObject({ inAccount: true });
+    const second = await createCheck(s.d, { type: "rental", files: [jpeg(0)] });
+    expect(await payWithPass(s.d, second.token, "a")).toBe("none");
+    expect((await s.store.getById(second.id))!.status).toBe("AWAITING_PAYMENT");
+  });
+  it("аль хэдийн төлсөн бол багцаас хасахгүй", async () => {
+    const s = await setup();
+    const p = await onePass(s.d.now);
+    s.d.pass = p.pass;
+    const { id, token } = await createCheck(s.d, { type: "rental", files: [jpeg(0)] });
+    await startPayment(s.d, token);
+    s.fw.pay((await s.store.getById(id))!.wirePaymentId!);
+    expect(await payWithPass(s.d, token, "a")).toBe("ok");
+    expect(await p.used()).toBe(0);
+    expect(await s.store.getById(id)).toMatchObject({ passId: null, priceMnt: 15000 });
+  });
+  it("дараа нь нээлттэй хуудсаараа давхар төлбөл эзэнд нэг удаа хэлнэ", async () => {
+    const s = await setup();
+    s.d.pass = (await onePass(s.d.now)).pass;
+    const { id, token } = await createCheck(s.d, { type: "rental", files: [jpeg(0)] });
+    await startPayment(s.d, token);
+    const pi = (await s.store.getById(id))!.wirePaymentId!;
+    await payWithPass(s.d, token, "a");
+    await jobsIdle();
+    s.fw.pay(pi);
+    for (let i = 0; i < 3; i++) {
+      s.advance(2 * 60_000);
+      await sweep(s.d);
+    }
+    expect(s.notes.filter((x) => x.includes("давхар"))).toHaveLength(1);
+    expect(s.notes.join()).toContain(orderNo(id));
+    expect((await s.store.getById(id))!.priceMnt).toBe(0);
+  });
+  it("бичиг гараагүй бол багцад буцна; төлбөр буцаасан гэж хэлэхгүй", async () => {
+    const s = await setup({ ai: { analyze: async () => Promise.reject(new AiOutputError("bad", { inputTokens: 1, outputTokens: 1 })) } });
+    const p = await onePass(s.d.now);
+    s.d.pass = p.pass;
+    const { id, token } = await createCheck(s.d, { type: "rental", files: [jpeg(0)] });
+    await payWithPass(s.d, token, "a");
+    for (let i = 0; i < 12; i++) {
+      await jobsIdle();
+      s.advance(HOUR);
+      await sweep(s.d);
+    }
+    const failed = (await viewByToken(s.d, token))!;
+    expect(failed.status).toBe("FAILED");
+    expect(failed.message).toContain("багцад тань буцааж нэмнэ");
+    expect(failed.message).not.toContain("төлбөр");
+    expect(await markRefunded(s.d, id)).toBe(true);
+    expect(await markRefunded(s.d, id)).toBe(false);
+    expect(await p.used()).toBe(0);
+    expect((await viewByToken(s.d, token))!.message).toContain("Багцад тань нэг бичгийг буцааж нэмсэн");
+    expect(await undoRefund(s.d, id)).toBe(true);
+    expect(await p.used()).toBe(1);
   });
 });

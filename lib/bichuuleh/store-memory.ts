@@ -33,6 +33,7 @@ export function memoryDraftStore(clock: () => Date = () => new Date()): DraftSto
         deliveredAt: null,
         refundedAt: null,
         accountId: i.accountId ?? null,
+        passId: null,
       };
       rows.set(i.id, rec);
       return copy(rec);
@@ -86,7 +87,7 @@ export function memoryDraftStore(clock: () => Date = () => new Date()): DraftSto
     },
     async listPayable(since, limit) {
       return [...rows.values()]
-        .filter((c) => !c.paidAt && c.wirePaymentId && ["AWAITING_PAYMENT", "EXPIRED", "DELETED"].includes(c.status) && c.createdAt >= since)
+        .filter((c) => c.wirePaymentId && ((!c.paidAt && ["AWAITING_PAYMENT", "EXPIRED", "DELETED"].includes(c.status)) || c.passId) && c.createdAt >= since)
         .sort((a, b) => (a.wireCheckedAt?.getTime() ?? 0) - (b.wireCheckedAt?.getTime() ?? 0))
         .slice(0, limit)
         .map(slim);

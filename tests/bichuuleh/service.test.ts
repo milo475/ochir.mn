@@ -1,12 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import { fakeDraftAi, type DraftAi } from "@/lib/bichuuleh/ai";
 import { requiredDraftIds } from "@/lib/bichuuleh/registry";
-import { adminRetry, cleanup, createDraft, deleteDraft, draftOpen, jobsIdle, markRefunded, reissueLink, reviseDraft, startPayment, sweep, viewDraft, type DraftDeps } from "@/lib/bichuuleh/service";
+import { adminRetry, cleanup, createDraft, deleteDraft, draftOpen, jobsIdle, markRefunded, payWithPass, reissueLink, reviseDraft, startPayment, sweep, viewDraft, type DraftDeps } from "@/lib/bichuuleh/service";
 import { memoryDraftStore } from "@/lib/bichuuleh/store-memory";
 import { AiOutputError } from "@/lib/geree/ai";
 import type { LawArticleData } from "@/lib/geree/types";
 import { fakeWire } from "@/lib/geree/wire";
 import { FULL_ANSWERS, make } from "./fixtures";
+import { onePass } from "../pass/one";
 
 const DAY = 24 * 3_600_000;
 const law = (id: string): LawArticleData => {
@@ -152,4 +153,19 @@ describe("гэрээ бичүүлэх захиалга", () => {
     expect((await s.d.store.getById(again.id))!.input).toBeNull();
     expect(token).not.toBe(c.token);
   });
+});
+
+it("багцаас эхлүүлнэ: төлбөргүй, бүртгэлд орно; буцаавал багцад нэмэгдэнэ", async () => {
+  const s = setup();
+  const p = await onePass(s.d.now);
+  s.d.pass = p.pass;
+  const c = await createDraft(s.d, { input });
+  expect(await payWithPass(s.d, c.token, "b")).toBe("none");
+  expect(await payWithPass(s.d, c.token, "a")).toBe("ok");
+  await jobsIdle();
+  expect(await s.d.store.getById(c.id)).toMatchObject({ status: "DONE", priceMnt: 0, passId: "p", accountId: "a" });
+  expect(await p.used()).toBe(1);
+  await s.d.store.update(c.id, { status: "FAILED", deliveredAt: null });
+  expect(await markRefunded(s.d, c.id)).toBe(true);
+  expect(await p.used()).toBe(0);
 });

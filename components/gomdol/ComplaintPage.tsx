@@ -6,9 +6,10 @@ import { dateMn as dateText } from "@/lib/geree/date";
 import { clearDraft, draftKey, readDraft } from "@/lib/gomdol/draft";
 import type { ComplaintView } from "@/lib/gomdol/service";
 import { isV2Input, isV2Result, type ComplaintStatus } from "@/lib/gomdol/types";
+import type { PassOffer } from "@/lib/pass/offer";
 import { messengerUrl, phone, phoneHref } from "@/lib/site";
 import { InAppHint } from "../InAppHint";
-import { PayNote } from "../PayNote";
+import { PayChoice } from "../pass/PayChoice";
 import { SaveLink } from "../SaveLink";
 import { PagePicker, appendPages, type PageItem } from "../geree/PagePicker";
 import { ComplaintForm } from "./ComplaintForm";
@@ -53,7 +54,7 @@ function Contact({ orderNo }: { orderNo: string }) {
   );
 }
 
-export function ComplaintPage({ token, initial }: { token: string; initial: ComplaintView }) {
+export function ComplaintPage({ token, initial, offer }: { token: string; initial: ComplaintView; offer?: PassOffer }) {
   const [v, setV] = useState<ComplaintView>(initial);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -167,10 +168,7 @@ export function ComplaintPage({ token, initial }: { token: string; initial: Comp
                 : `Төлбөр төлмөгц AI гомдлыг тань бичиж эхэлнэ — ихэвчлэн ${minutes} минут.`}
           </p>
           <p className="text-2xl font-bold">{priceText(v.priceMnt)}</p>
-          <button type="button" className="btn-primary w-full sm:w-auto" onClick={pay} disabled={busy}>
-            {busy ? "Нээж байна…" : "QPay эсвэл банкны аппаар төлөх"}
-          </button>
-          <PayNote />
+          <PayChoice kind="gomdol" token={token} offer={offer} label="QPay эсвэл банкны аппаар төлөх" busy={busy} onPay={() => void pay()} onDone={refresh} />
           <p className="text-[13px] text-muted">Бичсэн мэдээллийг тань 24 цаг хадгална. Энэ хугацаанд төлбөр хийгдээгүй бол автоматаар устна.</p>
         </section>
       )}

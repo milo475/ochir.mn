@@ -55,6 +55,7 @@ export function memoryStore(clock: () => Date = () => new Date()): GereeStore {
         deliveredAt: null,
         refundedAt: null,
         accountId: i.accountId ?? null,
+        passId: null,
       };
       checks.set(i.id, rec);
       files.set(i.id, copy(i.files));
@@ -133,7 +134,7 @@ export function memoryStore(clock: () => Date = () => new Date()): GereeStore {
     },
     async listPayable(since, limit) {
       return [...checks.values()]
-        .filter((c) => !c.paidAt && c.wirePaymentId && (c.status === "AWAITING_PAYMENT" || c.status === "EXPIRED" || c.status === "DELETED") && c.createdAt >= since)
+        .filter((c) => c.wirePaymentId && ((!c.paidAt && (c.status === "AWAITING_PAYMENT" || c.status === "EXPIRED" || c.status === "DELETED")) || c.passId) && c.createdAt >= since)
         .sort((a, b) => (a.wireCheckedAt?.getTime() ?? 0) - (b.wireCheckedAt?.getTime() ?? 0))
         .slice(0, limit)
         .map((c) => ({ ...copy(c), transcript: null, report: null, context: null }));

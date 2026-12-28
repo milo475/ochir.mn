@@ -50,7 +50,7 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
 
 type Props =
   /** `preset` — нүүрнээс сонгосон төрөл (?type=) */
-  | { mode: "create"; priceMnt: number; preset?: DraftType | null }
+  | { mode: "create"; priceMnt: number; preset?: DraftType | null; /** Багцад нь бичиг үлдсэн */ inPass?: boolean }
   /** Админы төлбөргүй туршилт */
   | { mode: "test" }
   | { mode: "revise"; token: string; type: DraftType; initial: DraftInput | null; redraftAvailable: boolean; onDone: () => void; onCancel?: () => void };
@@ -411,7 +411,7 @@ export function DraftWizard(p: Props) {
           )}
           {step.key === "review" ? (
             <button type="submit" className="btn-primary" disabled={busy || !consent}>
-              {busy ? "Илгээж байна…" : p.mode === "create" ? `Үргэлжлүүлэх — ${group(p.priceMnt)}₮` : p.mode === "test" ? "Туршилт эхлүүлэх" : redraft || situationChanged || !editing ? "Дахин бичүүлэх — үнэгүй" : "Хадгалах"}
+              {busy ? "Илгээж байна…" : p.mode === "create" ? (p.inPass ? "Үргэлжлүүлэх" : `Үргэлжлүүлэх — ${group(p.priceMnt)}₮`) : p.mode === "test" ? "Туршилт эхлүүлэх" : redraft || situationChanged || !editing ? "Дахин бичүүлэх — үнэгүй" : "Хадгалах"}
             </button>
           ) : (
             (step.key !== "type" || s.type) && (

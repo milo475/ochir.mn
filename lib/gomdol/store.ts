@@ -47,6 +47,8 @@ export interface ComplaintRecord {
   pendingInput: ComplaintInputAny | null;
   /** Бүртгэлтэй хүний бичиг бол Account.id: бэлэн болсон нь 30 хоногт устахгүй. Устгахад null */
   accountId: string | null;
+  /** Багцаас эхлүүлсэн бол багцын дугаар (priceMnt 0) */
+  passId: string | null;
 }
 
 export type ComplaintPatch = Partial<Omit<ComplaintRecord, "id" | "tokenHash" | "createdAt" | "updatedAt">>;

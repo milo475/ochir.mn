@@ -16,7 +16,7 @@ const chip = (on: boolean) =>
 const priceText = (n: number) => `${String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ")}₮`;
 
 /** /geree — төрөл сонгох → (GEREE_V2: 4 асуулт) → хуудас оруулах → зөвшөөрөл → төлөх */
-export function UploadForm({ pricing, ask = false, initialType = null }: { pricing: Pricing; ask?: boolean; initialType?: ContractType | null }) {
+export function UploadForm({ pricing, ask = false, initialType = null, inPass = false }: { pricing: Pricing; ask?: boolean; initialType?: ContractType | null; /** Багцад нь бичиг үлдсэн */ inPass?: boolean }) {
   const [type, setType] = useState<ContractType | null>(initialType);
   /** Хэмжилт: гэрээний төрөл анх сонгоход «эхэлсэн» нэг удаа */
   const started = useRef(false);
@@ -74,7 +74,8 @@ export function UploadForm({ pricing, ask = false, initialType = null }: { prici
       steps.finish();
       trackSubmitted("/geree", "/geree/*");
       // Үнийг сервер тогтооно. Товчин дээрхээс өөр бол төлбөр рүү шууд оруулахгүй — шалгалтын хуудас бодит үнийг харуулна.
-      if (body.priceMnt !== price) return location.assign(`/geree/${body.token}`);
+      // Багцтай хүн багцаасаа эхлүүлэх үү, төлөх үү гэдгээ тэнд сонгоно
+      if (inPass || body.priceMnt !== price) return location.assign(`/geree/${body.token}`);
       const p = await fetch(`/api/geree/${body.token}/pay`, { method: "POST" });
       const pay = (await p.json().catch(() => ({}))) as { url?: string };
       // Төлбөрийн хуудас үүсэхгүй бол шалгалтын хуудсанд «Төлөх» товч бий
@@ -204,11 +205,11 @@ export function UploadForm({ pricing, ask = false, initialType = null }: { prici
 
       <div>
         <button type="button" className="btn-primary w-full sm:w-auto" disabled={!ready} onClick={submit}>
-          {busy ? "Илгээж байна…" : `${priceText(price)} төлөх`}
+          {busy ? "Илгээж байна…" : inPass ? "Үргэлжлүүлэх" : `${priceText(price)} төлөх`}
         </button>
         {missing.length > 0 && (
           <p className="mt-3 text-[15px] text-ink" role="status">
-            Төлөхийн өмнө: {missing.join(", ")}.
+            {inPass ? "Үргэлжлүүлэхийн" : "Төлөхийн"} өмнө: {missing.join(", ")}.
           </p>
         )}
         <div className="mt-3">

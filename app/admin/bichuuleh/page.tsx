@@ -120,7 +120,7 @@ export default async function DraftAdminPage() {
                     </td>
                     <td className="p-3">{contractDef(k.type).label}</td>
                     <td className="p-3 font-semibold text-ink">{k.refundedAt ? "Буцаасан" : STATUS[k.status]}</td>
-                    <td className="whitespace-nowrap p-3">{tg(k.priceMnt)}</td>
+                    <td className="whitespace-nowrap p-3">{k.passId ? "Багц" : tg(k.priceMnt)}</td>
                     <td className="whitespace-nowrap p-3">{when(k.paidAt)}</td>
                     <td className="p-3">{k.revisionUsed ? "ашигласан" : "—"}</td>
                     <td className="whitespace-nowrap p-3">{k.usage ? `${k.usage.inputTokens} / ${k.usage.outputTokens}` : "—"}</td>

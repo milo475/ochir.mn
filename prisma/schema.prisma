@@ -69,6 +69,8 @@ model ContractCheck {
   refundedAt    DateTime?
   /// Бүртгэлтэй хүний бичиг (Account.id): бэлэн болсон нь 30 хоногт устахгүй
   accountId     String?
+  /// Багцаас эхлүүлсэн бол ChatPass.id: мөнгө төлөөгүй (priceMnt 0)
+  passId        String?
   files         ContractFile[]
 
   @@index([status, createdAt])
@@ -153,6 +155,8 @@ model Complaint {
   refundedAt    DateTime?
   /// Бүртгэлтэй хүний бичиг (Account.id): бэлэн болсон нь 30 хоногт устахгүй
   accountId     String?
+  /// Багцаас эхлүүлсэн бол ChatPass.id: мөнгө төлөөгүй (priceMnt 0)
+  passId        String?
   /// Бэлэн бичгийг дахин бичүүлэхээр ирсэн шинэ хариулт — амжилттай болтол өмнөх бичиг хэвээр
   pendingInput  Json?
   files         ComplaintFile[]
@@ -216,6 +220,8 @@ model ContractDraft {
   refundedAt    DateTime?
   /// Бүртгэлтэй хүний бичиг (Account.id): бэлэн болсон нь 30 хоногт устахгүй
   accountId     String?
+  /// Багцаас эхлүүлсэн бол ChatPass.id: мөнгө төлөөгүй (priceMnt 0)
+  passId        String?
 
   @@index([status, createdAt])
   @@index([paidAt])
@@ -369,6 +375,11 @@ model ChatPass {
   period        Int       @default(0)
   used          Int       @default(0)
   usedTotal     Int       @default(0)
+  /// Захиалсан үеийн нөхцөл: нэг үеийн асуулт, хэдэн үе, хэдэн бичиг
+  quota         Int       @default(100)
+  periods       Int       @default(1)
+  docs          Int       @default(0)
+  docsUsed      Int       @default(0)
   refundedAt    DateTime?
   error         String?
   orderedAt     DateTime  @default(now())

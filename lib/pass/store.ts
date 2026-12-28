@@ -3,7 +3,7 @@ import type { PlanId } from "@/lib/pass/plans";
 
 export type PassStatus = "AWAITING_PAYMENT" | "PAID" | "EXPIRED";
 
-/** AI чатын эрх (DB). Бүртгэл устахад төлбөрийн мөр нь эзэнгүй (accountId null) үлдэнэ */
+/** Багц (DB; хүснэгтийн нэр нь зөвхөн чатын эрх байх үеийнх). Бүртгэл устахад төлбөрийн мөр нь эзэнгүй (accountId null) үлдэнэ */
 export interface PassRecord {
   id: string;
   accountId: string | null;
@@ -20,6 +20,11 @@ export interface PassRecord {
   used: number;
   /** Бүх үеийнх: 0 бол огт ашиглаагүй */
   usedTotal: number;
+  /** Захиалсан үеийн нөхцөл: нэг үеийн асуулт, хэдэн үе (шинэ багц 1), хэдэн бичиг */
+  quota: number;
+  periods: number;
+  docs: number;
+  docsUsed: number;
   refundedAt: Date | null;
   error: string | null;
   orderedAt: Date;
@@ -29,7 +34,7 @@ export interface PassRecord {
 export type PassPatch = Partial<Pick<PassRecord, "status" | "wirePaymentId" | "wireCheckedAt" | "paidAt" | "startsAt" | "endsAt" | "refundedAt" | "error" | "orderedAt">>;
 
 export interface PassStore {
-  create(i: { id: string; accountId: string; plan: PlanId; priceMnt: number; now: Date }): Promise<PassRecord>;
+  create(i: { id: string; accountId: string; plan: PlanId; priceMnt: number; quota: number; docs: number; now: Date }): Promise<PassRecord>;
   getById(id: string): Promise<PassRecord | null>;
   update(id: string, patch: PassPatch): Promise<PassRecord>;
   /** Атомаар: төлөөгүй хэвээр байвал л */
@@ -42,6 +47,10 @@ export interface PassStore {
   take(id: string, period: number, quota: number): Promise<PassRecord | null>;
   /** Хариу гараагүй: тооцсоноо буцаана */
   giveBack(id: string, period: number): Promise<void>;
+  /** Атомаар нэг бичиг тооцно. `force` — тоо нь дүүрсэн ч (буцаасныг болиход) */
+  takeDoc(id: string, force: boolean): Promise<boolean>;
+  /** Бичиг гараагүй: буцааж нэмнэ; `until` өгвөл багц дор хаяж тэр хүртэл хүчинтэй болно */
+  giveBackDoc(id: string, until: Date | null): Promise<void>;
   expireUnpaid(before: Date): Promise<void>;
   /** Эзэн шийдэх ёстой: таараагүй төлбөр, эзэнгүй болсон эрх */
   listOwed(limit: number): Promise<PassRecord[]>;

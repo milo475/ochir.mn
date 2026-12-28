@@ -9,6 +9,8 @@ import {
   MAX_RESUBMITS,
   PAY_POLL_BUDGET_MS,
   PAY_WATCH_MS,
+  PASS_BACK_MESSAGE,
+  orderMessage,
   REFUNDED_MESSAGE,
   REVIEW_PATIENCE,
   TOO_MANY_MESSAGE,
@@ -43,6 +45,7 @@ import { addUsage, ZERO_USAGE as ZERO } from "@/lib/geree/usage";
 import { LAW_WORDS, segmentTranscript, verifyReport } from "@/lib/geree/verify";
 import type { WirePaymentIntent, WirePort } from "@/lib/geree/wire";
 import { orderNo } from "@/lib/order-no";
+import { redeemDoc, type PassDocs, type Redeemed } from "@/lib/pass/docs";
 import { bumpSafe, type StatsStore } from "@/lib/stats/stats";
 
 /**
@@ -71,6 +74,8 @@ export interface GereeDeps {
   stats?: StatsStore;
   /** Бүртгэлээс нээсэн түр линк (lib/account) */
   keys?: KeyLookup;
+  /** Багцаас эхлүүлэх, бичиг гараагүй бол буцааж нэмэх (lib/pass) */
+  pass?: PassDocs;
 }
 
 export interface CheckView {
@@ -160,7 +165,7 @@ function toView(c: CheckRecord): CheckView {
     createdAt: c.createdAt.toISOString(),
     deleteAt,
     inAccount: !!c.accountId,
-    message: deleted ? null : c.message,
+    message: deleted ? null : orderMessage(c),
   };
 }
 
@@ -274,6 +279,11 @@ async function refreshPayment(d: GereeDeps, c: CheckRecord): Promise<CheckRecord
     console.warn(`[geree] Wire retrieve ${c.id}: ${errLabel(e)}`);
     return d.store.update(c.id, { wireCheckedAt: now });
   }
+  if (pi.status === "succeeded" && c.passId) {
+    // Багцаас эхлүүлсний дараа нээлттэй үлдсэн төлбөрийн хуудсаар давхар төлсөн: нэг удаа хэлээд дахин асуухгүй
+    await d.notify(`🔴 ${SERVICE} ${orderNo(c.id)}: багцаас эхэлсэн захиалгад ${tg(pi.amount)} давхар төлсөн байна. Wire дээрээс буцаана уу`).catch(() => undefined);
+    return d.store.update(c.id, { wirePaymentId: null });
+  }
   if (pi.status === "succeeded") {
     if (piMatches(pi, c)) {
       const paid = await markPaid(d, c, now);
@@ -284,6 +294,20 @@ async function refreshPayment(d: GereeDeps, c: CheckRecord): Promise<CheckRecord
     }
   }
   return d.store.update(c.id, { wireCheckedAt: now });
+}
+
+/** Багцаас эхлүүлнэ: мөнгө авахгүй, багцын нэг бичгээр тооцно. Бичиг тухайн хүний бүртгэлд орно */
+export async function payWithPass(d: GereeDeps, token: string, accountId: string): Promise<Redeemed> {
+  const found = await findByToken(d, token);
+  const doc = found && isPayable(found) ? await refreshPayment(d, found) : found;
+  return redeemDoc(d.pass, accountId, doc, async (c, passId) => {
+    const now = d.now();
+    const r = await d.store.updateIf(c.id, ["AWAITING_PAYMENT"], { status: "PAID", paidAt: now, priceMnt: 0, passId, accountId, lockedUntil: null, attempts: 0, error: null });
+    if (!r) return false;
+    await bumpSafe(d.stats, "geree:paid", now);
+    kick(d, r.id);
+    return true;
+  });
 }
 
 export async function startPayment(d: GereeDeps, token: string): Promise<{ url: string }> {
@@ -400,12 +424,13 @@ export async function markRefunded(d: GereeDeps, id: string): Promise<boolean> {
   const r = await d.store.updateIf(id, deleted ? ["DELETED"] : [...RUNNABLE, "NEEDS_REUPLOAD", "FAILED"], {
     status: deleted ? "DELETED" : "FAILED",
     refundedAt: now,
-    message: REFUNDED_MESSAGE,
+    message: c.passId ? PASS_BACK_MESSAGE : REFUNDED_MESSAGE,
     lockedUntil: null,
     doneAt: c.doneAt ?? now,
   });
   if (!r) return false;
   controllers.get(d.store)?.get(id)?.abort();
+  if (c.passId) await d.pass?.back(c.passId);
   return true;
 }
 
@@ -414,6 +439,7 @@ export async function undoRefund(d: GereeDeps, id: string): Promise<boolean> {
   const c = await d.store.getById(id);
   if (!c?.refundedAt) return false;
   await d.store.update(id, { refundedAt: null, message: FAILED_MESSAGE });
+  if (c.passId) await d.pass?.again(c.passId);
   return true;
 }
 

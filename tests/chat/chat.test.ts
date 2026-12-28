@@ -167,7 +167,7 @@ describe("AI чат: явц", () => {
   it("эрхтэй хүн: сайтын хязгаар дууссан ч асууна, эрхээс нь хасагдана; тоо нь дуусвал үнэгүй хэсгээс", async () => {
     const { d } = deps({ dailyCap: 0 });
     const at = d.now();
-    const r = await d.passes.create({ id: "p", accountId: "a", plan: "week", priceMnt: 49_000, now: at });
+    const r = await d.passes.create({ id: "p", accountId: "a", plan: "week", priceMnt: 49_000, quota: 50, docs: 3, now: at });
     await d.passes.update(r.id, { status: "PAID", paidAt: at, startsAt: at, endsAt: new Date(at.getTime() + 7 * 86_400_000) });
     expect(await askChat(d, ask({ accountId: "a" }))).toMatchObject({ ok: true, left: 49, paid: true });
     expect(await askChat(d, ask({ accountId: "b" }))).toEqual({ ok: false, reason: "full" });

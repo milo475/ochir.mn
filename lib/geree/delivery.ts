@@ -138,4 +138,9 @@ export const FAILED_MESSAGE =
 /** Үнэгүй дахин илгээх тоо дууссан */
 export const TOO_MANY_MESSAGE = "Уучлаарай, хэд хэдэн удаа оролдоод бүтсэнгүй. Захиалгын дугаараа хэлээд бидэнтэй холбогдоорой — хамт шийдье.";
 
+/** Багцаас эхлүүлсэн бичигт: мөнгө биш, бичгийг нь багцад буцаана */
+export const PASS_BACK_MESSAGE = "Уучлаарай, бичгийг тань гаргаж чадсангүй. Багцад тань нэг бичгийг буцааж нэмсэн.";
+const PASS_FAILED_MESSAGE = FAILED_MESSAGE.replace("төлбөрийг тань буцаана", "багцад тань буцааж нэмнэ");
+/** Багцаас эхлүүлсэн хүнд төлбөр буцаах тухай хэлэхгүй */
+export const orderMessage = (c: { passId: string | null; message: string | null }): string | null => (c.passId && c.message === FAILED_MESSAGE ? PASS_FAILED_MESSAGE : c.message);
 export const REFUNDED_MESSAGE = "Уучлаарай, бичгийг тань гаргаж чадсангүй. Төлбөрийг тань буцаасан.";

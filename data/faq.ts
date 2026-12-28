@@ -4,7 +4,7 @@ import { DEFAULT_PRICE_MNT, DEFAULT_SIGNED_PRICE_MNT } from "@/lib/gomdol/config
 import { accountConfig, keepNote } from "@/lib/account/config";
 import { chatConfig, FREE_DAILY } from "@/lib/chat/config";
 import { passOpen } from "@/lib/pass/config";
-import { PLANS, REFUND_DAYS } from "@/lib/pass/plans";
+import { docsAre, PLANS, quotaText, REFUND_DAYS } from "@/lib/pass/plans";
 import { clauseConfig, PER_IP } from "@/lib/zaalt/config";
 import { DELIVERY_SITE_URL, OLD_NAME } from "@/lib/site";
 import { tg } from "./prices";
@@ -93,9 +93,9 @@ export const faqCategories = (drafting: boolean): FaqCategory[] => [
             ...(passOpen()
               ? [
                   {
-                    q: "AI чатын эрх хэд вэ, юу багтдаг вэ?",
-                    k: "ai чат эрх үнэ төлбөр сар жил 7 хоног",
-                    a: `Өдөрт ${FREE_DAILY}-аас олон хуулийн асуулт асуух бол эрх авна. 7 хоног ${tg(PLANS.week.priceMnt)} (${PLANS.week.quota} асуулт), 1 сар ${tg(PLANS.month.priceMnt)} (${PLANS.month.quota} асуулт), 1 жил ${tg(PLANS.year.priceMnt)} (30 хоног бүр ${PLANS.year.quota} асуулт). Нэг удаа төлнө, автоматаар сунгагдахгүй. Нэг ч асуулт асуугаагүй бол ${REFUND_DAYS} хоногийн дотор бүтэн буцаана.`,
+                    q: "Багц хэд вэ, юу багтдаг вэ?",
+                    k: "багц эрх үнэ төлбөр сар жил 7 хоног ai чат",
+                    a: `Багцад бичиг, хуулийн асуулт хамт багтана. 7 хоног ${tg(PLANS.week.priceMnt)} (${quotaText(PLANS.week)}), 1 сар ${tg(PLANS.month.priceMnt)} (${quotaText(PLANS.month)}), 1 жил ${tg(PLANS.year.priceMnt)} (${quotaText(PLANS.year)}). Нэг бичиг гэдэг нь ${docsAre(drafting)}, алийг нь ч сонгож болно. Нэг удаа төлнө, автоматаар сунгагдахгүй. Нэг ч асуулт, бичиг ашиглаагүй бол ${REFUND_DAYS} хоногийн дотор бүтэн буцаана. Хуульчаар хянуулах үйлчилгээ багцад орохгүй.`,
                   },
                 ]
               : []),

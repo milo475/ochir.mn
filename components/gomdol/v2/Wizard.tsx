@@ -130,12 +130,15 @@ export function Wizard({
   mode = "create",
   type = null,
   preset = null,
+  inPass = false,
   token,
   initial,
   followUps,
   onDone,
 }: {
   priceMnt: number;
+  /** Багцад нь бичиг үлдсэн: төлөх, ашиглах сонголт дараагийн хуудсанд */
+  inPass?: boolean;
   /** «signed» — гэрээ хийсэн хаалга (/margaan): гэрээ оруулах алхамтай, multipart илгээлт */
   door?: Door;
   mode?: "create" | "revise";
@@ -581,7 +584,7 @@ export function Wizard({
           )}
           {step.key === "review" ? (
             <button type="submit" className="btn-primary" disabled={busy || (mode === "create" && !consent)}>
-              {busy ? "Илгээж байна…" : mode === "create" ? `Үргэлжлүүлэх — ${priceText(priceMnt)}` : "Засаад дахин бичүүлэх — үнэгүй"}
+              {busy ? "Илгээж байна…" : mode === "create" ? (inPass ? "Үргэлжлүүлэх" : `Үргэлжлүүлэх — ${priceText(priceMnt)}`) : "Засаад дахин бичүүлэх — үнэгүй"}
             </button>
           ) : (
             (step.key !== "type" || s.type) && (

@@ -44,12 +44,15 @@ function Chip({ on, onClick, children, disabled }: { on: boolean; onClick: () =>
  */
 export function ComplaintForm({
   priceMnt,
+  inPass = false,
   mode = "create",
   token,
   initial,
   onDone,
 }: {
   priceMnt: number;
+  /** Багцад нь бичиг үлдсэн */
+  inPass?: boolean;
   mode?: "create" | "revise";
   token?: string;
   initial?: ComplaintInput | null;
@@ -250,7 +253,7 @@ export function ComplaintForm({
       )}
 
       <button type="submit" className="btn-primary w-full sm:w-auto" disabled={!ready || busy}>
-        {busy ? "Илгээж байна…" : mode === "create" ? `Үргэлжлүүлэх — ${priceText(priceMnt)}` : "Засаад дахин бичүүлэх — үнэгүй"}
+        {busy ? "Илгээж байна…" : mode === "create" ? (inPass ? "Үргэлжлүүлэх" : `Үргэлжлүүлэх — ${priceText(priceMnt)}`) : "Засаад дахин бичүүлэх — үнэгүй"}
       </button>
     </form>
   );

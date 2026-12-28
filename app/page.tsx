@@ -8,6 +8,8 @@ import { TypeIcon } from "@/components/home/TypeIcon";
 import { DoorChooser } from "@/components/huvi/DoorChooser";
 import { TalkEnd } from "@/components/TalkEnd";
 import { tg } from "@/data/prices";
+import { passOpen } from "@/lib/pass/config";
+import { docsAre, PLAN_IDS, PLANS } from "@/lib/pass/plans";
 import { draftConfig } from "@/lib/bichuuleh/config";
 import { gereeConfig } from "@/lib/geree/config";
 import { tierLabels } from "@/lib/geree/price";
@@ -274,6 +276,39 @@ export default function HomePage() {
           </Link>
         </div>
       </section>
+
+      {passOpen() && (
+        <section id="bagts" aria-labelledby="bagts-h" className="container-page mt-16 scroll-mt-20 sm:mt-24">
+          <h2 id="bagts-h" className={H2}>
+            Багц: бичиг, AI чат хамтдаа
+          </h2>
+          <p className="mt-2 max-w-3xl text-[16px] leading-relaxed text-text">
+            Хэд хэдэн бичиг, олон хуулийн асуулттай бол тохиромжтой. Нэг бичиг гэдэг нь {docsAre(drafting)}, алийг нь ч сонгож болно.
+          </p>
+          <ul className="mt-6 grid gap-4 sm:grid-cols-3">
+            {PLAN_IDS.map((id) => (
+              <li key={id} className="card flex flex-col p-5">
+                <h3 className="text-[17px] font-bold">{PLANS[id].label}</h3>
+                <p className="mt-1 text-2xl font-bold text-ink">{tg(PLANS[id].priceMnt)}</p>
+                <p className="mb-4 mt-2 text-[15px] leading-relaxed">
+                  {PLANS[id].docs} бичиг
+                  <br />
+                  {PLANS[id].quota} хуулийн асуулт
+                </p>
+                <Link href={`/chat?erh=${id}`} className="btn-ghost mt-auto w-full" aria-label={`${PLANS[id].label} багц авах`}>
+                  Авах
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-4 max-w-3xl text-[14px] leading-relaxed text-muted">
+            Нэг удаа төлнө, автоматаар сунгагдахгүй. Багц Google-ээр нэвтэрсэн бүртгэлд тань хадгалагдана. Нэг л бичиг хэрэгтэй бол тусад нь, бүртгэлгүйгээр авч болно.{" "}
+            <Link href="/terms#erh" className="link">
+              Багцын нөхцөл
+            </Link>
+          </p>
+        </section>
+      )}
 
       <section aria-labelledby="fee-h" className="container-page mt-16 sm:mt-24">
         <p className="text-[15px] font-semibold text-accent-strong">Үнэгүй тооцоолуур</p>

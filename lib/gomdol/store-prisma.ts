@@ -42,6 +42,7 @@ function toRecord(c: Complaint): ComplaintRecord {
     refundedAt: c.refundedAt,
     pendingInput: (c.pendingInput as unknown as ComplaintInputAny | null) ?? null,
     accountId: c.accountId,
+    passId: c.passId,
   };
 }
 
@@ -141,7 +142,8 @@ function storeFor(prisma: PrismaClient): GomdolStore {
     },
     async listPayable(since, limit) {
       const rows = await prisma.complaint.findMany({
-        where: { paidAt: null, wirePaymentId: { not: null }, status: { in: ["AWAITING_PAYMENT", "EXPIRED", "DELETED"] }, createdAt: { gte: since } },
+        // Багцаас эхлүүлсэн нь: нээлттэй үлдсэн төлбөрийн хуудсаар давхар төлсөн эсэхийг мэднэ
+        where: { wirePaymentId: { not: null }, createdAt: { gte: since }, OR: [{ paidAt: null, status: { in: ["AWAITING_PAYMENT", "EXPIRED", "DELETED"] } }, { passId: { not: null } }] },
         orderBy: { wireCheckedAt: { sort: "asc", nulls: "first" } },
         take: limit,
         omit: { input: true, pendingInput: true, result: true, transcript: true },

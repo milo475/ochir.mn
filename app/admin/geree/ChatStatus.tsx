@@ -36,17 +36,17 @@ export async function ChatStatus() {
         Google-ээр нэвтрэх: {open ? "нээлттэй" : "хаалттай (GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET бөглөөгүй)"} · Бүртгэл: <b>{accounts}</b>
       </p>
       <p>
-        Эрх зарж байгаа: {passOpen() ? "тийм" : "үгүй (CHAT_PASS=0, эсвэл нэвтрэлт хаалттай)"} · Эрхтэй хүмүүс сүүлийн {DAYS} хоногт <b>{sum("pass:asked")}</b> хуулийн асуулт асуусан.
+        Багц зарж байгаа: {passOpen() ? "тийм" : "үгүй (CHAT_PASS=0, эсвэл нэвтрэлт хаалттай)"} · Багцтай хүмүүс сүүлийн {DAYS} хоногт <b>{sum("pass:asked")}</b> хуулийн асуулт асуусан.
       </p>
       {passes.length > 0 && (
         <details>
-          <summary className="cursor-pointer font-semibold text-ink">Худалдаж авсан эрхүүд (сүүлийн {PASSES} хүртэл)</summary>
-          <p className="mt-2 text-muted">7 хоногийн дотор, нэг ч асуулт асуугаагүй бол бүтэн буцаана гэж амласан.</p>
+          <summary className="cursor-pointer font-semibold text-ink">Худалдаж авсан багцууд (сүүлийн {PASSES} хүртэл)</summary>
+          <p className="mt-2 text-muted">7 хоногийн дотор, нэг ч асуулт, бичиг ашиглаагүй бол бүтэн буцаана гэж амласан.</p>
           <ul className="mt-2 divide-y divide-line">
             {passes.map((p) => (
               <li key={p.id} className="flex flex-col items-start gap-3 py-3 lg:flex-row lg:justify-between">
                 <p>
-                  <b className="font-semibold text-ink">{orderNo(p.id)}</b> · {PLANS[p.plan].label} · {tg(p.priceMnt)} · төлсөн {date.format(p.paidAt!)} · {date.format(p.startsAt!)}–{date.format(p.endsAt!)} · <b className="text-ink">{p.usedTotal}</b> асуулт асуусан
+                  <b className="font-semibold text-ink">{orderNo(p.id)}</b> · {PLANS[p.plan].label} · {tg(p.priceMnt)} · төлсөн {date.format(p.paidAt!)} · {date.format(p.startsAt!)}–{date.format(p.endsAt!)} · <b className="text-ink">{p.usedTotal}</b> асуулт асуусан, <b className="text-ink">{p.docsUsed}</b>/{p.docs} бичиг ашигласан
                 </p>
                 <OrderActions svc="pass" row={passRow(p)} />
               </li>

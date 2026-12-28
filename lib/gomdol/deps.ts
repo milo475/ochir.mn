@@ -9,6 +9,8 @@ import { gomdolConfig } from "@/lib/gomdol/config";
 import type { GomdolDeps } from "@/lib/gomdol/service";
 import { memoryGomdolStore } from "@/lib/gomdol/store-memory";
 import { prismaGomdolStore } from "@/lib/gomdol/store-prisma";
+import { passDocs } from "@/lib/pass/docs";
+import { passStore } from "@/lib/pass/store-deps";
 import { docKeys } from "@/lib/account/store-deps";
 import { getStats } from "@/lib/stats/deps";
 
@@ -46,6 +48,7 @@ export function getGomdolDeps(): GomdolDeps {
     margaanEnabled: c.margaanEnabled,
     stats: getStats(),
     keys: docKeys,
+    pass: passDocs(passStore(), () => new Date()),
   };
   return g.__gomdolDeps;
 }

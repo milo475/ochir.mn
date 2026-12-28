@@ -49,6 +49,7 @@ export function memoryGomdolStore(clock: () => Date = () => new Date()): GomdolS
         refundedAt: null,
         pendingInput: null,
         accountId: i.accountId ?? null,
+        passId: null,
       };
       rows.set(i.id, rec);
       files.set(i.id, copy(i.files ?? []));
@@ -117,7 +118,7 @@ export function memoryGomdolStore(clock: () => Date = () => new Date()): GomdolS
     },
     async listPayable(since, limit) {
       return [...rows.values()]
-        .filter((c) => !c.paidAt && c.wirePaymentId && (c.status === "AWAITING_PAYMENT" || c.status === "EXPIRED" || c.status === "DELETED") && c.createdAt >= since)
+        .filter((c) => c.wirePaymentId && ((!c.paidAt && (c.status === "AWAITING_PAYMENT" || c.status === "EXPIRED" || c.status === "DELETED")) || c.passId) && c.createdAt >= since)
         .sort((a, b) => (a.wireCheckedAt?.getTime() ?? 0) - (b.wireCheckedAt?.getTime() ?? 0))
         .slice(0, limit)
         .map((c) => ({ ...copy(c), input: null, pendingInput: null, result: null, transcript: null }));

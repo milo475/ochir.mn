@@ -56,6 +56,7 @@ function toRecord(c: ContractCheck): CheckRecord {
     deliveredAt: c.deliveredAt,
     refundedAt: c.refundedAt,
     accountId: c.accountId,
+    passId: c.passId,
   };
 }
 
@@ -170,7 +171,8 @@ function storeFor(prisma: PrismaClient): GereeStore {
     },
     async listPayable(since, limit) {
       const rows = await prisma.contractCheck.findMany({
-        where: { paidAt: null, wirePaymentId: { not: null }, status: { in: ["AWAITING_PAYMENT", "EXPIRED", "DELETED"] }, createdAt: { gte: since } },
+        // Багцаас эхлүүлсэн нь: нээлттэй үлдсэн төлбөрийн хуудсаар давхар төлсөн эсэхийг мэднэ
+        where: { wirePaymentId: { not: null }, createdAt: { gte: since }, OR: [{ paidAt: null, status: { in: ["AWAITING_PAYMENT", "EXPIRED", "DELETED"] } }, { passId: { not: null } }] },
         orderBy: { wireCheckedAt: { sort: "asc", nulls: "first" } },
         take: limit,
         omit: { transcript: true, report: true, context: true },

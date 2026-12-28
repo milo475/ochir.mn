@@ -27,7 +27,7 @@ export const actionSvc = (s: PaidService): ActionSvc => (s === "margaan" ? "gomd
 type Owed = OwedOrder & Pick<CheckRecord | ComplaintRecord | DraftRecord, "deliveredAt" | "refundedAt" | "test">;
 const LIMIT = 100;
 
-/** Эрхэд «бичиг гарсан» гэж байхгүй: ашигласан эсэхийг эзэн тоогоор нь хараад буцаах эсэхээ шийднэ */
+/** Багцад «бичиг гарсан» гэж байхгүй: ашигласан эсэхийг эзэн тоогоор нь хараад буцаах эсэхээ шийднэ */
 export const passRow = (r: PassRecord): Owed => ({
   svc: "pass",
   id: r.id,
@@ -71,6 +71,7 @@ export async function owedOrders(): Promise<Owed[]> {
     resubmits: c.resubmits,
     error: c.error,
     priceMnt: c.priceMnt,
+    passId: c.passId,
     deliveredAt: c.deliveredAt,
     refundedAt: c.refundedAt,
     test: c.test,

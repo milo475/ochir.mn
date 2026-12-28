@@ -17,6 +17,8 @@ export interface OwedOrder {
   resubmits: number;
   error: string | null;
   priceMnt: number;
+  /** Багцаас эхлүүлсэн: мөнгө төлөөгүй */
+  passId?: string | null;
 }
 
 /** mismatch — мөнгө орсон ч таараагүй; refund — авсан хүн нь алга болсон; stopped — эзэн шийднэ; delayed — өөрөө оролдсоор; lawyer — хуульч хариулаагүй; customer — хэрэглэгчийг хүлээж буй */
@@ -51,7 +53,7 @@ export function attention(orders: OwedOrder[], now: Date): AttentionItem[] {
 export function explainError(error: string | null): string {
   if (!error) return "";
   if (error === PAYMENT_MISMATCH) return "Wire дээр мөнгө орсон ч дүн эсвэл дугаар нь захиалгатай таараагүй. Wire дээрх гүйлгээгээ шалгаарай.";
-  if (error === ACCOUNT_GONE) return "Төлбөр орохоос өмнө хүн бүртгэлээ устгасан тул эрх нь ашиглагдахгүй. Төлбөрийг нь буцаах эсэхээ шийднэ үү.";
+  if (error === ACCOUNT_GONE) return "Төлбөр орохоос өмнө хүн бүртгэлээ устгасан тул багц нь ашиглагдахгүй. Төлбөрийг нь буцаах эсэхээ шийднэ үү.";
   if (error === DOC_DELETED) return "Хариулахаас өмнө бичиг нь устсан тул хуульч хариулах боломжгүй. Төлбөрийг нь буцаах эсэхээ шийднэ үү.";
   if (error.startsWith(ACCOUNT_ERROR)) return "Anthropic-ийн түлхүүр, үлдэгдлээ шалгаарай. Засмагц захиалга өөрөө үргэлжилнэ.";
   if (error.startsWith("AiOutputError")) return "AI ашиглах боломжтой хариу өгөөгүй.";

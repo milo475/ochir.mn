@@ -4,7 +4,7 @@ import { H2, H3, InstagramLink, LegalPage, List, MessengerLink, PhoneLink } from
 import { tg } from "@/data/prices";
 import { accountConfig } from "@/lib/account/config";
 import { chatConfig, FREE_DAILY } from "@/lib/chat/config";
-import { PERIOD_DAYS, PLAN_IDS, PLANS, quotaText, REFUND_DAYS } from "@/lib/pass/plans";
+import { DOC_BACK_DAYS, docsAre, PLAN_IDS, PLANS, quotaText, REFUND_DAYS } from "@/lib/pass/plans";
 import { draftConfig } from "@/lib/bichuuleh/config";
 import { tierLabels } from "@/lib/geree/price";
 import { gereeConfig } from "@/lib/geree/config";
@@ -35,7 +35,7 @@ export function generateMetadata(): Metadata {
 const deliveryTerms = `${DELIVERY_SITE_URL}/terms`;
 
 export default function TermsPage() {
-  const { launched, priceMnt } = draftConfig();
+  const { enabled, launched, priceMnt } = draftConfig();
   const { open: accounts } = accountConfig();
   return (
     <LegalPage href="/terms" title="Үйлчилгээний нөхцөл" updated={launched ? UPDATED.launched : UPDATED.before}>
@@ -122,25 +122,29 @@ export default function TermsPage() {
           </p>
           {accounts && (
             <>
-              <H3 id="erh">AI чатын эрх</H3>
-              <p>Өдрийн үнэгүй хэсгээс олон асуулт асуух бол эрх авч болно. Эрх Google-ээр нэвтэрсэн бүртгэлд тань холбогдоно.</p>
+              <H3 id="erh">Багц</H3>
+              <p>
+                Олон хуулийн асуулт, хэд хэдэн бичигтэй бол багц авч болно. Багц Google-ээр нэвтэрсэн бүртгэлд тань холбогдоно. Нэг бичиг гэдэг нь {docsAre(enabled)}; алийг нь ч сонгож болно.
+              </p>
               <List>
                 {PLAN_IDS.map((id) => (
                   <li key={id}>
                     {PLANS[id].label}: {tg(PLANS[id].priceMnt)}, {PLANS[id].days} хоног хүчинтэй, {quotaText(PLANS[id])}.
                   </li>
                 ))}
-                <li>Wire (QPay, банкны апп)-ээр нэг удаа урьдчилан төлнө. Автоматаар сунгагдахгүй, хугацаа дуусахад үнэгүй хэсэг рүү шилжинэ.</li>
+                <li>Wire (QPay, банкны апп)-ээр нэг удаа урьдчилан төлнө. Автоматаар сунгагдахгүй. Ашиглаагүй үлдсэн асуулт, бичиг хугацаа дуусахад хүчингүй болно.</li>
+                <li>Хуулийн заалтаас хариулсан асуулт л тооцогдоно. Мэндчилгээ, хууль нь манай санд байхгүй асуулт, алдаа гарч хариулаагүй асуулт тооцогдохгүй.</li>
                 <li>
-                  Хуулийн заалтаас хариулсан асуулт л тооцогдоно. Мэндчилгээ, хууль нь манай санд байхгүй асуулт, алдаа гарч хариулаагүй асуулт тооцогдохгүй. Жилийн эрхийн тоо {PERIOD_DAYS} хоног бүр
-                  шинэчлэгдэнэ, ашиглаагүй үлдсэн нь шилжихгүй.
+                  Бичиг «Багцаасаа ашиглах» товч дарахад тооцогдоно. Хугацаа дуусахаас өмнө эхлүүлсэн бичиг дуустлаа үргэлжилнэ. Манай талаас бичиг гарахгүй бол багцад тань буцааж нэмж,
+                  дор хаяж {DOC_BACK_DAYS} хоног ашиглах боломж үлдээнэ. Хуульчаар хянуулах үйлчилгээ багцад орохгүй.
                 </li>
-                <li>Хүчинтэй эрхтэй байхад дахин авбал шинэ нь өмнөхийнхөө дараа эхэлнэ. Өмнөх эрхийн асуулт дууссан бол шууд эхэлнэ.</li>
+                <li>Асуулт, бичиг хоёулаа үлдсэн багцтай байхад дахин авбал шинэ нь өмнөхийнхөө дараа эхэлнэ. Аль нэг нь дууссан бол шууд эхэлнэ.</li>
                 <li>
-                  Нэг ч асуулт асуугаагүй бол төлснөөс хойш {REFUND_DAYS} хоногийн дотор хэлэхэд төлбөрийг бүтэн буцаана. Манай талаас чат ажиллахаа больвол үлдсэн хугацаанд ногдох
+                  Нэг ч асуулт, бичиг ашиглаагүй бол төлснөөс хойш {REFUND_DAYS} хоногийн дотор хэлэхэд төлбөрийг бүтэн буцаана. Манай талаас үйлчилгээ зогсвол үлдсэн хугацаанд ногдох
                   төлбөрийг буцаана. Бусад тохиолдолд буцаахгүй. Хуульд өөрөөр заасан бол хуулийг баримтална.
                 </li>
-                <li>Бүртгэлээ устгавал эрх ч дуусна. Нэг эрхийг нэг хүн ашиглана.</li>
+                <li>Өмнө нь зөвхөн AI чатын эрх авсан хүний нөхцөл авсан үеийнхээрээ үлдэнэ.</li>
+                <li>Бүртгэлээ устгавал багц ч дуусна. Нэг багцыг нэг хүн ашиглана.</li>
               </List>
             </>
           )}

@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import type { CheckView } from "@/lib/geree/service";
+import type { PassOffer } from "@/lib/pass/offer";
 import { messengerUrl, phone, phoneHref } from "@/lib/site";
 import { dateMn as dateText } from "@/lib/geree/date";
 import type { CheckStatus } from "@/lib/geree/types";
 import { LawyerReview } from "../huulch/LawyerReview";
 import { InAppHint } from "../InAppHint";
-import { PayNote } from "../PayNote";
+import { PayChoice } from "../pass/PayChoice";
 import { SaveLink } from "../SaveLink";
 import { PagePicker, appendPages, type PageItem } from "./PagePicker";
 import { ProposalPanel } from "./ProposalPanel";
@@ -57,7 +58,7 @@ function Contact({ orderNo }: { orderNo: string }) {
   );
 }
 
-export function CheckPage({ token, initial, proposal = false }: { token: string; initial: CheckView; proposal?: boolean }) {
+export function CheckPage({ token, initial, proposal = false, offer }: { token: string; initial: CheckView; proposal?: boolean; offer?: PassOffer }) {
   const [tab, setTab] = useState<"report" | "proposal">("report");
   const [v, setV] = useState<CheckView>(initial);
   const [error, setError] = useState<string | null>(null);
@@ -159,10 +160,7 @@ export function CheckPage({ token, initial, proposal = false }: { token: string;
           <p className="text-[15px] leading-relaxed">
             Төлбөр ормогц шалгалт автоматаар эхэлнэ. Төлсөн бол хэдэн секунд хүлээгээрэй, хуудас өөрөө шинэчлэгдэнэ.
           </p>
-          <button type="button" className="btn-primary w-full sm:w-auto" disabled={busy} onClick={pay}>
-            {busy ? "Нээж байна…" : `${priceText(v.priceMnt)} төлөх`}
-          </button>
-          <PayNote />
+          <PayChoice kind="geree" token={token} offer={offer} label={`${priceText(v.priceMnt)} төлөх`} busy={busy} onPay={() => void pay()} onDone={refresh} />
           {v.deleteAt && <p className="text-[13px] text-muted">Төлбөр хийгдээгүй бол оруулсан хуудсуудыг тань {dateText(v.deleteAt)}-нд автоматаар устгана.</p>}
         </section>
       )}
@@ -205,7 +203,7 @@ export function CheckPage({ token, initial, proposal = false }: { token: string;
 
       {v.status === "FAILED" && (
         <section className="card space-y-3 p-5 sm:p-6">
-          <h2 className="text-xl font-bold">{v.refunded ? "Төлбөрийг буцаасан" : "Шалгалт дуусаагүй"}</h2>
+          <h2 className="text-xl font-bold">{v.refunded ? "Захиалга цуцлагдсан" : "Шалгалт дуусаагүй"}</h2>
           <p className="text-[15px] leading-relaxed text-ink">{v.message ?? "Уучлаарай, алдаа гарлаа. Дахин оролдоно уу."}</p>
           <Contact orderNo={v.orderNo} />
         </section>

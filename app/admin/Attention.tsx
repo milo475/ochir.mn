@@ -56,7 +56,7 @@ export async function Attention() {
               <div className="min-w-0 flex-1 space-y-1">
                 <p className="text-base font-bold text-ink">{KIND[o.kind].title}</p>
                 <p className="text-ink">
-                  <b className="font-semibold">{o.orderNo}</b> · {SERVICE[o.svc]} · {tg(o.priceMnt)} · {o.paidAt ? "төлснөөс" : "үүссэнээс"} хойш {waited(now.getTime() - (o.paidAt ?? o.createdAt).getTime())}
+                  <b className="font-semibold">{o.orderNo}</b> · {SERVICE[o.svc]} · {o.passId ? "багцаас" : tg(o.priceMnt)} · {o.paidAt ? "төлснөөс" : "үүссэнээс"} хойш {waited(now.getTime() - (o.paidAt ?? o.createdAt).getTime())}
                 </p>
                 <p>
                   {(o.kind === "customer" ? [KIND.customer.text, o.resubmits > 0 ? `Одоогоор ${o.resubmits} удаа дахин илгээсэн.` : ""] : [explainError(o.error), KIND[o.kind].text]).filter(Boolean).join(" ")}

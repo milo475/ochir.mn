@@ -9,8 +9,9 @@ import { moneyReport } from "@/lib/admin/money";
 import { PAYMENT_MISMATCH } from "@/lib/geree/store";
 import { fakeWire, type WirePort } from "@/lib/geree/wire";
 import { passOpen } from "@/lib/pass/config";
-import { PLANS, YEAR_SAVES } from "@/lib/pass/plans";
-import { acceptPayment, cleanup, hasPass, markRefunded, orderPass, sweep, takePass, undoRefund, viewPass, type PassDeps } from "@/lib/pass/service";
+import { PLANS } from "@/lib/pass/plans";
+import { docsLeft, acceptPayment, cleanup, hasPass, markRefunded, orderPass, sweep, takePass, undoRefund, viewPass, type PassDeps } from "@/lib/pass/service";
+import { passDocs, redeemDoc } from "@/lib/pass/docs";
 import { ACCOUNT_GONE } from "@/lib/pass/store";
 import { memoryPassStore } from "@/lib/pass/store-memory";
 
@@ -39,10 +40,10 @@ function setup() {
   return { clock, wire, store, sent, d, pi, buy, use };
 }
 
-describe("AI чатын эрх: үнэ", () => {
-  it("эзний тогтоосон үнэ, бодит хэмнэлт", () => {
+describe("багц: үнэ", () => {
+  it("эзний тогтоосон үнэ, тоо", () => {
     expect([PLANS.week.priceMnt, PLANS.month.priceMnt, PLANS.year.priceMnt]).toEqual([49_000, 99_000, 300_000]);
-    expect(YEAR_SAVES).toBe(888_000);
+    expect(Object.values(PLANS).map((p) => [p.quota, p.docs])).toEqual([[50, 3], [100, 6], [300, 20]]);
   });
   it("нэвтрэлт хаалттай, эсвэл CHAT_PASS=0 бол зарахгүй", () => {
     const env = { GOOGLE_CLIENT_ID: "a", GOOGLE_CLIENT_SECRET: "b" };
@@ -52,15 +53,15 @@ describe("AI чатын эрх: үнэ", () => {
   });
 });
 
-describe("AI чатын эрх: төлбөр", () => {
+describe("багц: төлбөр", () => {
   it("төлөхөөс өмнө эрхгүй; төлсний дараа хугацаа, тоо, эзэнд мэдэгдэл", async () => {
     const s = setup();
     const id = s.pi(await orderPass(s.d, ME, "week"));
     expect(await hasPass(s.store, ME, s.d.now())).toBe(false);
-    expect(await viewPass(s.d, ME)).toMatchObject({ active: null, pending: true });
+    expect(await viewPass(s.d, ME)).toMatchObject({ open: [], pending: true });
     s.wire.pay(id);
-    expect(await viewPass(s.d, ME)).toMatchObject({ active: null, pending: true }); // хуудас ачаалахад Wire-аас асуухгүй
-    expect(await viewPass(s.d, ME, true)).toMatchObject({ pending: false, active: { plan: "week", left: 50, quota: 50, renewsAt: null, endsAt: new Date(s.clock.at + 7 * DAY).toISOString() } });
+    expect(await viewPass(s.d, ME)).toMatchObject({ open: [], pending: true }); // хуудас ачаалахад Wire-аас асуухгүй
+    expect(await viewPass(s.d, ME, true)).toMatchObject({ pending: false, open: [{ plan: "week", left: 50, quota: 50, docsLeft: 3, docs: 3, renewsAt: null, endsAt: new Date(s.clock.at + 7 * DAY).toISOString() }] });
     expect(s.sent).toHaveLength(1);
     expect(s.sent[0]).toContain(tg(49_000));
     expect(s.sent[0]).not.toContain(ME);
@@ -93,7 +94,7 @@ describe("AI чатын эрх: төлбөр", () => {
     await s.buy("month");
     s.d.onSale = false;
     expect(await orderPass(s.d, ME, "week")).toBe("closed");
-    expect(await viewPass(s.d, ME)).toMatchObject({ onSale: false, active: { plan: "month" } });
+    expect(await viewPass(s.d, ME)).toMatchObject({ onSale: false, open: [{ plan: "month" }] });
   });
   it("дүн таараагүй бол эрх нээгдэхгүй, эзэн шалгаад хүлээн авна", async () => {
     const s = setup();
@@ -137,7 +138,7 @@ describe("AI чатын эрх: төлбөр", () => {
   });
 });
 
-describe("AI чатын эрх: асуултын тоо", () => {
+describe("багц: асуултын тоо", () => {
   it("тоо дуустал тооцно, хариу гараагүй бол буцаана", async () => {
     const s = setup();
     const r = await s.buy("week");
@@ -149,43 +150,109 @@ describe("AI чатын эрх: асуултын тоо", () => {
     expect(await takePass(s.store, ME, s.d.now())).toBeNull();
     expect(await hasPass(s.store, ME, s.d.now())).toBe(true);
   });
-  it("жилийн эрх: 30 хоног бүр шинэчлэгдэнэ, 12 үе, сүүлийн үе нэмэлт тоо өгөхгүй", async () => {
+  it("өмнө нь авсан жилийн эрх: нөхцөл хэвээр, 30 хоног бүр 100 асуулт, бичиггүй", async () => {
     const s = setup();
     const start = s.clock.at;
-    await s.buy("year");
+    const r = await s.buy("year");
+    await s.store.update(r.id, { quota: 100, periods: 12, docs: 0 } as never);
     await s.use(100);
     expect(await takePass(s.store, ME, s.d.now())).toBeNull();
-    expect((await viewPass(s.d, ME)).active).toMatchObject({ left: 0, renewsAt: new Date(start + 30 * DAY).toISOString() });
+    expect((await viewPass(s.d, ME)).open[0]).toMatchObject({ left: 0, docs: 0, renewsAt: new Date(start + 30 * DAY).toISOString() });
+    expect(await docsLeft(s.store, ME, s.d.now())).toBe(0);
     s.clock.at = start + 30 * DAY;
-    expect((await viewPass(s.d, ME)).active).toMatchObject({ left: 100 });
     expect((await takePass(s.store, ME, s.d.now()))!.left).toBe(99);
     s.clock.at = start + 335 * DAY;
     await s.use(100);
     s.clock.at = start + 364 * DAY;
     expect(await takePass(s.store, ME, s.d.now())).toBeNull();
-    expect((await viewPass(s.d, ME)).active!.renewsAt).toBeNull();
+    expect((await viewPass(s.d, ME)).open[0]!.renewsAt).toBeNull();
     s.clock.at = start + 365 * DAY;
-    expect((await viewPass(s.d, ME)).active).toBeNull();
+    expect((await viewPass(s.d, ME)).open).toEqual([]);
   });
-  it("эрхтэй байхад сунгавал дараа нь залгана; тоо нь дууссан бол шууд эхэлнэ", async () => {
+  it("шинэ жилийн багц: бүтэн жилд 300 асуулт, шинэчлэгдэхгүй", async () => {
+    const s = setup();
+    await s.buy("year");
+    await s.use(300);
+    s.clock.at += 40 * DAY;
+    expect(await takePass(s.store, ME, s.d.now())).toBeNull();
+    expect((await viewPass(s.d, ME)).open).toMatchObject([{ left: 0, docsLeft: 20, renewsAt: null }]);
+  });
+  it("асуулт, бичиг хоёулаа үлдсэн бол дараа нь залгана; аль нэг нь дууссан бол шууд эхэлж, үлдэгдэл хоёулаа харагдана", async () => {
     const s = setup();
     const start = s.clock.at;
     await s.buy("week");
     s.clock.at += DAY;
     await s.buy("month");
-    expect(await viewPass(s.d, ME)).toMatchObject({ active: { plan: "week" }, next: { plan: "month", startsAt: new Date(start + 7 * DAY).toISOString(), endsAt: new Date(start + 37 * DAY).toISOString() } });
+    expect(await viewPass(s.d, ME)).toMatchObject({ open: [{ plan: "week" }], next: { plan: "month", startsAt: new Date(start + 7 * DAY).toISOString(), endsAt: new Date(start + 37 * DAY).toISOString() } });
+    const p = passDocs(s.store, s.d.now);
+    for (let i = 0; i < 3; i++) expect(await p.take(ME)).not.toBeNull();
+    expect(await p.take(ME)).toBeNull(); // эхлээгүй багцаас тооцохгүй
     s.clock.at = start + 7 * DAY;
-    expect(await viewPass(s.d, ME)).toMatchObject({ active: { plan: "month", left: 100 }, next: null });
+    expect(await viewPass(s.d, ME)).toMatchObject({ open: [{ plan: "month", left: 100, docsLeft: 6 }], next: null });
     const t = setup();
     await t.buy("week");
     await t.use(50);
     t.clock.at += DAY;
     await t.buy("month");
-    expect(await viewPass(t.d, ME)).toMatchObject({ active: { plan: "month", left: 100 }, next: null });
+    const v = await viewPass(t.d, ME);
+    expect(v.open.map((a) => [a.plan, a.left, a.docsLeft])).toEqual([["week", 0, 3], ["month", 100, 6]]);
+    expect(await docsLeft(t.store, ME, t.d.now())).toBe(9);
+  });
+  it("хуучин нөхцөлтэй төлөөгүй захиалгыг шинэ үнийн захиалгад дахин ашиглахгүй", async () => {
+    const s = setup();
+    const id = s.pi(await orderPass(s.d, ME, "month"));
+    const [r] = await s.store.listPayable(new Date(0), 5, ME);
+    await s.store.update(r!.id, { docs: 0 } as never);
+    expect(s.pi(await orderPass(s.d, ME, "month"))).not.toBe(id);
   });
 });
 
-it("буцаасан эрх тэр дороо зогсож, орлогоос хасагдана; болиход сэргэнэ", async () => {
+describe("багцаас бичиг эхлүүлэх", () => {
+  const order = (x: Partial<{ accountId: string | null; paidAt: Date | null; status: string }> = {}) => ({ accountId: null, paidAt: null, status: "AWAITING_PAYMENT", ...x });
+  it("тоо нь дуустал; зэрэг дарсан ч илүү тооцохгүй", async () => {
+    const s = setup();
+    await s.buy("week");
+    const p = passDocs(s.store, s.d.now);
+    const claim = vi.fn(async () => true);
+    const all = await Promise.all(Array.from({ length: 5 }, () => redeemDoc(p, ME, order(), claim)));
+    expect(all.filter((x) => x === "ok")).toHaveLength(3);
+    expect(all.filter((x) => x === "none")).toHaveLength(2);
+    expect(claim).toHaveBeenCalledTimes(3);
+  });
+  it("өөр хүний, хугацаа дууссан, төлсөн захиалгад багцаас хасахгүй; бусад нь түрүүлсэн, алдаа гарсан бол буцаана", async () => {
+    const s = setup();
+    const { endsAt } = await s.buy("week");
+    s.clock.at += 6 * DAY;
+    const p = passDocs(s.store, s.d.now);
+    const claim = vi.fn(async () => true);
+    expect(await redeemDoc(p, ME, null, claim)).toBe("not_found");
+    expect(await redeemDoc(p, ME, order({ accountId: "other" }), claim)).toBe("not_found");
+    expect(await redeemDoc(p, ME, order({ status: "EXPIRED" }), claim)).toBe("bad_state");
+    expect(await redeemDoc(p, ME, order({ paidAt: s.d.now(), status: "PAID" }), claim)).toBe("ok");
+    expect(await redeemDoc(undefined, ME, order(), claim)).toBe("none");
+    expect(await redeemDoc(p, "other", order(), claim)).toBe("none");
+    expect(claim).not.toHaveBeenCalled();
+    await redeemDoc(p, ME, order(), async () => false);
+    await expect(redeemDoc(p, ME, order(), async () => Promise.reject(new Error("db")))).rejects.toThrow("db");
+    expect(await docsLeft(s.store, ME, s.d.now())).toBe(3);
+    expect((await s.store.recent(1))[0]!.endsAt).toEqual(endsAt); // эхлээгүй оролдлого хугацаа сунгахгүй
+  });
+  it("бичиг гараагүй бол буцааж нэмж, дор хаяж 7 хоног үлдээнэ; болиход дахин тооцно", async () => {
+    const s = setup();
+    const r = await s.buy("week");
+    const p = passDocs(s.store, s.d.now);
+    const id = (await p.take(ME))!;
+    expect(id).toBe(r.id);
+    s.clock.at += 9 * DAY; // багц нь дууссан хойно
+    await p.back(id);
+    expect(await docsLeft(s.store, ME, s.d.now())).toBe(3);
+    expect((await s.store.getById(id))!.endsAt).toEqual(new Date(s.clock.at + 7 * DAY));
+    await p.again(id);
+    expect(await docsLeft(s.store, ME, s.d.now())).toBe(2);
+  });
+});
+
+it("буцаасан багц тэр дороо зогсож, орлогоос хасагдана; болиход сэргэнэ", async () => {
   const s = setup();
   const r = await s.buy("month");
   expect(await markRefunded(s.d, r.id)).toBe(true);
@@ -204,26 +271,34 @@ it("нэвтэрсний дараа зөвхөн мэдэгдэх хуудас �
 
 describe("дэлгэц", () => {
   const text = (e: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(e).replace(/<!-- -->/g, "").replace(/<[^>]+>/g, " ");
-  const none = { onSale: true, active: null, next: null, pending: false };
-  it("зүүн доод хэсэг: гурван үнэ, хэмнэлт; зарж байгаагүй үнээс хямдарсан гэж бичихгүй", () => {
+  const none = { onSale: true, open: [], next: null, pending: false };
+  it("зүүн доод хэсэг: гурван үнэ, тоо; хэмнэлт, хямдрал амлахгүй", () => {
     const t = text(createElement(PassCard, { pass: null, onSale: true, free: 3, onPick: vi.fn() }));
-    for (const x of ["7 хоног", "1 сар", "1 жил", tg(49_000), tg(99_000), tg(300_000), tg(888_000)]) expect(t).toContain(x);
-    expect(t).not.toContain(tg(500_000));
+    for (const x of ["7 хоног", "1 сар", "1 жил", tg(49_000), tg(99_000), tg(300_000), "3 бичиг", "6 бичиг", "20 бичиг"]) expect(t).toContain(x);
+    expect(t).not.toMatch(/хэмнэ|хямд|хязгааргүй/);
     expect(text(createElement(PassCard, { pass: none, onSale: false, free: 3, onPick: vi.fn() }))).toBe("");
   });
-  it("эрхтэй хүнд үлдэгдэл, дугаар", () => {
-    const pass = { ...none, active: { orderNo: "OS-ABC234", plan: "month" as const, left: 87, quota: 100, endsAt: "2027-01-27T04:00:00Z", renewsAt: null } };
+  it("багцтай хүнд үлдэгдэл, дугаар", () => {
+    const pass = { ...none, open: [{ orderNo: "OS-ABC234", plan: "month" as const, left: 87, quota: 100, docsLeft: 5, docs: 6, endsAt: "2027-01-27T04:00:00Z", renewsAt: null }] };
     const t = text(createElement(PassCard, { pass, onSale: true, free: 3, onPick: vi.fn() }));
-    for (const x of ["87", "OS-ABC234", "Эрхээ сунгах"]) expect(t).toContain(x);
+    for (const x of ["87", "OS-ABC234", "Багц нэмж авах", "бичиг үлдсэн"]) expect(t).toContain(x);
+    const old = text(createElement(PassCard, { pass: { ...pass, open: [{ ...pass.open[0]!, docsLeft: 0, docs: 0 }] }, onSale: true, free: 3, onPick: vi.fn() }));
+    expect(old).not.toContain("бичиг үлдсэн");
     expect(t).not.toContain(tg(49_000));
   });
   it("төлөхөөс өмнө: сунгагдахгүй, буцаалт, нөхцөл; нэвтрээгүй бол эхлээд нэвтэрнэ", () => {
-    const html = (signedIn: boolean) => createElement(PassDialog, { box: { current: null }, plan: "year" as const, onPlan: vi.fn(), pass: null, signedIn, onPaid: vi.fn() });
+    const html = (signedIn: boolean, drafting = true) => createElement(PassDialog, { box: { current: null }, plan: "year" as const, onPlan: vi.fn(), pass: null, signedIn, drafting, onPaid: vi.fn() });
     const t = text(html(true));
     for (const x of ["автоматаар сунгагдахгүй", "7 хоногийн дотор төлбөрийг бүтэн буцаана", `${tg(300_000)} төлөх`]) expect(t).toContain(x);
     expect(renderToStaticMarkup(html(true))).toContain('href="/terms#erh"');
     const guest = renderToStaticMarkup(html(false));
     expect(guest).toContain("/api/nevtreh/google?to=%2Fchat%3Ferh%3Dyear");
     expect(guest).not.toContain("төлөх</button>");
+  });
+  it("«Гэрээ бичүүлэх» хаалттай үед багцад амлахгүй", () => {
+    const dialog = (drafting: boolean) => text(createElement(PassDialog, { box: { current: null }, plan: "week" as const, onPlan: vi.fn(), pass: null, signedIn: true, drafting, onPaid: vi.fn() }));
+    expect(dialog(true)).toContain("гэрээ бичүүлэх");
+    expect(dialog(false)).not.toMatch(/гэрээ бичүүлэх/i);
+    expect(dialog(false)).toContain("гэрээ шалгуулах эсвэл гомдол бичүүлэх");
   });
 });

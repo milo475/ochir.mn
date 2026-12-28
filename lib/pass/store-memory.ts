@@ -9,7 +9,7 @@ export function memoryPassStore(): PassStore & { orphan(accountId: string): void
   const list = (f: (r: PassRecord) => boolean, at: (r: PassRecord) => Date | null) => [...rows.values()].filter(f).sort((a, b) => (at(a)?.getTime() ?? 0) - (at(b)?.getTime() ?? 0)).map(copy);
   return {
     async create({ now, ...i }) {
-      const r: PassRecord = { ...i, status: "AWAITING_PAYMENT", wirePaymentId: null, wireCheckedAt: null, paidAt: null, startsAt: null, endsAt: null, period: 0, used: 0, usedTotal: 0, refundedAt: null, error: null, orderedAt: now, createdAt: now, updatedAt: now };
+      const r: PassRecord = { ...i, status: "AWAITING_PAYMENT", wirePaymentId: null, wireCheckedAt: null, paidAt: null, startsAt: null, endsAt: null, period: 0, used: 0, usedTotal: 0, periods: 1, docsUsed: 0, refundedAt: null, error: null, orderedAt: now, createdAt: now, updatedAt: now };
       rows.set(i.id, r);
       return copy(r);
     },
@@ -37,6 +37,16 @@ export function memoryPassStore(): PassStore & { orphan(accountId: string): void
     async giveBack(id, period) {
       const r = rows.get(id);
       if (r && r.period === period && r.used > 0) put(r, { used: r.used - 1, usedTotal: r.usedTotal - 1 });
+    },
+    async takeDoc(id, force) {
+      const r = rows.get(id);
+      if (!r || (!force && (r.refundedAt || r.docsUsed >= r.docs))) return false;
+      put(r, { docsUsed: r.docsUsed + 1 });
+      return true;
+    },
+    async giveBackDoc(id, until) {
+      const r = rows.get(id);
+      if (r && r.docsUsed > 0) put(r, { docsUsed: r.docsUsed - 1, endsAt: until && r.endsAt && r.endsAt < until ? until : r.endsAt });
     },
     async expireUnpaid(before) {
       for (const r of rows.values()) if (r.status === "AWAITING_PAYMENT" && r.orderedAt < before) put(r, { status: "EXPIRED" });

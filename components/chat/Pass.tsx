@@ -6,68 +6,80 @@ import { GoogleLogin } from "@/components/account/GoogleLogin";
 import { send } from "@/components/minii/api";
 import { tg } from "@/data/prices";
 import { dateMn } from "@/lib/geree/date";
-import { PERIOD_DAYS, PLAN_IDS, PLANS, quotaText, REFUND_DAYS, YEAR_SAVES, type PlanId } from "@/lib/pass/plans";
+import { docsAre, PLAN_IDS, PLANS, quotaText, REFUND_DAYS, type PlanId } from "@/lib/pass/plans";
 import type { PassView } from "@/lib/pass/service";
 import { phone, phoneHref } from "@/lib/site";
 
-/** Чатын зүүн доод буланд: эрхийн үнэ, эсвэл авсан эрхийнх нь үлдэгдэл */
+/** Чатын зүүн доод буланд: багцын үнэ, эсвэл авсан багцынх нь үлдэгдэл */
 export function PassCard({ pass, onSale, free, onPick }: { pass: PassView | null; onSale: boolean; free: number; onPick: (p?: PlanId) => void }) {
-  const a = pass?.active;
-  if (!a && !pass?.next && !onSale) return null;
+  const open = pass?.open ?? [];
+  if (!open.length && !pass?.next && !onSale) return null;
   return (
-    <section className="shrink-0 border-t border-line bg-surface p-4" aria-label="AI чатын эрх">
-      {a ? (
-        <div className="text-[14px] leading-relaxed">
-          <h2 className="text-[15px] font-bold text-ink">Таны эрх: {PLANS[a.plan].label}</h2>
+    <section className="max-h-[50dvh] shrink-0 overflow-y-auto border-t border-line bg-surface p-4" aria-label="Багц">
+      {open.map((a, i) => (
+        <div key={a.orderNo} className={`text-[14px] leading-relaxed ${i ? "mt-3" : ""}`}>
+          <h2 className="text-[15px] font-bold text-ink">Таны багц: {PLANS[a.plan].label}</h2>
           <p>
             <b className="text-ink">{a.left}</b> / {a.quota} хуулийн асуулт үлдсэн.
             {a.renewsAt && ` ${dateMn(a.renewsAt)}-нд шинэчлэгдэнэ.`}
           </p>
+          {a.docs > 0 && (
+            <p>
+              <b className="text-ink">{a.docsLeft}</b> / {a.docs} бичиг үлдсэн.{" "}
+              {a.docsLeft > 0 && (
+                <Link href="/#songolt" className="link">
+                  Бичиг эхлүүлэх
+                </Link>
+              )}
+            </p>
+          )}
           <p>{dateMn(a.endsAt)} хүртэл хүчинтэй.</p>
           <p className="text-[13px] text-muted">Дугаар: {a.orderNo}</p>
         </div>
-      ) : (
-        onSale && (
-          <>
-            <h2 className="text-[15px] font-bold text-ink">Эрх авах</h2>
-            <p className="mt-0.5 text-[13px] leading-snug">Өдөрт {free}-аас олон хуулийн асуулт асуух бол.</p>
-            <ul className="mt-2 space-y-1.5">
-              {PLAN_IDS.map((id) => (
-                <li key={id}>
-                  <button type="button" onClick={() => onPick(id)} className="flex min-h-[48px] w-full items-center justify-between gap-2 rounded-lg border border-line px-3 py-1.5 text-left transition-colors hover:border-ink">
-                    <span className="min-w-0">
-                      <span className="block text-[15px] font-semibold leading-tight text-ink">{PLANS[id].label}</span>
-                      {id === "year" && <span className="block text-[12px] leading-tight text-text">{tg(YEAR_SAVES)} хэмнэнэ</span>}
+      ))}
+      {!open.length && onSale && (
+        <>
+          <h2 className="text-[15px] font-bold text-ink">Багц авах</h2>
+          <p className="mt-0.5 text-[13px] leading-snug">Өдөрт {free}-аас олон хуулийн асуулт, гэрээ, гомдлын бичиг хамтдаа.</p>
+          <ul className="mt-2 space-y-1.5">
+            {PLAN_IDS.map((id) => (
+              <li key={id}>
+                <button type="button" onClick={() => onPick(id)} className="flex min-h-[48px] w-full items-center justify-between gap-2 rounded-lg border border-line px-3 py-1.5 text-left transition-colors hover:border-ink">
+                  <span className="min-w-0">
+                    <span className="block text-[15px] font-semibold leading-tight text-ink">{PLANS[id].label}</span>
+                    <span className="block text-[12px] leading-tight text-text">
+                      {PLANS[id].quota} асуулт, {PLANS[id].docs} бичиг
                     </span>
-                    <span className="shrink-0 text-[15px] font-bold text-ink">{tg(PLANS[id].priceMnt)}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </>
-        )
+                  </span>
+                  <span className="shrink-0 text-[15px] font-bold text-ink">{tg(PLANS[id].priceMnt)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
       {pass?.next && (
         <p className="mt-1 text-[14px] leading-relaxed">
-          Дараагийн эрх ({PLANS[pass.next.plan].label}) {dateMn(pass.next.startsAt)}-нд эхэлнэ.
+          Дараагийн багц ({PLANS[pass.next.plan].label}) {dateMn(pass.next.startsAt)}-нд эхэлнэ.
         </p>
       )}
-      {a && onSale && (
+      {open.length > 0 && onSale && (
         <button type="button" className="link min-h-[44px] text-[14px]" onClick={() => onPick()}>
-          Эрхээ сунгах
+          Багц нэмж авах
         </button>
       )}
     </section>
   );
 }
 
-/** Эрхээ сонгож, юу авахаа уншаад төлбөрийн хуудас руу орно */
+/** Багцаа сонгож, юу авахаа уншаад төлбөрийн хуудас руу орно */
 export function PassDialog({
   box,
   plan,
   onPlan,
   pass,
   signedIn,
+  drafting,
   onPaid,
 }: {
   box: RefObject<HTMLDialogElement | null>;
@@ -75,6 +87,8 @@ export function PassDialog({
   onPlan: (p: PlanId) => void;
   pass: PassView | null;
   signedIn: boolean;
+  /** «Гэрээ бичүүлэх» нээлттэй эсэх */
+  drafting: boolean;
   /** Өмнө эхлүүлсэн төлбөр нь орсон байсан */
   onPaid: () => void;
 }) {
@@ -106,7 +120,7 @@ export function PassDialog({
       <div className="p-5 sm:p-6">
         <div className="flex items-start justify-between gap-3">
           <h2 id="erh-h" className="text-xl font-bold leading-tight text-ink">
-            AI чатын эрх
+            Багц
           </h2>
           <button type="button" className="link -mt-2 min-h-[44px] shrink-0 text-[15px]" onClick={() => box.current?.close()}>
             Хаах
@@ -125,16 +139,16 @@ export function PassDialog({
             </label>
           ))}
         </fieldset>
-        {plan === "year" && <p className="mt-2 text-[14px] leading-snug text-ink">Сарын эрхийг 12 удаа авснаас {tg(YEAR_SAVES)} хэмнэнэ.</p>}
+        <p className="mt-3 text-[14px] leading-relaxed text-ink">
+          <b className="font-semibold">Нэг бичиг</b> гэдэг нь {docsAre(drafting)}. Алийг нь ч сонгож болно.
+        </p>
         <ul className="mt-4 list-disc space-y-1 pl-5 text-[14px] leading-relaxed">
-          <li>
-            {p.days} хоног хүчинтэй. Нэг удаа төлнө, автоматаар сунгагдахгүй.
-            {p.periods > 1 && ` Асуултын тоо ${PERIOD_DAYS} хоног бүр шинэчлэгдэнэ, үлдсэн нь шилжихгүй.`}
-          </li>
+          <li>{p.days} хоног хүчинтэй. Нэг удаа төлнө, автоматаар сунгагдахгүй. Ашиглаагүй үлдсэн нь дараагийн багцад шилжихгүй.</li>
+          <li>Бичгээ ердийнхөөрөө бөглөөд, төлөхийн оронд «Багцаасаа ашиглах» товч дарна. Манай талаас бичиг гарахгүй бол багцад тань буцааж нэмнэ.</li>
           <li>Хуулийн заалтаас хариулсан асуулт л тооцогдоно. Мэндчилгээ, хууль нь манай санд байхгүй асуулт тооцогдохгүй.</li>
-          <li>Нэг ч асуулт асуугаагүй бол {REFUND_DAYS} хоногийн дотор төлбөрийг бүтэн буцаана.</li>
-          <li>AI хариулна. Хуулийн зөвлөгөө биш, гэрээ шалгах, гомдол бичих үйлчилгээ орохгүй.</li>
-          {pass?.active && pass.active.left > 0 && <li>Шинэ эрх нь одоогийн эрх тань дуусахад эхэлнэ.</li>}
+          <li>Нэг ч асуулт, бичиг ашиглаагүй бол {REFUND_DAYS} хоногийн дотор төлбөрийг бүтэн буцаана.</li>
+          <li>AI хариулна. Хуулийн зөвлөгөө биш, хуульчаар хянуулах үйлчилгээ багцад орохгүй.</li>
+          {pass && (pass.open.length > 0 || pass.next) && <li>{pass.next || pass.open.some((a) => a.left > 0 && a.docsLeft > 0) ? "Шинэ багц өмнөх багц тань дуусахад эхэлнэ." : "Шинэ багц шууд эхэлнэ, өмнөх багцын үлдэгдэл хэвээр."}</li>}
         </ul>
         {error && (
           <p className="mt-3 rounded-lg border border-tertiary/40 px-3 py-2 text-[15px] text-ink" role="alert">
@@ -147,14 +161,14 @@ export function PassDialog({
           </button>
         ) : (
           <div className="mt-4 space-y-2">
-            <p className="text-[15px] font-semibold leading-snug text-ink">Эрх таны бүртгэлд холбогдох тул эхлээд нэвтэрнэ.</p>
+            <p className="text-[15px] font-semibold leading-snug text-ink">Багц таны бүртгэлд холбогдох тул эхлээд нэвтэрнэ.</p>
             <GoogleLogin to={`/chat?erh=${plan}`} />
           </div>
         )}
         <p className="mt-3 text-[13px] leading-relaxed text-muted">
           QPay эсвэл банкны аппаар төлнө. Төлснөөр{" "}
           <Link href="/terms#erh" className="link" target="_blank" rel="noopener noreferrer">
-            эрхийн нөхцөлийг
+            багцын нөхцөлийг
           </Link>{" "}
           зөвшөөрнө. Асуух бол{" "}
           <a href={phoneHref} className="link whitespace-nowrap">
