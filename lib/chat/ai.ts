@@ -23,7 +23,7 @@ const S = (description: string) => ({ type: "string", description });
 const obj = (properties: Record<string, unknown>) => ({ type: "object", properties, required: Object.keys(properties), additionalProperties: false });
 
 export const PICK_SCHEMA = obj({
-  legal: { type: "boolean", description: "true for any question a law may settle, including family, criminal, tax and other subjects this library does not hold. also a follow-up to an earlier legal answer (explain it more simply, what next). false for greetings, thanks, small talk, questions about you or this website, homework, coding and other things that have nothing to do with rights or duties." },
+  legal: { type: "boolean", description: "true for any question a law may settle, including family, criminal, tax and other subjects this library does not hold. also a follow-up to an earlier legal answer (explain it more simply, what next). Judge the latest message itself, not the conversation before it. false for greetings, small talk, thanks or a mere acknowledgement (also right after a legal answer: \"баярлалаа\", \"ойлголоо\"), questions about you or this website, homework, coding and other things that have nothing to do with rights or duties." },
   question: S("The latest message rewritten as one complete Mongolian question that can be understood without the conversation. Keep every fact and number."),
   articleIds: { type: "array", items: { type: "string" }, description: `Ids of the listed articles needed to answer, most important first, at most ${MAX_ARTICLES}. Empty if none of the listed laws covers the question.` },
 });
@@ -57,6 +57,7 @@ ${DATA_NOTE}
 
 - Choose from the listed ids only. Include the articles that set the rule, its exceptions, time limits and the consequence of breaking it, and for a dispute the ones that say where to complain.
 - Often no title names the exact situation (a rent deposit, a broken promise, a late refund). Then choose the special chapter for that kind of contract together with the general rules that govern it: how and when obligations are performed, liability for breach and delay, compensation for damage, ending a contract and returning what was received, security for obligations, and property held without a legal ground.
+- If the latest message only thanks, greets or says goodbye, set legal to false and return no ids, whatever the conversation was about. But when it answers a question the website asked about the person's legal problem (also with a single word such as "тийм" or "үгүй"), legal is true: choose the articles for the problem with that new fact.
 - Consumer protection articles (HEHT) apply only when a person buys goods, work or a service from a business. Employment questions are answered by the labour law (HT), not the civil code.
 - Criminal, family, inheritance registration, tax, traffic, immigration and administrative matters are not in this library unless a listed title clearly covers them: then return no ids rather than loosely related ones.`;
 
