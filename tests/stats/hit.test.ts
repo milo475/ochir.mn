@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { clientIp, createDailyCap, createLimiter, handleHit, ipKey, isBot } from "@/lib/stats/hit";
+import { faqCategories } from "@/data/faq";
+import { clientIp, createHitDeps, handleHit, ipKey, isBot } from "@/lib/stats/hit";
 import { STAT_PAGES, STAT_SERVICES, memoryStats, type StatKey } from "@/lib/stats/stats";
 
 const UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1";
 const NOW = new Date("2026-12-20T03:00:00Z");
-const setup = () => ({ stats: memoryStats(), limiter: createLimiter(60, 60_000), cap: createDailyCap(30) });
+const setup = () => createHitDeps(memoryStats(), () => faqCategories(true));
 const all = (d: ReturnType<typeof setup>) => d.stats.range("2000-01-01", "2100-01-01");
 const CLIENT_KEYS: StatKey[] = [...STAT_PAGES.map((p) => `view:${p}` as StatKey), ...STAT_SERVICES.map((s) => `${s}:start` as StatKey)];
 const body = (k: string) => JSON.stringify({ k });
@@ -60,6 +61,32 @@ describe("/api/hit — handleHit", () => {
   it("IP мэдэгдэхгүй ч тоолно", async () => {
     const d = setup();
     expect(await handleHit({ body: body("margaan:start"), ua: UA, ip: null, now: NOW }, d)).toBe(true);
+  });
+});
+
+describe("/api/hit — нэг үйлдлийн тоонууд", () => {
+  const send = (d: ReturnType<typeof setup>, e: object, ip = "7.7.7.7", now = NOW) => handleHit({ body: JSON.stringify(e), ua: UA, ip, now }, d);
+
+  it("хязгаарт тулахад бүгд хамт хасагдаж, хаягийг өдөрт нэг л тэмдэглэнэ", async () => {
+    const d = setup();
+    for (let i = 0; i < 40; i++) await send(d, { t: "view", p: "/faq", f: "/" }, "7.7.7.7", new Date(NOW.getTime() + i * 61_000));
+    const n = Object.fromEntries((await all(d)).map((r) => [r.key, r.count]));
+    expect(n).toEqual({ "view:/faq": 30, "go:/>/faq": 30, "drop:limit": 1 });
+  });
+
+  it("өдөрт хадгалах хайлт хязгаартай — санг санаатай дүүргэхгүй", async () => {
+    const d = setup();
+    const word = (i: number) => `ъъ${String.fromCharCode(0x430 + (i % 32), 0x430 + Math.floor(i / 32))}`;
+    for (let i = 0; i < 700; i++) await send(d, { t: "search", q: word(i) }, `10.0.${Math.floor(i / 20)}.1`);
+    expect((await all(d)).filter((r) => r.key.startsWith("miss:"))).toHaveLength(500);
+  });
+
+  it("DB-ийн алдаа throw хийхгүй", async () => {
+    const d = setup();
+    d.stats.bumpMany = async () => {
+      throw new Error("db down");
+    };
+    expect(await send(d, { t: "view", p: "/" })).toBe(false);
   });
 });
 

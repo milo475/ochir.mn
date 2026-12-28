@@ -20,7 +20,7 @@ const SECTIONS = [
   { href: "/admin/geree", title: "Гэрээ шалгалт", text: "Шалгалтууд, хуулийн сан, туршилт" },
   { href: "/admin/gomdol", title: "Гомдол", text: "«Гэрээ хийсэн», «Гэрээ хийгээгүй», туршилт" },
   { href: "/admin/bichuuleh", title: "Гэрээ бичүүлэх", text: "Захиалга, туршилт. Олон нийтэд хараахан хаалттай" },
-  { href: "/admin/stats", title: "Тоо", text: "Сүүлийн 14 хоногийн нээсэн, эхэлсэн, төлсөн тоо" },
+  { href: "/admin/stats", title: "Сайтын хөгжил", text: "Хаана гарч байгаа, юу хайж байгаа, хаанаас ирсэн. Графикаар" },
 ];
 
 export default async function AdminPage({ searchParams }: { searchParams: Promise<FindParams> }) {

@@ -6,7 +6,6 @@ import { FeeCalculator } from "@/components/home/FeeCalculator";
 import { Laws } from "@/components/home/Laws";
 import { TypeIcon } from "@/components/home/TypeIcon";
 import { DoorChooser } from "@/components/huvi/DoorChooser";
-import { Hit } from "@/components/stats/Hit";
 import { TalkEnd } from "@/components/TalkEnd";
 import { tg } from "@/data/prices";
 import { draftConfig } from "@/lib/bichuuleh/config";
@@ -175,7 +174,6 @@ export default function HomePage() {
   ];
   return (
     <>
-      <Hit k="view:/" />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       <section className="overflow-hidden">
         <div className="container-page grid gap-x-12 gap-y-8 pt-6 sm:pt-14 lg:grid-cols-[1.1fr_1fr] lg:items-center">

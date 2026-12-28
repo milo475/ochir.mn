@@ -11,10 +11,11 @@ import type { CheckRecord } from "@/lib/geree/store";
 import { gomdolConfig } from "@/lib/gomdol/config";
 import { getGomdolDeps } from "@/lib/gomdol/deps";
 import type { ComplaintRecord } from "@/lib/gomdol/store";
+import { SERVICE_LABEL } from "@/lib/stats/labels";
 import type { StatService } from "@/lib/stats/stats";
 
 /** Үйлчилгээний нэр — админд хаалга бүрээр */
-export const SERVICE: Record<StatService, string> = { geree: "Гэрээ шалгах", margaan: "Гэрээ хийсэн", gomdol: "Гэрээ хийгээгүй", bichuuleh: "Гэрээ бичүүлэх" };
+export const SERVICE = SERVICE_LABEL;
 
 /** Админы товчнууд аль сервис рүү очих вэ («Гэрээ хийсэн» нь gomdol-той нэг) */
 export type ActionSvc = "geree" | "gomdol" | "bichuuleh";

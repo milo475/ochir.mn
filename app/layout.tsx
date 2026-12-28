@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
+import { Hit } from "@/components/stats/Hit";
 import { draftConfig } from "@/lib/bichuuleh/config";
 import { SITE_NAME, SITE_URL, siteDescription } from "@/lib/site";
 import "./globals.css";
@@ -71,6 +72,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Header drafting={enabled} />
         <main id="main">{children}</main>
         <Footer drafting={enabled} />
+        <Hit />
       </body>
     </html>
   );

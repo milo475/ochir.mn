@@ -8,7 +8,7 @@ import { CONTEXT_LIMITS, CONTRACT_SIDES } from "@/lib/geree/context";
 import { CONTRACT_TYPE_LABEL, CONTRACT_TYPES, type ContractType } from "@/lib/geree/types";
 import { PayNote } from "../PayNote";
 import { PagePicker, appendPages, pageTotal, type PageItem } from "./PagePicker";
-import { sendHit } from "@/components/stats/Hit";
+import { trackStart, trackSubmitted, useFormSteps } from "@/components/stats/track";
 import { saveCheck } from "./storage";
 
 const chip = (on: boolean) =>
@@ -20,14 +20,14 @@ export function UploadForm({ pricing, ask = false, initialType = null }: { prici
   const [type, setType] = useState<ContractType | null>(initialType);
   /** Хэмжилт: гэрээний төрөл анх сонгоход «эхэлсэн» нэг удаа */
   const started = useRef(false);
-  const hitStart = () => {
+  const hitStart = (t: ContractType) => {
     if (started.current) return;
     started.current = true;
-    sendHit("geree:start");
+    trackStart("geree", t);
   };
   // Нүүрнээс төрлөө сонгоод ирсэн бол аль хэдийн эхэлсэн
   useEffect(() => {
-    if (initialType) hitStart();
+    if (initialType) hitStart(initialType);
   }, [initialType]);
   const [party, setParty] = useState("");
   const [partyKind, setPartyKind] = useState<"org" | "person" | "">("");
@@ -45,6 +45,9 @@ export function UploadForm({ pricing, ask = false, initialType = null }: { prici
   // 1–10 хуудас 15 000₮, 11–20 хуудас 20 000₮ — PDF, зургийг хуудасны тоогоор адил
   const price = priceForPages(pageTotal(items), pricing);
   const tiers = tierLabels(pricing);
+  // Хэмжилт: нэг хуудсанд байгаа ч дутуу байгаа эхний зүйл нь «алхам»
+  const stage = !type ? 0 : !items.length ? 1 : !(infoOk && termsOk) ? 2 : 3;
+  const steps = useFormSteps("geree", ["type", "pages", "consent", "pay"][stage]!, stage, true);
   /** «Таны байдал» хэсэг төрлөө сонгосны дараа л гарна — дугаар алгасахгүй */
   const asking = ask && !!type;
 
@@ -68,6 +71,8 @@ export function UploadForm({ pricing, ask = false, initialType = null }: { prici
       const body = (await r.json().catch(() => ({}))) as { id?: string; token?: string; error?: string; priceMnt?: number };
       if (!r.ok || !body.id || !body.token) throw new Error(body.error ?? "Уучлаарай, илгээж чадсангүй. Дахин оролдоно уу.");
       saveCheck({ id: body.id, token: body.token, type: CONTRACT_TYPE_LABEL[type], createdAt: new Date().toISOString() });
+      steps.finish();
+      trackSubmitted("/geree", "/geree/*");
       // Үнийг сервер тогтооно. Товчин дээрхээс өөр бол төлбөр рүү шууд оруулахгүй — шалгалтын хуудас бодит үнийг харуулна.
       if (body.priceMnt !== price) return location.assign(`/geree/${body.token}`);
       const p = await fetch(`/api/geree/${body.token}/pay`, { method: "POST" });
@@ -75,6 +80,7 @@ export function UploadForm({ pricing, ask = false, initialType = null }: { prici
       // Төлбөрийн хуудас үүсэхгүй бол шалгалтын хуудсанд «Төлөх» товч бий
       location.assign(p.ok && pay.url ? pay.url : `/geree/${body.token}`);
     } catch (e) {
+      steps.block("pay");
       setError(e instanceof Error ? e.message : "Уучлаарай, алдаа гарлаа. Дахин оролдоно уу.");
       setBusy(false);
     }
@@ -101,7 +107,7 @@ export function UploadForm({ pricing, ask = false, initialType = null }: { prici
                   className="sr-only"
                   checked={on}
                   onChange={() => {
-                    hitStart();
+                    hitStart(t);
                     setType(t);
                     setSide("");
                   }}

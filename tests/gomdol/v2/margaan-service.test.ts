@@ -292,6 +292,9 @@ describe("хаалга 2 — үйлчилгээ", () => {
         throw new Error("db down");
       },
       range: async () => [],
+      bumpMany: async () => undefined,
+      since: async () => ({ view: null, entry: null }),
+      pruneSearches: async () => undefined,
     };
     const { d } = await setup({ stats: broken });
     const c = await createComplaint(d, { input: signed, files: [jpg(0)], pageCount: 1 });

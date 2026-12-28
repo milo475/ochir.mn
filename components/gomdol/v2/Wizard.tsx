@@ -14,7 +14,7 @@ import { needsContract, typeChoices, wizardProgress, wizardSteps, type Step, typ
 import { PayNote } from "../../PayNote";
 import { PagePicker, appendPages, pageTotal, type PageItem } from "../../geree/PagePicker";
 import { PreSummaryCard } from "./PreSummaryCard";
-import { sendHit } from "@/components/stats/Hit";
+import { trackStart, trackSubmitted, useFormSteps } from "@/components/stats/track";
 import { saveComplaint } from "../storage";
 
 /**
@@ -108,6 +108,9 @@ function stepError(step: Step, s: WizardState, pages = 0): string | null {
   }
 }
 
+/** Хэмжилтийн алхмын нэр (lib/stats/form-steps.ts) */
+const stepId = (s: Step) => (s.key === "q" ? `q.${s.q.id}` : s.key);
+
 function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
     <button
@@ -158,6 +161,8 @@ export function Wizard({
   const [resume, setResume] = useState<number | null>(null);
   const [me, setMe] = useState<Me>(EMPTY_ME);
   const [restored, setRestored] = useState(false);
+  /** Хэмжилт: ижил төрлийн ноорогоо үргэлжлүүлж байгаа — алхам, «эхэлсэн»-ийг дахин тоолохгүй */
+  const [resumed, setResumed] = useState(false);
   const [hydrated, setHydrated] = useState(false);
   const [consent, setConsent] = useState(mode === "revise");
   const [error, setError] = useState<string | null>(null);
@@ -176,10 +181,14 @@ export function Wizard({
       setI(from.step);
       setRestored(from.restored);
     }
+    if (draft && (!preset || draft.state.type === preset)) {
+      setResumed(true);
+      started.current = true;
+    }
     if (preset) {
       if (!started.current) {
         started.current = true;
-        sendHit(door === "signed" ? "margaan:start" : "gomdol:start");
+        trackStart(door === "signed" ? "margaan" : "gomdol", preset);
       }
       // Дахин ачаалахад нүүрнээс сонгосон төрөл дараа нь сольсон төрлийг дарахгүй
       window.history.replaceState(null, "", window.location.pathname);
@@ -191,6 +200,7 @@ export function Wizard({
   const steps = useMemo(() => wizardSteps(flow), [flow]);
   const idx = Math.min(i, steps.length - 1);
   const step = steps[idx]!;
+  const stat = useFormSteps(door === "signed" ? "margaan" : "gomdol", stepId(step), idx, hydrated && mode === "create", resumed);
   const progress = wizardProgress(step, flow);
   const contractAt = steps.findIndex((x) => x.key === "contract");
   /** Ноорог сэргээсэн ч файл нь хадгалагддаггүй — гэрээний алхмыг өнгөрсөн бол сануулна */
@@ -216,19 +226,22 @@ export function Wizard({
   const jump = (n: number) => go(n, steps[n]?.key === "contract" ? idx : null);
   const next = () => {
     const e = stepError(step, s, pageTotal(pages));
-    if (e) return setError(e);
-    if (step.key === "type") hitStart();
+    if (e) {
+      stat.block(stepId(step));
+      return setError(e);
+    }
+    if (step.key === "type") hitStart(s.type);
     go(step.key === "contract" && resume !== null ? resume : idx + 1);
   };
-  const hitStart = () => {
+  const hitStart = (t: ComplaintType | null) => {
     if (mode !== "create" || started.current) return;
     started.current = true;
-    sendHit(door === "signed" ? "margaan:start" : "gomdol:start");
+    trackStart(door === "signed" ? "margaan" : "gomdol", t);
   };
   /** Төрлөө дармагц шууд дараагийн алхам — утсанд «Цааш» товч урт жагсаалтын доор харагдахгүй байсан */
   const pickType = (t: ComplaintType) => {
     setS((x) => withType(x, t, door));
-    hitStart();
+    hitStart(t);
     setError(null);
     setResume(null);
     setI(1);
@@ -255,6 +268,7 @@ export function Wizard({
     for (const [n, st] of steps.entries()) {
       const e = stepError(st, s, pageTotal(pages));
       if (e) {
+        stat.block(stepId(st));
         jump(n);
         setError(e);
         return;
@@ -284,12 +298,15 @@ export function Wizard({
       clearWizard(key);
       if (mode === "create" && res.id && res.token) {
         const label = COMPLAINT_TYPE_LABEL[s.type!];
+        stat.finish();
+        trackSubmitted(door === "signed" ? "/margaan" : "/gomdol", "/gomdol/*");
         saveComplaint({ id: res.id, token: res.token, type: door === "signed" ? `Гэрээ хийсэн · ${label}` : label, createdAt: new Date().toISOString() });
         location.assign(`/gomdol/${res.token}`);
         return;
       }
       onDone?.();
     } catch (e) {
+      stat.block("review");
       setError(e instanceof Error ? e.message : "Уучлаарай, алдаа гарлаа. Дахин оролдоно уу.");
     } finally {
       setBusy(false);

@@ -8,7 +8,6 @@ import { gomdolConfig } from "@/lib/gomdol/config";
 import { getGomdolDeps } from "@/lib/gomdol/deps";
 import { gomdolOpen } from "@/lib/gomdol/service";
 import { complaintTypeParam, type TypeQuery } from "@/lib/home/type-param";
-import { Hit } from "@/components/stats/Hit";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +17,6 @@ export default async function GomdolFormPage({ searchParams }: { searchParams: T
   const type = complaintTypeParam((await searchParams).type, "none");
   return (
     <div className="mx-auto max-w-3xl space-y-8">
-      <Hit k="view:/gomdol" />
       <InAppHint type={type} />
       <FormIntro
         title={d.v2 ? "Гэрээ хийгээгүй, асуудал гарсан" : "Гомдол бичүүлэх"}

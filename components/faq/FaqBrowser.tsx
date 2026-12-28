@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { FaqCategory } from "@/data/faq";
 import { FaqAccordion } from "@/components/FaqAccordion";
 import { FAQ_EXAMPLES, searchFaq } from "@/lib/faq-search";
+import { cleanSearch } from "@/lib/stats/search";
+import { sendStat } from "@/components/stats/track";
 
 export function FaqBrowser({ categories }: { categories: FaqCategory[] }) {
   const [query, setQuery] = useState("");
@@ -11,6 +13,19 @@ export function FaqBrowser({ categories }: { categories: FaqCategory[] }) {
 
   const filtered = useMemo(() => searchFaq(categories, query), [categories, query]);
   const total = filtered.reduce((n, c) => n + c.items.length, 0);
+
+  /** Хэмжилт: бичиж дуусмагц (2 секунд зогссон эсвэл талбараас гарсан) — үсэг бүрийг биш, бүтэн үгийг */
+  const searched = useRef(new Set<string>());
+  const sendSearch = (text: string) => {
+    const q = cleanSearch(text);
+    if (!q || searched.current.has(q)) return;
+    searched.current.add(q);
+    sendStat({ t: "search", q });
+  };
+  useEffect(() => {
+    const t = window.setTimeout(() => sendSearch(query), 2000);
+    return () => window.clearTimeout(t);
+  }, [query]);
 
   // Scroll-spy: одоо харагдаж буй ангиллыг цэсэнд тодруулна
   useEffect(() => {
@@ -42,6 +57,7 @@ export function FaqBrowser({ categories }: { categories: FaqCategory[] }) {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
+            onBlur={() => sendSearch(query)}
             placeholder={`Жишээ нь: ${FAQ_EXAMPLES.join(", ")}…`}
             className="field h-14 pl-12 text-[16px]"
             autoComplete="off"

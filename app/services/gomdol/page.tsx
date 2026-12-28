@@ -9,7 +9,6 @@ import { tg } from "@/data/prices";
 import { gomdolConfig } from "@/lib/gomdol/config";
 import { COMPLAINT_TYPE_HINT, COMPLAINT_TYPE_LABEL, DOOR_TYPES } from "@/lib/gomdol/types";
 import { claimModel } from "@/lib/gomdol/v2/docs";
-import { Hit } from "@/components/stats/Hit";
 
 const title = "Гомдол бичих";
 const description =
@@ -61,7 +60,6 @@ export default function GomdolServicePage() {
   const sample = claimModel(SAMPLE_V2_RESULT, SAMPLE_V2_INPUT, SAMPLE_V2_ME, new Date("2026-12-16T03:00:00Z"), SAMPLE_V2_COURT);
   return (
     <>
-      <Hit k="view:/services/gomdol" />
       <section className="relative overflow-hidden">
         <div className="container-page pt-8 sm:pt-14">
           <Breadcrumb jsonLdOnly items={[{ href: "/services/gomdol", label: "Гомдол бичих" }]} />

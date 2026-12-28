@@ -1,5 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
-import { bumpSafe, isClientKey, statDay, type StatKey, type StatsStore } from "@/lib/stats/stats";
+import type { FaqCategory } from "@/data/faq";
+import { eventKeys } from "@/lib/stats/events";
+import { statDay, type StatsStore } from "@/lib/stats/stats";
 
 /**
  * Robot, скрипт, headless хөтөч (эсвэл User-Agent-гүй). «bot» гэсэн үг дангаараа биш, robot-ын хэлбэрээр
@@ -68,7 +70,7 @@ export function createLimiter(max: number, windowMs: number): Limiter {
 }
 
 export interface DailyCap {
-  allow(id: string, day: string, key: StatKey): boolean;
+  allow(id: string, day: string, key: string): boolean;
 }
 
 /** Нэг хаяг нэг өдөрт нэг түлхүүрийг `max` хүртэл тоолуулна — зориуд хөөрөгдөхийг хязгаарлана (санах ойд, өдөр солигдоход цэвэрлэнэ) */
@@ -91,22 +93,45 @@ export function createDailyCap(max: number): DailyCap {
 
 const MAX_BODY = 200;
 
-/** Хөтчийн илгээсэн «нээсэн/эхэлсэн»-ийг тоолно; тоолсон бол true. Хэзээ ч throw хийхгүй. */
-export async function handleHit(
-  i: { body: string; ua: string | null; ip: string | null; now: Date },
-  deps: { stats: StatsStore; limiter: Limiter; cap: DailyCap },
-): Promise<boolean> {
+export interface HitDeps {
+  stats: StatsStore;
+  limiter: Limiter;
+  /** Нэг хаяг нэг өдөрт нэг үйлдлийг */
+  cap: DailyCap;
+  /** Бүх хүнээс нэг өдөрт хадгалах хайлт — санаатай дүүргэхээс хамгаална */
+  searchCap: DailyCap;
+  /** Хязгаарт тулсан хаягийг өдөрт нэг л тэмдэглэнэ */
+  dropCap: DailyCap;
+  faq: () => FaqCategory[];
+}
+
+export const createHitDeps = (stats: StatsStore, faq: () => FaqCategory[]): HitDeps => ({
+  stats,
+  limiter: createLimiter(60, 60_000),
+  cap: createDailyCap(30),
+  searchCap: createDailyCap(500),
+  dropCap: createDailyCap(1),
+  faq,
+});
+
+/** Хөтчийн илгээсэн үйлдлийг тоолно; тоолсон бол true. Хэзээ ч throw хийхгүй. */
+export async function handleHit(i: { body: string; ua: string | null; ip: string | null; now: Date }, deps: HitDeps): Promise<boolean> {
   if (i.body.length > MAX_BODY || isBot(i.ua)) return false;
-  let k: unknown;
   try {
-    k = (JSON.parse(i.body) as { k?: unknown } | null)?.k;
+    const keys = eventKeys(JSON.parse(i.body), { ua: i.ua ?? "", now: i.now, faq: deps.faq() });
+    if (!keys) return false;
+    const id = idOf(i.ip);
+    const day = statDay(i.now);
+    const text = /^(search|miss):/.test(keys[0]!);
+    // Нэг үйлдлийн тоонууд хамт нэмэгдэж, хамт хасагдана — эс бөгөөс «гарсан» тоо зөрнө
+    const ok = deps.limiter.allow(id, i.now.getTime()) && deps.cap.allow(id, day, text ? "search" : keys.join("|")) && (!text || deps.searchCap.allow("", day, "search"));
+    if (!ok) {
+      if (deps.dropCap.allow(id, day, "drop")) await deps.stats.bump("drop:limit", day);
+      return false;
+    }
+    await deps.stats.bumpMany(keys, day);
+    return true;
   } catch {
-    return false;
+    return false; // буруу JSON, DB-ийн алдаа — хэмжилт алгасна
   }
-  if (!isClientKey(k)) return false;
-  const id = idOf(i.ip);
-  if (!deps.limiter.allow(id, i.now.getTime())) return false;
-  if (!deps.cap.allow(id, statDay(i.now), k)) return false;
-  await bumpSafe(deps.stats, k, i.now);
-  return true;
 }

@@ -7,7 +7,6 @@ import { TalkEnd } from "@/components/TalkEnd";
 import { ContractDocument } from "@/components/bichuuleh/ContractDocument";
 import { SAMPLE_CLAUSES, SAMPLE_DETAILS, SAMPLE_INPUT } from "@/components/bichuuleh/landing/sample";
 import { TypeIcon } from "@/components/home/TypeIcon";
-import { Hit } from "@/components/stats/Hit";
 import { tg } from "@/data/prices";
 import { buildContract, contractNotes } from "@/lib/bichuuleh/build";
 import { draftConfig } from "@/lib/bichuuleh/config";
@@ -73,7 +72,6 @@ export default function DraftServicePage() {
   const notes = contractNotes(SAMPLE_INPUT);
   return (
     <>
-      <Hit k="view:/services/geree-bichuuleh" />
       <section className="relative overflow-hidden">
         <div className="container-page pt-8 sm:pt-14">
           <Breadcrumb jsonLdOnly items={[{ href: "/services/geree-bichuuleh", label: title }]} />

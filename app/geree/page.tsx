@@ -9,7 +9,6 @@ import { getDeps } from "@/lib/geree/deps";
 import { tierLabels } from "@/lib/geree/price";
 import { gereeOpen } from "@/lib/geree/service";
 import { contractTypeParam, type TypeQuery } from "@/lib/home/type-param";
-import { Hit } from "@/components/stats/Hit";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +18,6 @@ export default async function GereeUploadPage({ searchParams }: { searchParams: 
   const type = contractTypeParam((await searchParams).type);
   return (
     <div className="mx-auto max-w-3xl space-y-8">
-      <Hit k="view:/geree" />
       <InAppHint type={type} />
       <FormIntro
         title="Гэрээгээ шалгуулах"

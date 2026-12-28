@@ -2,7 +2,6 @@ import Link from "next/link";
 import { FormIntro } from "@/components/FormIntro";
 import { InAppHint } from "@/components/InAppHint";
 import { DraftWizard } from "@/components/bichuuleh/DraftWizard";
-import { Hit } from "@/components/stats/Hit";
 import { tg } from "@/data/prices";
 import { draftConfig } from "@/lib/bichuuleh/config";
 import { getDraftDeps } from "@/lib/bichuuleh/deps";
@@ -40,7 +39,6 @@ export default async function DraftFormPage({ searchParams }: { searchParams: Ty
   const type = draftTypeParam((await searchParams).type);
   return (
     <div className="mx-auto max-w-3xl space-y-8">
-      <Hit k="view:/geree-bichuuleh" />
       <InAppHint type={type} />
       <FormIntro
         title="Гэрээ бичүүлэх"

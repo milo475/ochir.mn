@@ -5,7 +5,7 @@ export function FaqAccordion({ items, className = "" }: { items: FaqItem[]; clas
   return (
     <div className={`space-y-2 ${className}`}>
       {items.map((item) => (
-        <details key={item.q} className="group rounded-xl border border-line bg-surface px-5 transition-colors open:bg-bg [&_summary::-webkit-details-marker]:hidden">
+        <details key={item.q} data-faq={item.q} className="group rounded-xl border border-line bg-surface px-5 transition-colors open:bg-bg [&_summary::-webkit-details-marker]:hidden">
           <summary className="flex min-h-[56px] cursor-pointer list-none items-center justify-between gap-4 py-4 text-[15px] font-semibold text-ink">
             {item.q}
             <span

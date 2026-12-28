@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { sendHit } from "@/components/stats/Hit";
+import { trackStart, trackSubmitted, useFormSteps } from "@/components/stats/track";
 import { PayNote } from "../PayNote";
 import { buildContract } from "@/lib/bichuuleh/build";
 import { BLANK, SITUATION_MAX, answerError, draftInputError, draftInputZ, normalizeDraftAnswer, situationError, visibleDraftQuestions } from "@/lib/bichuuleh/input";
@@ -31,6 +31,9 @@ const display = (q: DraftQuestion, raw: string | undefined): string => {
   if (q.kind === "count") return `${v} ${q.unit ?? "сар"}`.trim();
   return q.kind === "date" ? v.replace(/-/g, ".") : v;
 };
+
+/** Хэмжилтийн алхмын нэр (lib/stats/form-steps.ts) */
+const stepId = (s: Step) => (s.key === "q" ? `q.${s.q.id}` : s.key);
 
 function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
@@ -62,12 +65,20 @@ export function DraftWizard(p: Props) {
   const [i, setI] = useState(editing ? 999 : 0);
   const [redraft, setRedraft] = useState(false);
   const [restored, setRestored] = useState(false);
+  /** Хэмжилт: ижил төрлийн ноорогоо үргэлжлүүлж байгаа — алхам, «эхэлсэн»-ийг дахин тоолохгүй */
+  const [resumed, setResumed] = useState(false);
   const [hydrated, setHydrated] = useState(false);
   const [consent, setConsent] = useState(p.mode !== "create");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
+  /** Хэмжилт: төрлөө сонгоход «эхэлсэн» нэг удаа */
   const started = useRef(false);
+  const hitStart = (t: DraftType) => {
+    if (p.mode !== "create" || started.current) return;
+    started.current = true;
+    trackStart("bichuuleh", t);
+  };
 
   useEffect(() => {
     const d = readWizard<State>(key, base);
@@ -80,6 +91,10 @@ export function DraftWizard(p: Props) {
       setI(at.step);
       setRestored(at.restored);
     }
+    if (draft && (!preset || draft.state.type === preset)) {
+      setResumed(true);
+      started.current = true;
+    } else if (preset) hitStart(preset);
     // Сонгосон төрөл ноорогт орсон тул хаягаас арилгана — эс бөгөөс дахин ачаалахад маягт эхнээсээ эхэлнэ
     // Дараагийн мөчид: Next өөрийн түүхээ бичиж дууссаны дараа, эс бөгөөс буцах товч эвдэрнэ
     const t = preset ? window.setTimeout(() => window.history.replaceState(null, "", window.location.pathname), 0) : undefined;
@@ -99,6 +114,7 @@ export function DraftWizard(p: Props) {
   );
   const idx = Math.min(i, steps.length - 1);
   const step = steps[idx]!;
+  const stat = useFormSteps("bichuuleh", stepId(step), idx, hydrated && p.mode === "create", resumed);
   const def = s.type ? contractDef(s.type) : null;
   const parsed = useMemo(
     () => (step.key === "review" && s.type ? draftInputZ.safeParse({ v: 1, type: s.type, answers: s.answers, situation: s.situation }) : null),
@@ -125,11 +141,12 @@ export function DraftWizard(p: Props) {
   };
   const next = () => {
     const e = stepError(step);
-    if (e) return setError(e);
-    if (p.mode === "create" && !started.current) {
-      started.current = true;
-      sendHit("bichuuleh:start");
+    if (e) {
+      stat.block(stepId(step));
+      return setError(e);
     }
+    // Төрөл ганцхан үед сонгох алхам байхгүй
+    if (s.type) hitStart(s.type);
     // Засварт нэг хариуг өөрчлөөд, шинэ асуулт гараагүй бол шууд хураангуй руу буцна
     const open = steps.findIndex((st, n) => n > idx && stepError(st) !== null);
     go(editing ? (open < 0 ? steps.length - 1 : open) : idx + 1);
@@ -143,6 +160,7 @@ export function DraftWizard(p: Props) {
     for (const [n, st] of steps.entries()) {
       const e = stepError(st);
       if (e) {
+        stat.block(stepId(st));
         go(n);
         setError(e);
         return;
@@ -168,12 +186,17 @@ export function DraftWizard(p: Props) {
       if (!r.ok) throw new Error(res.error ?? "Уучлаарай, илгээж чадсангүй. Дахин оролдоно уу.");
       clearWizard(key);
       if (!revise && res.id && res.token) {
+        if (p.mode === "create") {
+          stat.finish();
+          trackSubmitted("/geree-bichuuleh", "/geree-bichuuleh/*");
+        }
         saveDraft({ id: res.id, token: res.token, type: def!.label, createdAt: new Date().toISOString() });
         location.assign(`/geree-bichuuleh/${res.token}`);
         return;
       }
       revise?.onDone();
     } catch (e) {
+      stat.block("review");
       setError(e instanceof Error ? e.message : "Уучлаарай, алдаа гарлаа. Дахин оролдоно уу.");
     } finally {
       setBusy(false);
@@ -250,6 +273,7 @@ export function DraftWizard(p: Props) {
                 aria-pressed={s.type === c.type}
                 onClick={() => {
                   setS((x) => withDraftType(x, c.type));
+                  hitStart(c.type);
                   go(1);
                 }}
                 className={`rounded-xl border p-4 text-left transition-colors ${s.type === c.type ? "border-ink bg-ink text-surface" : "border-line bg-surface hover:border-ink"}`}

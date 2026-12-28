@@ -5,6 +5,8 @@ import { cookies } from "next/headers";
 export const ADMIN_COOKIE = "ochir_admin";
 /** Урьд зөв нэвтэрсэн төхөөрөмж. Нэвтрүүлэхгүй — зөвхөн өөрийн гэсэн оролдлогын тоотой болгоно (lib/admin/login-limit.ts) */
 export const DEVICE_COOKIE = "ochir_admin_device";
+/** Эзний төхөөрөмж: сайтаа өөрөө үзсэнийг зочлолтод тоолохгүй (app/api/hit). Эрх өгөхгүй, нууц биш */
+export const OWNER_COOKIE = "ochir_own";
 
 function token(password: string): string {
   return createHmac("sha256", password).update("ochir-admin-session-v1").digest("hex");

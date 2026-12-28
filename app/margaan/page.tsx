@@ -6,7 +6,6 @@ import { tg } from "@/data/prices";
 import { getGomdolDeps } from "@/lib/gomdol/deps";
 import { gomdolOpen } from "@/lib/gomdol/service";
 import { complaintTypeParam, type TypeQuery } from "@/lib/home/type-param";
-import { Hit } from "@/components/stats/Hit";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +17,6 @@ export default async function MargaanPage({ searchParams }: { searchParams: Type
   const type = complaintTypeParam((await searchParams).type, "signed");
   return (
     <div className="mx-auto max-w-3xl space-y-8">
-      <Hit k="view:/margaan" />
       <InAppHint type={type} />
       <FormIntro
         title="Гэрээ хийсэн, асуудал гарсан"
