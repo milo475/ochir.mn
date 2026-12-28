@@ -27,6 +27,7 @@ const check: CheckView = {
   context: null,
   createdAt: "2026-12-23T02:00:00.000Z",
   deleteAt: null,
+  inAccount: false,
   message: null,
 };
 const complaint: ComplaintView = {
@@ -49,6 +50,7 @@ const complaint: ComplaintView = {
   createdAt: "2026-12-23T02:00:00.000Z",
   doneAt: null,
   deleteAt: null,
+  inAccount: false,
   message: null,
 };
 const checkHtml = (o: Partial<CheckView>) => renderToStaticMarkup(createElement(CheckPage, { token: "t".repeat(32), initial: { ...check, ...o } }));

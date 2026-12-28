@@ -1,3 +1,4 @@
+import { findDoc, type KeyLookup } from "@/lib/account/keys";
 import { tg } from "@/data/prices";
 import { AiOutputError, spentOf, type BatchMemo, type GereeAi } from "@/lib/geree/ai";
 import {
@@ -25,7 +26,7 @@ import { inForce } from "@/lib/geree/laws/in-force";
 import { PAYMENT_MISMATCH, type StoredFile } from "@/lib/geree/store";
 import { PROBLEM, transcriptProblem, type Problem } from "@/lib/geree/transcript";
 import { segmentTranscript } from "@/lib/geree/verify";
-import { CHECK_ID_RE, TOKEN_RE, hashToken, newCheckId, newToken } from "@/lib/geree/token";
+import { CHECK_ID_RE, hashToken, newCheckId, newToken } from "@/lib/geree/token";
 import type { LawArticleData, TranscriptPage, Usage } from "@/lib/geree/types";
 import { addUsage, ZERO_USAGE as ZERO } from "@/lib/geree/usage";
 import type { WirePaymentIntent, WirePort } from "@/lib/geree/wire";
@@ -78,6 +79,8 @@ export interface GomdolDeps {
   margaanEnabled?: boolean;
   /** Хэмжилт: өдрийн нийлбэр тоо (үүссэн, төлсөн, бичиг гарсан) — туршилт, засвар тоолохгүй */
   stats?: StatsStore;
+  /** Бүртгэлээс нээсэн түр линк (lib/account) */
+  keys?: KeyLookup;
 }
 
 /** Хэмжилтийн түлхүүр: «Гэрээ хийсэн» хаалга → margaan, бусад → gomdol */
@@ -108,6 +111,8 @@ export interface ComplaintView {
   createdAt: string;
   doneAt: string | null;
   deleteAt: string | null;
+  /** Бүртгэлд хадгалагдсан: бэлэн болсон бол өөрөө устгах хүртэл үлдэнэ (deleteAt null) */
+  inAccount: boolean;
   message: string | null;
 }
 
@@ -186,7 +191,8 @@ const canRevise = (c: ComplaintRecord) => c.resubmits < MAX_RESUBMITS && (c.stat
 function toView(c: ComplaintRecord): ComplaintView {
   const deleted = c.status === "DELETED";
   let deleteAt: string | null = null;
-  if (ENDED.includes(c.status) && c.doneAt) deleteAt = new Date(c.doneAt.getTime() + RETENTION_MS).toISOString();
+  const kept = c.status === "DONE" && !!c.accountId;
+  if (!kept && ENDED.includes(c.status) && c.doneAt) deleteAt = new Date(c.doneAt.getTime() + RETENTION_MS).toISOString();
   else if (c.status === "AWAITING_PAYMENT") deleteAt = new Date(c.createdAt.getTime() + UNPAID_TTL_MS).toISOString();
   return {
     id: c.id,
@@ -208,14 +214,12 @@ function toView(c: ComplaintRecord): ComplaintView {
     createdAt: c.createdAt.toISOString(),
     doneAt: c.doneAt?.toISOString() ?? null,
     deleteAt,
+    inAccount: !!c.accountId,
     message: deleted ? null : c.message,
   };
 }
 
-async function findByToken(d: GomdolDeps, token: string): Promise<ComplaintRecord | null> {
-  if (!TOKEN_RE.test(token)) return null;
-  return d.store.getByTokenHash(hashToken(token));
-}
+const findByToken = (d: GomdolDeps, token: string): Promise<ComplaintRecord | null> => findDoc(d.store, d.keys, "gomdol", token);
 
 const isRunnable = (c: ComplaintRecord, now: Date) => RUNNABLE.includes(c.status) && (!c.lockedUntil || c.lockedUntil.getTime() < now.getTime());
 
@@ -227,7 +231,7 @@ const isRunnable = (c: ComplaintRecord, now: Date) => RUNNABLE.includes(c.status
  */
 export async function createComplaint(
   d: GomdolDeps,
-  i: { input: ComplaintInputAny; files?: StoredFile[]; pageCount?: number; transcript?: TranscriptPage[]; test?: boolean },
+  i: { input: ComplaintInputAny; files?: StoredFile[]; pageCount?: number; transcript?: TranscriptPage[]; test?: boolean; accountId?: string | null },
 ): Promise<{ id: string; token: string; priceMnt: number }> {
   const id = newCheckId();
   const token = newToken();
@@ -245,6 +249,7 @@ export async function createComplaint(
     files: door === "signed" ? i.files : undefined,
     transcript: door === "signed" ? (i.transcript ?? null) : null,
     test: !!i.test,
+    accountId: i.accountId,
     status: i.test ? "PAID" : "AWAITING_PAYMENT",
   });
   if (i.test) {
@@ -427,10 +432,14 @@ export async function reuploadComplaint(d: GomdolDeps, token: string, files: Sto
 export async function deleteComplaint(d: GomdolDeps, token: string): Promise<boolean> {
   const c = await findByToken(d, token);
   if (!c) return false;
-  await d.store.deleteFiles(c.id);
-  await d.store.update(c.id, { status: "DELETED", input: null, pendingInput: null, result: null, transcript: null, message: null, error: null, lockedUntil: null });
-  controllers.get(d.store)?.get(c.id)?.abort();
+  await wipeComplaint(d, c.id);
   return true;
+}
+
+export async function wipeComplaint(d: GomdolDeps, id: string): Promise<void> {
+  await d.store.deleteFiles(id);
+  await d.store.update(id, { status: "DELETED", accountId: null, input: null, pendingInput: null, result: null, transcript: null, message: null, error: null, lockedUntil: null });
+  controllers.get(d.store)?.get(id)?.abort();
 }
 
 /**
@@ -732,7 +741,7 @@ export async function cleanup(d: GomdolDeps): Promise<{ expired: number; purged:
     // Төлсөн ч бичгээ аваагүй бол агуулгыг нь амласан хугацаандаа устгана, харин захиалга нь нээлттэй үлдэнэ
     const patch: ComplaintPatch = isOwed(c)
       ? { ...wiped, status: "NEEDS_REVISION", message: INPUT_GONE, error: null, attempts: 0, aiFailures: 0, doneAt: now }
-      : { ...wiped, status: "DELETED", message: null };
+      : { ...wiped, status: "DELETED", accountId: null, message: null };
     if (await d.store.updateIf(c.id, ENDED, patch)) {
       await d.store.deleteFiles(c.id);
       purged += 1;

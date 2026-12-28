@@ -1,3 +1,4 @@
+import { findDoc, type KeyLookup } from "@/lib/account/keys";
 import { tg } from "@/data/prices";
 import { spentOf } from "@/lib/geree/ai";
 import {
@@ -20,7 +21,7 @@ import {
 } from "@/lib/geree/delivery";
 import { inForce } from "@/lib/geree/laws/in-force";
 import { PAYMENT_MISMATCH } from "@/lib/geree/store";
-import { CHECK_ID_RE, TOKEN_RE, hashToken, newCheckId, newToken } from "@/lib/geree/token";
+import { CHECK_ID_RE, hashToken, newCheckId, newToken } from "@/lib/geree/token";
 import type { LawArticleData } from "@/lib/geree/types";
 import { ZERO_USAGE, addUsage } from "@/lib/geree/usage";
 import type { WirePaymentIntent, WirePort } from "@/lib/geree/wire";
@@ -49,6 +50,8 @@ export interface DraftDeps {
   configured: boolean;
   enabled: boolean;
   stats?: StatsStore;
+  /** Бүртгэлээс нээсэн түр линк (lib/account) */
+  keys?: KeyLookup;
 }
 
 export interface DraftView {
@@ -74,6 +77,8 @@ export interface DraftView {
   createdAt: string;
   doneAt: string | null;
   deleteAt: string | null;
+  /** Бүртгэлд хадгалагдсан: бэлэн болсон бол өөрөө устгах хүртэл үлдэнэ (deleteAt null) */
+  inAccount: boolean;
 }
 
 export class DraftError extends Error {
@@ -130,7 +135,8 @@ const canRedraft = (c: DraftRecord) => canEdit(c) && c.resubmits < MAX_RESUBMITS
 function toView(c: DraftRecord): DraftView {
   const deleted = c.status === "DELETED";
   let deleteAt: string | null = null;
-  if (ENDED.includes(c.status) && c.doneAt) deleteAt = new Date(c.doneAt.getTime() + RETENTION_MS).toISOString();
+  const kept = c.status === "DONE" && !!c.accountId;
+  if (!kept && ENDED.includes(c.status) && c.doneAt) deleteAt = new Date(c.doneAt.getTime() + RETENTION_MS).toISOString();
   else if (c.status === "AWAITING_PAYMENT") deleteAt = new Date(c.createdAt.getTime() + DAY).toISOString();
   return {
     id: c.id,
@@ -151,10 +157,11 @@ function toView(c: DraftRecord): DraftView {
     createdAt: c.createdAt.toISOString(),
     doneAt: c.doneAt?.toISOString() ?? null,
     deleteAt,
+    inAccount: !!c.accountId,
   };
 }
 
-const findByToken = async (d: DraftDeps, token: string) => (TOKEN_RE.test(token) ? d.store.getByTokenHash(hashToken(token)) : null);
+const findByToken = (d: DraftDeps, token: string): Promise<DraftRecord | null> => findDoc(d.store, d.keys, "bichuuleh", token);
 const isRunnable = (c: DraftRecord, now: Date) => RUNNABLE.includes(c.status) && (!c.lockedUntil || c.lockedUntil < now);
 const isPayable = (c: DraftRecord) => !c.paidAt && !!c.wirePaymentId && UNPAID.includes(c.status);
 
@@ -164,9 +171,9 @@ async function advance(d: DraftDeps, c: DraftRecord): Promise<DraftRecord> {
   return r;
 }
 
-export async function createDraft(d: DraftDeps, i: { input: DraftInput; test?: boolean }): Promise<{ id: string; token: string; priceMnt: number }> {
+export async function createDraft(d: DraftDeps, i: { input: DraftInput; test?: boolean; accountId?: string | null }): Promise<{ id: string; token: string; priceMnt: number }> {
   const [id, token] = [newCheckId(), newToken()];
-  await d.store.create({ id, tokenHash: hashToken(token), type: i.input.type, priceMnt: d.priceMnt, input: i.input, test: !!i.test, status: i.test ? "PAID" : "AWAITING_PAYMENT" });
+  await d.store.create({ id, tokenHash: hashToken(token), type: i.input.type, priceMnt: d.priceMnt, input: i.input, test: !!i.test, accountId: i.accountId, status: i.test ? "PAID" : "AWAITING_PAYMENT" });
   if (i.test) {
     await d.store.update(id, { paidAt: d.now() });
     kick(d, id);
@@ -303,9 +310,13 @@ const WIPED = { input: null, pendingInput: null, result: null } satisfies DraftP
 export async function deleteDraft(d: DraftDeps, token: string): Promise<boolean> {
   const c = await findByToken(d, token);
   if (!c) return false;
-  await d.store.update(c.id, { ...WIPED, status: "DELETED", message: null, error: null, lockedUntil: null });
-  abort(d, c.id);
+  await wipeDraft(d, c.id);
   return true;
+}
+
+export async function wipeDraft(d: DraftDeps, id: string): Promise<void> {
+  await d.store.update(id, { ...WIPED, status: "DELETED", accountId: null, message: null, error: null, lockedUntil: null });
+  abort(d, id);
 }
 
 /** Админ: линкээ алдсан хүнд шинэ нууц линк; хуучин нь хаагдана, санд hash л үлдэнэ */
@@ -483,7 +494,7 @@ export async function cleanup(d: DraftDeps): Promise<{ expired: number; purged: 
   for (const c of await d.store.listDoneOlderThan(new Date(now.getTime() - RETENTION_MS))) {
     const patch: DraftPatch = isOwed(c)
       ? { ...WIPED, status: "NEEDS_REVISION", message: INPUT_GONE, error: null, attempts: 0, aiFailures: 0, doneAt: now }
-      : { ...WIPED, status: "DELETED", message: null };
+      : { ...WIPED, status: "DELETED", accountId: null, message: null };
     if (await d.store.updateIf(c.id, ENDED, patch)) purged += 1;
   }
   return { expired, purged };

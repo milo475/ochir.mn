@@ -49,7 +49,7 @@ export function DraftPage({ token, initial }: { token: string; initial: DraftVie
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   useEffect(() => {
-    if (initial.status !== "DELETED") saveDraft({ id: initial.id, token, type: initial.typeLabel, createdAt: initial.createdAt });
+    if (initial.status !== "DELETED" && !initial.inAccount) saveDraft({ id: initial.id, token, type: initial.typeLabel, createdAt: initial.createdAt });
   }, [initial, token]);
 
   const refresh = useCallback(async () => {
@@ -135,7 +135,7 @@ export function DraftPage({ token, initial }: { token: string; initial: DraftVie
           ))}
         </ol>
       )}
-      {!gone && <SaveLink what="Бичиг" />}
+      {!gone && <SaveLink what="Бичиг" inAccount={v.inAccount} />}
 
       {v.status === "AWAITING_PAYMENT" && (
         <section className="card space-y-4 p-5 sm:p-6">
@@ -208,7 +208,7 @@ export function DraftPage({ token, initial }: { token: string; initial: DraftVie
           />
         </section>
       )}
-      {contract && !editing && <Contract token={token} input={contract} result={v.result} redraft={v.redraftAvailable} date={v.doneAt ?? v.createdAt} onEdit={v.editable && v.status === "DONE" ? () => setEditing(true) : null} />}
+      {contract && !editing && <Contract id={v.id} token={token} input={contract} result={v.result} redraft={v.redraftAvailable} date={v.doneAt ?? v.createdAt} onEdit={v.editable && v.status === "DONE" ? () => setEditing(true) : null} />}
 
       {v.status === "EXPIRED" && (
         <section className="card space-y-3 p-5 sm:p-6">
@@ -284,12 +284,12 @@ function List({ title, note, children }: { title: string; note?: string; childre
   );
 }
 
-function Contract({ token, input, result, redraft, date, onEdit }: { token: string; input: DraftInput; result: DraftResult | null; redraft: boolean; date: string; onEdit: (() => void) | null }) {
+function Contract({ id, token, input, result, redraft, date, onEdit }: { id: string; token: string; input: DraftInput; result: DraftResult | null; redraft: boolean; date: string; onEdit: (() => void) | null }) {
   const [details, setDetails] = useState<Details>(EMPTY_DETAILS);
-  useEffect(() => setDetails(loadDetails(token)), [token]);
+  useEffect(() => setDetails(loadDetails(id, token)), [id, token]);
   const change = (d: Details) => {
     setDetails(d);
-    saveDetails(token, d);
+    saveDetails(id, d);
   };
   const def = contractDef(input.type);
   const m = useMemo(() => buildContract(input, result?.clauses ?? [], details), [input, result, details]);

@@ -15,7 +15,7 @@ export const metadata: Metadata = {
   title: "Гэрээний нэг заалтаа үнэгүй шалгуулах",
   description,
   alternates: { canonical: "/zaalt" },
-  openGraph: { title: "Гэрээний нэг заалтаа үнэгүй шалгуулах | Ochir", description, url: "/zaalt" },
+  openGraph: { title: "Гэрээний нэг заалтаа үнэгүй шалгуулах | Эрх", description, url: "/zaalt" },
 };
 
 export default async function ClausePage({ searchParams }: { searchParams: TypeQuery }) {

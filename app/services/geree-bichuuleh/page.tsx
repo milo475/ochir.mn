@@ -1,3 +1,4 @@
+import { keepNote } from "@/lib/account/config";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -25,7 +26,7 @@ export function generateMetadata(): Metadata {
     title,
     description,
     alternates: { canonical: "/services/geree-bichuuleh" },
-    openGraph: { title: `${title} | Ochir`, description, url: "/services/geree-bichuuleh", images: [{ url: "/services/geree-bichuuleh/og", width: 1200, height: 630, alt: "Ochir — Гэрээ бичүүлэх" }] },
+    openGraph: { title: `${title} | Эрх`, description, url: "/services/geree-bichuuleh", images: [{ url: "/services/geree-bichuuleh/og", width: 1200, height: 630, alt: "Эрх — Гэрээ бичүүлэх" }] },
   };
 }
 
@@ -205,7 +206,7 @@ export default function DraftServicePage() {
             </ul>
             <h2 className="mt-10 text-xl font-bold">Таны мэдээлэл</h2>
             <p className="mt-3 text-[15px] leading-relaxed text-text">
-              Хариулт, гэрээний нөхцөл манай серверт хадгалагдаж, 30 хоногийн дараа өөрөө устна. Хүссэн үедээ «Одоо устгах» дарж болно. AI боловсруулалтыг Anthropic
+              Хариулт, гэрээний нөхцөл манай серверт хадгалагдаж, 30 хоногийн дараа өөрөө устна. Хүссэн үедээ «Одоо устгах» дарж болно.{keepNote()} AI боловсруулалтыг Anthropic
               (Claude) хийдэг; тэд API-аар ирсэн мэдээллийг загвар сургахад ашигладаггүй.{" "}
               <Link href="/privacy#geree-bichuuleh" className="link">
                 Нууцлал

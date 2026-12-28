@@ -55,6 +55,7 @@ function toRecord(c: ContractCheck): CheckRecord {
     resubmits: c.resubmits,
     deliveredAt: c.deliveredAt,
     refundedAt: c.refundedAt,
+    accountId: c.accountId,
   };
 }
 
@@ -79,6 +80,7 @@ function storeFor(prisma: PrismaClient): GereeStore {
           pageCount: i.pageCount,
           priceMnt: i.priceMnt,
           test: i.test ?? false,
+          accountId: i.accountId ?? null,
           context: i.context ? (i.context as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
           transcript: i.transcript ? (i.transcript as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
           files: {
@@ -143,8 +145,12 @@ function storeFor(prisma: PrismaClient): GereeStore {
       return rows.map(toRecord);
     },
     async listDoneOlderThan(t) {
-      const rows = await prisma.contractCheck.findMany({ where: { OR: [{ status: { in: ["DONE", "FAILED"] }, doneAt: { lt: t } }, { status: "NEEDS_REUPLOAD", updatedAt: { lt: t } }] }, take: 200 });
+      const rows = await prisma.contractCheck.findMany({ where: { NOT: { status: "DONE", accountId: { not: null } }, OR: [{ status: { in: ["DONE", "FAILED"] }, doneAt: { lt: t } }, { status: "NEEDS_REUPLOAD", updatedAt: { lt: t } }] }, take: 200 });
       return rows.map(toRecord);
+    },
+    async listByAccount(accountId, limit) {
+      const rows = await prisma.contractCheck.findMany({ where: { accountId, status: { notIn: ["EXPIRED", "DELETED"] } }, orderBy: { createdAt: "desc" }, take: limit, omit: { transcript: true, report: true, context: true } });
+      return rows.map((r) => toRecord({ ...r, transcript: null, report: null, context: null } as ContractCheck));
     },
     async listRecent(limit) {
       const rows = await prisma.contractCheck.findMany({
@@ -229,6 +235,10 @@ function storeFor(prisma: PrismaClient): GereeStore {
         }),
       );
     },
+    async articleTitles() {
+      const rows = await prisma.lawArticle.findMany({ select: { id: true, lawCode: true, title: true } });
+      return rows.map((r) => ({ ...r, lawCode: r.lawCode as LawCode }));
+    },
     async articles(ids) {
       if (!ids.length) return [];
       const rows = await prisma.lawArticle.findMany({ where: { id: { in: ids } } });
@@ -282,6 +292,7 @@ export function prismaStore(source: PrismaClient | (() => Promise<PrismaClient>)
     deleteFiles: m("deleteFiles"),
     listUnpaidOlderThan: m("listUnpaidOlderThan"),
     listDoneOlderThan: m("listDoneOlderThan"),
+    listByAccount: m("listByAccount"),
     listRecent: m("listRecent"),
     listRunnable: m("listRunnable"),
     listPayable: m("listPayable"),
@@ -289,6 +300,7 @@ export function prismaStore(source: PrismaClient | (() => Promise<PrismaClient>)
     listPaid: m("listPaid"),
     replaceLaw: m("replaceLaw"),
     lawSources: m("lawSources"),
+    articleTitles: m("articleTitles"),
     articles: m("articles"),
     recordLawError: m("recordLawError"),
   };

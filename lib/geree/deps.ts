@@ -11,6 +11,7 @@ import { seedDevLibrary } from "@/lib/geree/dev-seed";
 import { memoryStore } from "@/lib/geree/store-memory";
 import { prismaStore } from "@/lib/geree/store-prisma";
 import { fakeWire, wireClient, type WirePort } from "@/lib/geree/wire";
+import { docKeys } from "@/lib/account/store-deps";
 import { getStats } from "@/lib/stats/deps";
 
 /**
@@ -75,6 +76,7 @@ export function getDeps(): GereeDeps {
     configured: (c.ai === "fake" || !!c.anthropicKey) && (c.wire === "fake" || !!c.wireKey),
     fetchHtml: c.store === "memory" ? undefined : fetchLegalinfo,
     stats: getStats(),
+    keys: docKeys,
   };
   return g.__gereeDeps;
 }

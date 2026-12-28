@@ -1,4 +1,3 @@
-import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import MyDocsPage, { metadata } from "@/app/minii-bichig/page";
@@ -37,10 +36,10 @@ describe("Миний бичгүүд", () => {
     expect(allSaved()).toEqual([]);
   });
 
-  it("цэснээс олдоно; хувийн хуудас тул хайлтад орохгүй", () => {
+  it("цэснээс олдоно; хувийн хуудас тул хайлтад орохгүй", async () => {
     expect(mainNav(false).map((n) => n.href)).toContain("/minii-bichig");
     expect(metadata.robots).toMatchObject({ index: false });
     expect(metadata.referrer).toBe("no-referrer");
-    expect(renderToStaticMarkup(createElement(MyDocsPage))).toMatch(/<h1[^>]*>Миний бичгүүд<\/h1>/);
+    expect(renderToStaticMarkup(await MyDocsPage({ searchParams: Promise.resolve({}) }))).toMatch(/<h1[^>]*>Миний бичгүүд<\/h1>/);
   });
 });

@@ -18,6 +18,8 @@ interface ModelPrice {
 /** $ / сая токен. cacheWrite — 5 минутын кэш (кодод зөвхөн үүнийг хэрэглэдэг) */
 const OPUS: ModelPrice = { input: 4, output: 20, cacheWrite: 5, cacheRead: 0.2 };
 const SONNET: ModelPrice = { input: 2, output: 10, cacheWrite: 2.5, cacheRead: 0.1 };
+/** 100 мянга хүртэл токентой хүсэлтэд; AI чатын сонголт үүнээс хэтрэхгүй. Үнэ — 2026-12-28 */
+const HAIKU: ModelPrice = { input: 0.1, output: 0.5, cacheWrite: 0.125, cacheRead: 0.01 };
 /** Нөөц загварууд (lib/geree/ai.ts → FALLBACK_MODELS) */
 const OPUS_PREV: ModelPrice = { input: 5, output: 25, cacheWrite: 6.25, cacheRead: 0.5 };
 const PRICES = new Map<string, ModelPrice>([
@@ -27,6 +29,7 @@ const PRICES = new Map<string, ModelPrice>([
   ["claude-opus-5-6", OPUS],
   ["claude-sonnet-5-5", SONNET],
   ["claude-sonnet-5-6", SONNET],
+  ["claude-haiku-5-5", HAIKU],
 ]);
 
 const MTOK = 1_000_000;

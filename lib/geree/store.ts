@@ -44,6 +44,8 @@ export interface CheckRecord {
   /** Бичиг анх гарсан үе */
   deliveredAt: Date | null;
   refundedAt: Date | null;
+  /** Бүртгэлтэй хүний бичиг бол Account.id: бэлэн болсон нь 30 хоногт устахгүй. Устгахад null */
+  accountId: string | null;
 }
 
 /** `error`: мөнгө орсон ч захиалгын дүн, дугаартай таараагүй — эзэн шалгана */
@@ -77,6 +79,7 @@ export interface CreateCheckInput {
   pageCount: number;
   files: StoredFile[];
   context?: CheckContext | null;
+  accountId?: string | null;
   /** Админ туршилт: гэрээний текстийг шууд (уншилтгүй) */
   transcript?: TranscriptPage[] | null;
   test?: boolean;
@@ -92,6 +95,8 @@ export interface PaidRow {
   refundedAt: Date | null;
   test: boolean;
 }
+
+export type ArticleTitle = Pick<LawArticleData, "id" | "lawCode" | "title">;
 
 export interface GereeStore {
   createCheck(i: CreateCheckInput): Promise<CheckRecord>;
@@ -114,8 +119,10 @@ export interface GereeStore {
   replaceFiles(id: string, files: StoredFile[]): Promise<void>;
   deleteFiles(id: string): Promise<void>;
   listUnpaidOlderThan(t: Date): Promise<CheckRecord[]>;
-  /** DONE, FAILED (doneAt < t) эсвэл NEEDS_REUPLOAD (updatedAt < t) — 30 хоногийн дараа агуулгыг устгана */
+  /** DONE, FAILED (doneAt < t) эсвэл NEEDS_REUPLOAD (updatedAt < t) — 30 хоногийн дараа агуулгыг устгана. Бүртгэлтэй хүний DONE ороогүй */
   listDoneOlderThan(t: Date): Promise<CheckRecord[]>;
+  /** Бүртгэлийн бичгүүд, шинэ нь эхэндээ. Төлөөгүй хаагдсан, устгасан нь ороогүй. Агуулгагүй */
+  listByAccount(accountId: string, limit: number): Promise<CheckRecord[]>;
   /** Админд — transcript/report-гүй */
   listRecent(limit: number): Promise<CheckRecord[]>;
   /** Дуусаагүй, хэн ч ажиллуулаагүй байгаа (lease чөлөөтэй) захиалгууд, хуучин нь эхэндээ */
@@ -129,5 +136,7 @@ export interface GereeStore {
   replaceLaw(code: LawCode, meta: { title: string; url: string; syncedAt: Date }, articles: LawArticleData[]): Promise<void>;
   lawSources(): Promise<LawSourceRecord[]>;
   articles(ids: string[]): Promise<LawArticleData[]>;
+  /** Бүх зүйлийн дугаар, гарчиг (AI чат хамаатайг нь сонгоно) */
+  articleTitles(): Promise<ArticleTitle[]>;
   recordLawError(code: LawCode, error: string, at: Date): Promise<void>;
 }

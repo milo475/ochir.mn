@@ -1,3 +1,4 @@
+import { currentAccount } from "@/lib/account/deps";
 import { getDeps } from "@/lib/geree/deps";
 import { createCheck, gereeOpen } from "@/lib/geree/service";
 import { checkContextZ } from "@/lib/geree/context";
@@ -50,7 +51,7 @@ export async function POST(req: Request) {
   if (!up.ok) return json({ error: up.error }, up.status);
 
   try {
-    const { id, token, priceMnt, pageCount } = await createCheck(d, { type, files: up.files, context: ctx.data });
+    const { id, token, priceMnt, pageCount } = await createCheck(d, { accountId: (await currentAccount(req.headers))?.id, type, files: up.files, context: ctx.data });
     if (created.size > 5000) created.clear();
     created.set(ip, [...recent(ip, now), now]);
     // Үнийг сервер тогтооно — хөтөч товчин дээрх үнээ үүнтэй тулгаж байж төлбөр рүү шилжинэ

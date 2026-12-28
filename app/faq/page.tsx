@@ -12,7 +12,7 @@ export function generateMetadata(): Metadata {
     title: "Асуулт, хариулт",
     description,
     alternates: { canonical: "/faq" },
-    openGraph: { title: "Асуулт, хариулт | Ochir", description, url: "/faq" },
+    openGraph: { title: "Асуулт, хариулт | Эрх", description, url: "/faq" },
   };
 }
 

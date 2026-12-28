@@ -3,6 +3,7 @@ import { Inter } from "next/font/google";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { Hit } from "@/components/stats/Hit";
+import { chatConfig } from "@/lib/chat/config";
 import { draftConfig } from "@/lib/bichuuleh/config";
 import { SITE_NAME, SITE_URL, siteDescription } from "@/lib/site";
 import "./globals.css";
@@ -25,8 +26,8 @@ export function generateMetadata(): Metadata {
   return {
     metadataBase: new URL(SITE_URL),
     title: {
-      default: enabled ? "Ochir — Гэрээ шалгах, гэрээ бичүүлэх, гомдол бичих" : "Ochir — Гэрээ шалгах, гомдол бичих",
-      template: "%s | Ochir",
+      default: enabled ? "Эрх — Гэрээ шалгах, гэрээ бичүүлэх, гомдол бичих" : "Эрх — Гэрээ шалгах, гомдол бичих",
+      template: "%s | Эрх",
     },
     description,
     applicationName: SITE_NAME,
@@ -36,7 +37,7 @@ export function generateMetadata(): Metadata {
       locale: "mn_MN",
       siteName: SITE_NAME,
       url: "/",
-      title: enabled ? "Гэрээ бичиж, шалгаж, гомдол бичиж өгье | Ochir" : "Гэрээг тань шалгаж, гомдол бичиж өгье | Ochir",
+      title: enabled ? "Гэрээ бичиж, шалгаж, гомдол бичиж өгье | Эрх" : "Гэрээг тань шалгаж, гомдол бичиж өгье | Эрх",
       description,
     },
     twitter: { card: "summary_large_image" },
@@ -60,6 +61,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   const { enabled } = draftConfig();
+  const { enabled: chat } = chatConfig();
   return (
     <html lang="mn" className={inter.variable} data-scroll-behavior="smooth">
       <body className="min-h-dvh font-sans">
@@ -69,9 +71,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         >
           Үндсэн агуулга руу шилжих
         </a>
-        <Header drafting={enabled} />
+        <Header drafting={enabled} chat={chat} />
         <main id="main">{children}</main>
-        <Footer drafting={enabled} />
+        <Footer drafting={enabled} chat={chat} />
         <Hit />
       </body>
     </html>

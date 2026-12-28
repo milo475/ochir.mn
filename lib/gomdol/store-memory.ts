@@ -48,6 +48,7 @@ export function memoryGomdolStore(clock: () => Date = () => new Date()): GomdolS
         deliveredAt: null,
         refundedAt: null,
         pendingInput: null,
+        accountId: i.accountId ?? null,
       };
       rows.set(i.id, rec);
       files.set(i.id, copy(i.files ?? []));
@@ -92,7 +93,14 @@ export function memoryGomdolStore(clock: () => Date = () => new Date()): GomdolS
       return [...rows.values()].filter((c) => c.status === "AWAITING_PAYMENT" && c.createdAt < t).map(copy);
     },
     async listDoneOlderThan(t) {
-      return [...rows.values()].filter((c) => ENDED.has(c.status) && (c.doneAt ?? c.updatedAt) < t).map(copy);
+      return [...rows.values()].filter((c) => ENDED.has(c.status) && !(c.accountId && c.status === "DONE") && (c.doneAt ?? c.updatedAt) < t).map(copy);
+    },
+    async listByAccount(accountId, limit) {
+      return [...rows.values()]
+        .filter((c) => c.accountId === accountId && c.status !== "EXPIRED" && c.status !== "DELETED")
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+        .slice(0, limit)
+        .map((c) => ({ ...copy(c), input: null, pendingInput: null, result: null, transcript: null }));
     },
     async listRecent(limit) {
       return [...rows.values()]

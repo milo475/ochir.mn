@@ -18,9 +18,11 @@ const services = (drafting: boolean): NavLink[] => [
   { href: "/services/gomdol", label: "Гомдол бичих", hint: "Асуудал гарсны дараа" },
 ];
 
-export const mainNav = (drafting: boolean): NavLink[] => [
+/** `chat` — «AI-аас асуух» нээлттэй эсэх (CHAT_ENABLED) */
+export const mainNav = (drafting: boolean, chat = false): NavLink[] => [
   { href: "/", label: "Нүүр" },
   ...services(drafting),
+  ...(chat ? [{ href: "/chat", label: "AI-аас асуух", hint: "Хуулийн асуултдаа үнэгүй хариу авах" }] : []),
   { href: "/minii-bichig", label: "Миний бичгүүд" },
   { href: "/faq", label: "Асуулт" },
 ];

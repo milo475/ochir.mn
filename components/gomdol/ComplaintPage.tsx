@@ -61,7 +61,7 @@ export function ComplaintPage({ token, initial }: { token: string; initial: Comp
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   useEffect(() => {
-    if (initial.status !== "DELETED") saveComplaint({ id: initial.id, token, type: initial.typeLabel, createdAt: initial.createdAt });
+    if (initial.status !== "DELETED" && !initial.inAccount) saveComplaint({ id: initial.id, token, type: initial.typeLabel, createdAt: initial.createdAt });
   }, [initial, token]);
 
   // Засварын маягтад бичээд хуудсаа шинэчилсэн бол маягтыг нээлттэй үлдээнэ (ноорог нь сэргээгдэнэ)
@@ -155,7 +155,7 @@ export function ComplaintPage({ token, initial }: { token: string; initial: Comp
       </div>
       {!["EXPIRED", "DELETED", "FAILED"].includes(v.status) && <Progress status={v.status} />}
       {/* Устсан, хугацаа нь дууссан бичгийн линк хэрэггүй */}
-      {v.status !== "DELETED" && v.status !== "EXPIRED" && <SaveLink what="Бичиг" />}
+      {v.status !== "DELETED" && v.status !== "EXPIRED" && <SaveLink what="Бичиг" inAccount={v.inAccount} />}
 
       {v.status === "AWAITING_PAYMENT" && (
         <section className="card space-y-4 p-5 sm:p-6">

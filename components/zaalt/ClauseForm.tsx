@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { CopyButton } from "@/components/geree/CopyButton";
+import { LawCards } from "@/components/LawCards";
 import { tg } from "@/data/prices";
-import { lawHeading } from "@/lib/geree/mn";
 import { CONTRACT_TYPE_LABEL, CONTRACT_TYPES, type ContractType } from "@/lib/geree/types";
 import type { ClauseAnswer } from "@/lib/zaalt/clause";
 
@@ -34,20 +34,7 @@ export function ClauseResult({ a, type, fromMnt, left }: { a: ClauseAnswer; type
         )}
         <p className="mt-2 text-[16px] leading-relaxed">{a.explanation}</p>
       </div>
-      {a.law.map((l) => (
-        <div key={`${l.articleId}-${l.paragraphs[0]?.num}`} className="rounded-xl border border-line bg-bg p-4 text-[15px] leading-relaxed">
-          <p className="font-bold text-ink">{lawHeading(l)}</p>
-          {l.paragraphs.map((p, i) => (
-            <p key={i} className="mt-1">
-              {p.num && <b>{p.num}. </b>}
-              {p.text}
-            </p>
-          ))}
-          <a href={l.sourceUrl} target="_blank" rel="noopener noreferrer" className="link mt-1 inline-block py-1 text-[14px]">
-            legalinfo.mn дээр харах
-          </a>
-        </div>
-      ))}
+      <LawCards law={a.law} />
       {a.recommendation && (
         <div>
           <h3 className="text-[15px] font-bold text-ink">Юу хийх вэ?</h3>

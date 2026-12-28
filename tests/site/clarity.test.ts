@@ -127,13 +127,13 @@ describe("асуудлын төрлийн жагсаалт", () => {
   });
 });
 
-describe("брэндийн нэр (2026-12-23: SERVICE → OCHIR SERVICE)", () => {
-  it.each([["толгой", createElement(Header, { drafting: false })], ["админы лого", createElement(Logo)]] as const)("%s: OCHIR SERVICE", (_n, el) => {
-    expect(text(html(el))).toContain("OCHIR SERVICE");
+describe("брэндийн нэр (2026-12-28: OCHIR SERVICE → ЭРХ)", () => {
+  it.each([["толгой", createElement(Header, { drafting: false, chat: true })], ["админы лого", createElement(Logo)]] as const)("%s: ЭРХ", (_n, el) => {
+    expect(text(html(el))).toContain("ЭРХ");
   });
 
   it("толгойн холбоосыг дэлгэц уншигч нэрээр нь уншина", () => {
-    expect(html(createElement(Header, { drafting: false }))).toContain('aria-label="Ochir Service нүүр хуудас"');
+    expect(html(createElement(Header, { drafting: false, chat: true }))).toContain('aria-label="Эрх, нүүр хуудас"');
   });
 });
 

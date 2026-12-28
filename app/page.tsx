@@ -12,9 +12,11 @@ import { draftConfig } from "@/lib/bichuuleh/config";
 import { gereeConfig } from "@/lib/geree/config";
 import { tierLabels } from "@/lib/geree/price";
 import { gomdolConfig } from "@/lib/gomdol/config";
+import { keepNote } from "@/lib/account/config";
+import { chatConfig, PER_GUEST } from "@/lib/chat/config";
 import { clauseConfig } from "@/lib/zaalt/config";
 import { DOOR_CHOICES, restOf, type ChoiceDoor } from "@/lib/home/choices";
-import { SITE_NAME, SITE_URL, phone, phoneHref } from "@/lib/site";
+import { OLD_NAME, SITE_NAME, SITE_URL, phone, phoneHref } from "@/lib/site";
 
 // Үнэ, «Гэрээ бичүүлэх» нээлттэй эсэх env-ээс (gereeConfig, gomdolConfig, draftConfig) ажиллах үед уншигдана
 export const dynamic = "force-dynamic";
@@ -49,7 +51,7 @@ const facts = (drafting: boolean) => [
   { t: "Бичгийг хуульч биш, AI бэлддэг", d: `Тиймээс загвар, мэдээлэл гэж үзээрэй. Хуулийн зөвлөгөөг орлохгүй тул чухал шийдвэр гаргахаасаа өмнө хуульчаас асуугаарай.${drafting ? " «Гэрээ бичүүлэх»-ийн үндсэн заалтыг AI биш, бид урьдчилан бичсэн. Гэхдээ энэ нь ч бас загвар." : ""}` },
   { t: "Гомдлоо нэг удаа үнэгүй дахин бичүүлнэ", d: "Бичгүүд бэлэн болсны дараа хариултаа засаж, эсвэл AI-ийн нэмэлт асуултад хариулаад дахин бичүүлж болно." },
   ...(drafting ? [{ t: "Бичүүлсэн гэрээгээ үнэгүй засаж болно", d: "Гэрээ бичүүлсэн бол дүн, хугацаа, сонголтоо 30 хоногийн турш хэдэн ч удаа өөрөө засаж болно. Нэмэлт тохиролцоогоо AI-аар нэг удаа үнэгүй дахин найруулуулж болно." }] : []),
-  { t: "Бичгүүд тань 30 хоногийн дараа устна", d: "Зөвхөн танд өгсөн нууц линкээр нээгдэнэ. Хүссэн үедээ «Одоо устгах» дарж болно." },
+  { t: "Бичгүүд тань 30 хоногийн дараа устна", d: `Зөвхөн танд өгсөн нууц линкээр нээгдэнэ. Хүссэн үедээ «Одоо устгах» дарж болно.${keepNote()}` },
   { t: "Бичиг гарахгүй бол мөнгийг тань буцаана", d: "Зураг уншигдахгүй, мэдээлэл дутуу бол үнэгүй дахин илгээж болно. Тэгээд ч бичиг гарахгүй бол бидэнд хэлээрэй, төлбөрийг тань буцаана. Бэлэн болсон бичгийн төлбөрийг буцаадаггүй." },
 ];
 
@@ -111,10 +113,12 @@ export default function HomePage() {
   const c = gomdolConfig();
   const { enabled: drafting, priceMnt: draftMnt } = draftConfig();
   const { enabled: clause } = clauseConfig();
+  const { enabled: chat } = chatConfig();
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "LocalBusiness",
     name: SITE_NAME,
+    alternateName: OLD_NAME,
     url: SITE_URL,
     areaServed: "Монгол Улс",
     description:
@@ -232,7 +236,7 @@ export default function HomePage() {
                 Жишээ бичиг үзэх
               </a>
             </p>
-            <p className="text-[14px] leading-snug text-muted">Бүртгэл хэрэггүй. AI-ийн бэлдсэн загвар, хуулийн зөвлөгөө биш.</p>
+            <p className="text-[14px] leading-snug text-muted">Бүртгүүлэх шаардлагагүй. AI-ийн бэлдсэн загвар, хуулийн зөвлөгөө биш.</p>
           </div>
           <FinePrint crop />
         </div>
@@ -260,6 +264,11 @@ export default function HomePage() {
         </div>
         <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-4">
           <DoorChooser drafting={drafting} />
+          {chat && (
+            <Link href="/chat" className="link inline-block py-2 text-[15px]">
+              Хуулийн асуултаа AI-аас үнэгүй асуух (өдөрт {PER_GUEST})
+            </Link>
+          )}
           <Link href="/minii-bichig" className="link inline-block py-2 text-[15px]">
             Өмнө захиалсан бичгээ нээх
           </Link>

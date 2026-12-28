@@ -4,9 +4,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { InstagramIcon, MessengerIcon } from "./SocialIcons";
 import { isActive, mainNav, serviceLinks } from "@/lib/nav";
-import { instagramDmUrl, instagramHandle, messengerUrl, phone, phoneHref } from "@/lib/site";
+import { instagramDmUrl, instagramHandle, messengerUrl, phone, phoneHref, SITE_NAME } from "@/lib/site";
 
-export function Footer({ drafting }: { drafting: boolean }) {
+export function Footer({ drafting, chat }: { drafting: boolean; chat: boolean }) {
   const pathname = usePathname();
   const services = serviceLinks(drafting);
   if (pathname?.startsWith("/admin") || pathname === "/huulch") return null;
@@ -28,7 +28,7 @@ export function Footer({ drafting }: { drafting: boolean }) {
         <div>
           <p className="text-sm font-semibold text-ink">Цэс</p>
           <ul className="mt-3 space-y-2 text-sm text-text">
-            {mainNav(drafting)
+            {mainNav(drafting, chat)
               .filter((n) => !services.some((l) => l.href === n.href))
               .map((n) => (
                 <li key={n.href}>
@@ -72,7 +72,7 @@ export function Footer({ drafting }: { drafting: boolean }) {
           </ul>
         </div>
       </div>
-      <div className="container-page border-t border-line py-4 text-xs text-muted sm:py-5">© {new Date().getFullYear()} Ochir</div>
+      <div className="container-page border-t border-line py-4 text-xs text-muted sm:py-5">© {new Date().getFullYear()} {SITE_NAME}</div>
     </footer>
   );
 }

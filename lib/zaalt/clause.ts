@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { AnthropicLike, JsonCall } from "@/lib/geree/ai";
 import { articleBlocks, lawRefSchema, lawRefZ, SERVICE_BASIS } from "@/lib/geree/prompts";
 import { CONTRACT_TYPE_LABEL, type ContractType, type LawArticleData, type Usage, type VerifiedLawRef } from "@/lib/geree/types";
-import { LAW_WORDS, verifyLawRefs, withSubParagraphs } from "@/lib/geree/verify";
+import { verifyLawRefs, withoutLawTalk, withSubParagraphs } from "@/lib/geree/verify";
 
 /** Гэрээний НЭГ заалтыг шалгах: AI нэг дуудлага, хуулийн ишлэлийг программ тулгана. Юу ч хадгалахгүй */
 
@@ -61,7 +61,7 @@ Rules - follow all of them:
 
 /** Регистрийн дугаар AI руу явахгүй */
 export const maskIds = (s: string) => s.replace(/(?<!\p{L})[А-ЯӨҮЁ]{2}\s?\d{8}(?!\d)/giu, "[регистр]");
-const safe = (s: string) => s.replace(/</g, "‹").replace(/>/g, "›");
+export const safe = (s: string) => s.replace(/</g, "‹").replace(/>/g, "›");
 
 export interface ClauseAi {
   check(i: { type: ContractType; text: string; articles: LawArticleData[]; signal?: AbortSignal }): Promise<{ raw: z.output<typeof clauseZ>; usage: Usage }>;
@@ -87,14 +87,6 @@ export function clauseAi(call: JsonCall): ClauseAi {
   };
 }
 export type { AnthropicLike };
-
-/** Хуулийн ишлэл баталгаажаагүй бол хууль дурдсан өгүүлбэрийг хасна (бүтэн тайланд 2 дахь AI хийдэг ажил) */
-const withoutLawTalk = (s: string) =>
-  s
-    .split(/(?<=[.!?])\s+/)
-    .filter((x) => !LAW_WORDS.test(x))
-    .join(" ")
-    .trim();
 
 /** null — заалт биш, эсвэл шалгалтын дараа хэлэх зүйл үлдсэнгүй */
 export function verifyClause(raw: z.output<typeof clauseZ>, articles: LawArticleData[]): ClauseAnswer | null {

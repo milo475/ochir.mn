@@ -34,6 +34,8 @@ export interface DraftRecord {
   doneAt: Date | null;
   deliveredAt: Date | null;
   refundedAt: Date | null;
+  /** Бүртгэлтэй хүний бичиг бол Account.id: бэлэн болсон нь 30 хоногт устахгүй. Устгахад null */
+  accountId: string | null;
 }
 
 export type DraftPatch = Partial<Omit<DraftRecord, "id" | "tokenHash" | "createdAt" | "updatedAt">>;
@@ -46,6 +48,7 @@ export interface CreateDraftInput {
   input: DraftInput;
   test: boolean;
   status: DraftStatus;
+  accountId?: string | null;
 }
 
 export interface DraftStore {
@@ -60,7 +63,10 @@ export interface DraftStore {
   /** Атомаар «түрээслэх»: lease чөлөөтэй үед төлөвийг `to`, attempts += 1 */
   claim(id: string, from: DraftStatus[], to: DraftStatus, leaseMs: number, now: Date): Promise<DraftRecord | null>;
   listUnpaidOlderThan(t: Date): Promise<DraftRecord[]>;
+  /** Бүртгэлтэй хүний DONE ороогүй */
   listDoneOlderThan(t: Date): Promise<DraftRecord[]>;
+  /** Бүртгэлийн бичгүүд, шинэ нь эхэндээ. Төлөөгүй хаагдсан, устгасан нь ороогүй. Агуулгагүй */
+  listByAccount(accountId: string, limit: number): Promise<DraftRecord[]>;
   /** Доорх жагсаалтууд input/result-гүй */
   listRecent(limit: number): Promise<DraftRecord[]>;
   listRunnable(from: DraftStatus[], now: Date, limit: number): Promise<DraftRecord[]>;

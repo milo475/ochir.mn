@@ -15,6 +15,7 @@ export const STAT_PAGES = [
   "/services/geree-bichuuleh",
   "/geree-bichuuleh",
   "/zaalt",
+  "/chat",
   "/faq",
   "/minii-bichig",
   "/terms",
@@ -62,6 +63,10 @@ export type StatKey =
   | "zaalt:asked"
   | "zaalt:done"
   | "zaalt:full"
+  /** AI чат: мөн адил */
+  | "chat:asked"
+  | "chat:done"
+  | "chat:full"
   /** Хязгаарт тулж тоологдоогүй хаягийн тоо (хаяг нь хадгалагдахгүй) */
   | "drop:limit";
 

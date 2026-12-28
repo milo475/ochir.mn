@@ -15,7 +15,7 @@ import { pageLink, shareLink } from "@/lib/share-link";
 /** Маягтаас төлбөр хүртэлх зам (2026-12-25): линк хадгалах, нөхцөл унших, төлөх товчны доорх баталгаа */
 
 const text = (html: string) => html.replace(/<!-- -->/g, "").replace(/<[^>]+>/g, "");
-const common = { id: "a", orderNo: "A-1", priceMnt: 15000, pageCount: 1, reuploadAvailable: true, delayed: false, refunded: false, createdAt: "2026-12-25T00:00:00Z", deleteAt: null, message: null };
+const common = { id: "a", orderNo: "A-1", priceMnt: 15000, pageCount: 1, reuploadAvailable: true, delayed: false, refunded: false, createdAt: "2026-12-25T00:00:00Z", deleteAt: null, inAccount: false, message: null };
 
 const check = (status: CheckStatus) =>
   renderToStaticMarkup(

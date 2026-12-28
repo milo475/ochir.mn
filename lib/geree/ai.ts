@@ -130,7 +130,7 @@ export interface JsonCallArgs<S extends z.ZodTypeAny> {
   schema: object;
   zod: S;
   maxTokens: number;
-  effort: "medium" | "high";
+  effort: "low" | "medium" | "high";
   check?: (v: z.output<S>) => string | null;
   signal?: AbortSignal;
 }

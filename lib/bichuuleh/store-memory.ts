@@ -32,6 +32,7 @@ export function memoryDraftStore(clock: () => Date = () => new Date()): DraftSto
         doneAt: null,
         deliveredAt: null,
         refundedAt: null,
+        accountId: i.accountId ?? null,
       };
       rows.set(i.id, rec);
       return copy(rec);
@@ -68,7 +69,14 @@ export function memoryDraftStore(clock: () => Date = () => new Date()): DraftSto
       return [...rows.values()].filter((c) => c.status === "AWAITING_PAYMENT" && c.createdAt < t).map(copy);
     },
     async listDoneOlderThan(t) {
-      return [...rows.values()].filter((c) => ENDED.includes(c.status) && (c.doneAt ?? c.updatedAt) < t).map(copy);
+      return [...rows.values()].filter((c) => ENDED.includes(c.status) && !(c.accountId && c.status === "DONE") && (c.doneAt ?? c.updatedAt) < t).map(copy);
+    },
+    async listByAccount(accountId, limit) {
+      return [...rows.values()]
+        .filter((c) => c.accountId === accountId && c.status !== "EXPIRED" && c.status !== "DELETED")
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+        .slice(0, limit)
+        .map(slim);
     },
     async listRecent(limit) {
       return [...rows.values()].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).slice(0, limit).map(slim);

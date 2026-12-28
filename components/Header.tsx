@@ -4,11 +4,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { isActive, mainNav } from "@/lib/nav";
-import { BRAND, LOGO_SRC } from "@/lib/site";
+import { BRAND, LOGO_SRC, SITE_NAME } from "@/lib/site";
 
-export function Header({ drafting }: { drafting: boolean }) {
+export function Header({ drafting, chat }: { drafting: boolean; chat: boolean }) {
   const pathname = usePathname();
-  const nav = mainNav(drafting);
+  const nav = mainNav(drafting, chat);
   const [open, setOpen] = useState(false);
 
   useEffect(() => setOpen(false), [pathname]);
@@ -25,15 +25,15 @@ export function Header({ drafting }: { drafting: boolean }) {
   return (
     <header className="sticky top-0 z-50 border-b border-line bg-surface">
       <div className="container-page flex h-16 items-center justify-between gap-6">
-        <Link href="/" aria-label="Ochir Service нүүр хуудас" className="inline-flex items-center gap-2">
+        <Link href="/" aria-label={`${SITE_NAME}, нүүр хуудас`} className="inline-flex items-center gap-2">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={LOGO_SRC} width={40} height={40} alt="" aria-hidden="true" className="rounded-lg" />
-          <span className="whitespace-nowrap text-[16px] font-semibold leading-none tracking-[0.08em] text-ink sm:text-lg sm:tracking-[0.12em]">{BRAND}</span>
+          <span className="whitespace-nowrap text-xl font-bold leading-none tracking-[0.08em] text-ink">{BRAND}</span>
         </Link>
         <div className="flex items-center gap-6">
-          {/* Зургаа хүртэл цэс 1024px-д багтана, түүнээс доош гамбургер */}
+          {/* Зургаа хүртэл цэс 1024px-д багтана, түүнээс доош гамбургер. Нүүр рүү лого хөтөлдөг тул долоо болбол «Нүүр»-ийг хасна */}
           <nav className="hidden items-center gap-6 text-sm lg:flex" aria-label="Үндсэн цэс">
-            {nav.map((n) => {
+            {(nav.length > 6 ? nav.filter((n) => n.href !== "/") : nav).map((n) => {
               const on = isActive(pathname, n.href);
               return (
                 <Link

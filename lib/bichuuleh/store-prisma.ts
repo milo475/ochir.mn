@@ -64,8 +64,11 @@ export function draftStoreFor(prisma: PrismaClient): DraftStore {
       return (await t.findMany({ where: { status: "AWAITING_PAYMENT", createdAt: { lt: before } }, take: 200 })).map(toRecord);
     },
     async listDoneOlderThan(before) {
-      const rows = await t.findMany({ where: { status: { in: ENDED }, OR: [{ doneAt: { lt: before } }, { doneAt: null, updatedAt: { lt: before } }] }, take: 200 });
+      const rows = await t.findMany({ where: { status: { in: ENDED }, NOT: { status: "DONE", accountId: { not: null } }, OR: [{ doneAt: { lt: before } }, { doneAt: null, updatedAt: { lt: before } }] }, take: 200 });
       return rows.map(toRecord);
+    },
+    async listByAccount(accountId, limit) {
+      return (await t.findMany({ where: { accountId, status: { notIn: ["EXPIRED", "DELETED"] } }, orderBy: { createdAt: "desc" }, take: limit, omit: SLIM })).map(slim);
     },
     async listRecent(limit) {
       return (await t.findMany({ orderBy: { createdAt: "desc" }, take: limit, omit: SLIM })).map(slim);

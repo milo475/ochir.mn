@@ -41,6 +41,7 @@ function toRecord(c: Complaint): ComplaintRecord {
     deliveredAt: c.deliveredAt,
     refundedAt: c.refundedAt,
     pendingInput: (c.pendingInput as unknown as ComplaintInputAny | null) ?? null,
+    accountId: c.accountId,
   };
 }
 
@@ -71,6 +72,7 @@ function storeFor(prisma: PrismaClient): GomdolStore {
           input: i.input === null ? Prisma.DbNull : (i.input as unknown as Prisma.InputJsonValue),
           transcript: i.transcript ? (i.transcript as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
           test: i.test ?? false,
+          accountId: i.accountId ?? null,
           ...(i.files?.length ? { files: { create: i.files.map(fileRow) } } : {}),
         },
       });
@@ -116,10 +118,14 @@ function storeFor(prisma: PrismaClient): GomdolStore {
     },
     async listDoneOlderThan(t) {
       const rows = await prisma.complaint.findMany({
-        where: { status: { in: ENDED }, OR: [{ doneAt: { lt: t } }, { doneAt: null, updatedAt: { lt: t } }] },
+        where: { status: { in: ENDED }, NOT: { status: "DONE", accountId: { not: null } }, OR: [{ doneAt: { lt: t } }, { doneAt: null, updatedAt: { lt: t } }] },
         take: 200,
       });
       return rows.map(toRecord);
+    },
+    async listByAccount(accountId, limit) {
+      const rows = await prisma.complaint.findMany({ where: { accountId, status: { notIn: ["EXPIRED", "DELETED"] } }, orderBy: { createdAt: "desc" }, take: limit, omit: { input: true, pendingInput: true, result: true, transcript: true } });
+      return rows.map((r) => toRecord({ ...r, input: null, pendingInput: null, result: null, transcript: null } as Complaint));
     },
     async listRecent(limit) {
       const rows = await prisma.complaint.findMany({ orderBy: { createdAt: "desc" }, take: limit, omit: { input: true, pendingInput: true, result: true, transcript: true } });
@@ -196,6 +202,7 @@ export function prismaGomdolStore(source: () => Promise<PrismaClient>): GomdolSt
     claim: m("claim"),
     listUnpaidOlderThan: m("listUnpaidOlderThan"),
     listDoneOlderThan: m("listDoneOlderThan"),
+    listByAccount: m("listByAccount"),
     listRecent: m("listRecent"),
     listRunnable: m("listRunnable"),
     listPayable: m("listPayable"),

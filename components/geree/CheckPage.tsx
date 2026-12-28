@@ -67,7 +67,7 @@ export function CheckPage({ token, initial, proposal = false }: { token: string;
 
   // Энэ хөтөч дээр «Миний шалгалтууд»-д санана (линкээр нээсэн ч)
   useEffect(() => {
-    if (initial.status !== "DELETED") saveCheck({ id: initial.id, token, type: initial.typeLabel, createdAt: initial.createdAt });
+    if (initial.status !== "DELETED" && !initial.inAccount) saveCheck({ id: initial.id, token, type: initial.typeLabel, createdAt: initial.createdAt });
   }, [initial, token]);
 
   const refresh = useCallback(async () => {
@@ -150,7 +150,7 @@ export function CheckPage({ token, initial, proposal = false }: { token: string;
         </h1>
       </div>
 
-      {v.status !== "DELETED" && v.status !== "EXPIRED" && <SaveLink what="Тайлан" />}
+      {v.status !== "DELETED" && v.status !== "EXPIRED" && <SaveLink what="Тайлан" inAccount={v.inAccount} />}
 
       {v.status === "AWAITING_PAYMENT" && (
         <section className="card space-y-4 p-5 sm:p-6">

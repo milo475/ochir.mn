@@ -16,6 +16,11 @@ describe("цэс — зөвхөн хувь хүнд (12/19)", () => {
     ]);
   });
 
+  it("AI-аас асуух нээлттэй үед л цэсэнд", () => {
+    expect(mainNav(true, true).map((n) => n.href)).toContain("/chat");
+    expect(mainNav(true).map((n) => n.href)).not.toContain("/chat");
+  });
+
   it("үйлчилгээ бүр хэзээ хэрэгтэйг нэг мөрөөр хэлнэ (утасны цэс)", () => {
     for (const n of mainNav(true).filter((x) => x.href.startsWith("/services/"))) expect(n.hint?.length ?? 0).toBeGreaterThan(5);
   });
@@ -40,7 +45,7 @@ describe("цэс — зөвхөн хувь хүнд (12/19)", () => {
 describe("sitemap", () => {
   it("зөвхөн одоо байгаа хуудсууд", () => {
     expect(sitemap().map((e) => e.url)).toEqual(
-      ["/", "/services/geree", "/services/gomdol", "/zaalt", "/faq", "/privacy", "/terms"].map((p) => `${SITE_URL}${p}`),
+      ["/", "/services/geree", "/services/gomdol", "/zaalt", "/chat", "/faq", "/privacy", "/terms"].map((p) => `${SITE_URL}${p}`),
     );
   });
 });

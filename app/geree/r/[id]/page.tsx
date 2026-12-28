@@ -2,8 +2,7 @@ import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { ReturnRedirect } from "@/components/geree/ReturnRedirect";
 import { getDeps } from "@/lib/geree/deps";
-import { confirmById } from "@/lib/geree/service";
-import { TOKEN_RE, hashToken } from "@/lib/geree/token";
+import { confirmById, viewByToken } from "@/lib/geree/service";
 import { orderNo } from "@/lib/order-no";
 
 export const dynamic = "force-dynamic";
@@ -18,7 +17,7 @@ export default async function GereeReturnPage({ params, searchParams }: { params
   const c = await confirmById(getDeps(), id);
   if (!c) notFound();
   const token = (await cookies()).get(`geree_${c.id}`)?.value;
-  if (token && TOKEN_RE.test(token) && hashToken(token) === c.tokenHash) redirect(`/geree/${token}`);
+  if (token && (await viewByToken(getDeps(), token))?.id === c.id) redirect(`/geree/${token}`);
   const paid = !["AWAITING_PAYMENT", "EXPIRED", "DELETED"].includes(c.status);
   return (
     <div className="mx-auto max-w-xl space-y-4">

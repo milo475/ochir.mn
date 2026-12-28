@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
 import { pageLink, shareLink, type ShareNavigator, type ShareResult } from "@/lib/share-link";
 import { CopyButton } from "./geree/CopyButton";
@@ -12,7 +13,7 @@ const NOTE: Partial<Record<ShareResult, string>> = {
 };
 
 /** Бичиг зөвхөн нууц линкээр нээгддэг, алдвал зөвхөн админ шинээр гаргана — гэрээ, гомдлын хуудсанд хоёуланд нь */
-export function SaveLink({ what }: { what: "Тайлан" | "Бичиг" }) {
+export function SaveLink({ what, inAccount }: { what: "Тайлан" | "Бичиг"; inAccount: boolean }) {
   // Хуваалцах цэсгүй хөтөч дээр «Өөртөө илгээх» товч харагдахгүй
   const canShare = useSyncExternalStore(
     never,
@@ -26,6 +27,21 @@ export function SaveLink({ what }: { what: "Тайлан" | "Бичиг" }) {
     const title = what === "Тайлан" ? "Тайлангийн линк" : "Бичгийн линк";
     const r = await shareLink(navigator as ShareNavigator, title, pageLink(location));
     setNote(NOTE[r] ?? null);
+  }
+
+  // Бүртгэлээс нээсэн линк гарахад хаагддаг тул хадгалахыг санал болгохгүй
+  if (inAccount) {
+    return (
+      <section className="no-print rounded-lg border border-line bg-surface p-3.5 text-[14px] leading-snug text-ink" aria-label="Бүртгэлд байгаа">
+        <p className="font-semibold">{what} тань бүртгэлд хадгалагдсан</p>
+        <p className="mt-1 text-text">
+          <Link href="/minii-bichig" className="link">
+            Миний бичгүүд
+          </Link>{" "}
+          хуудаснаас хүссэн үедээ нээнэ. Бэлэн болсон {what.toLowerCase()} өөрөө устгах хүртэл тань үлдэнэ.
+        </p>
+      </section>
+    );
   }
 
   return (

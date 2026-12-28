@@ -45,6 +45,8 @@ export interface ComplaintRecord {
   refundedAt: Date | null;
   /** Бэлэн бичгийг дахин бичүүлэхээр ирсэн хариулт — амжилттай болтол `input`, `result` хэвээр */
   pendingInput: ComplaintInputAny | null;
+  /** Бүртгэлтэй хүний бичиг бол Account.id: бэлэн болсон нь 30 хоногт устахгүй. Устгахад null */
+  accountId: string | null;
 }
 
 export type ComplaintPatch = Partial<Omit<ComplaintRecord, "id" | "tokenHash" | "createdAt" | "updatedAt">>;
@@ -57,6 +59,7 @@ export interface CreateComplaintInput {
   input: ComplaintInputAny | null;
   door?: Door;
   pageCount?: number;
+  accountId?: string | null;
   /** Гэрээний зураг/PDF — уншилт дуусмагц устгана */
   files?: StoredFile[];
   /** Админ туршилт: гэрээний текстийг шууд (уншилтгүй) */
@@ -80,8 +83,10 @@ export interface GomdolStore {
   /** Атомаар «түрээслэх»: төлөв `from`-д, lease чөлөөтэй үед `to` болгож, lockedUntil = now + leaseMs, attempts += 1 */
   claim(id: string, from: ComplaintStatus[], to: ComplaintStatus, leaseMs: number, now: Date): Promise<ComplaintRecord | null>;
   listUnpaidOlderThan(t: Date): Promise<ComplaintRecord[]>;
-  /** DONE, FAILED эсвэл NEEDS_REVISION, doneAt/updatedAt < t — 30 хоногийн дараа устгана */
+  /** DONE, FAILED эсвэл NEEDS_REVISION, doneAt/updatedAt < t — 30 хоногийн дараа устгана. Бүртгэлтэй хүний DONE ороогүй */
   listDoneOlderThan(t: Date): Promise<ComplaintRecord[]>;
+  /** Бүртгэлийн бичгүүд, шинэ нь эхэндээ. Төлөөгүй хаагдсан, устгасан нь ороогүй. Агуулгагүй */
+  listByAccount(accountId: string, limit: number): Promise<ComplaintRecord[]>;
   /** Админд — input/result/transcript-гүй */
   listRecent(limit: number): Promise<ComplaintRecord[]>;
   /** Дуусаагүй, хэн ч ажиллуулаагүй байгаа (lease чөлөөтэй) захиалгууд, хуучин нь эхэндээ */

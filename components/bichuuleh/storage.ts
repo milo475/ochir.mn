@@ -12,7 +12,8 @@ export interface SavedDraft {
 const KEY = "ochir-bichuuleh";
 const MAX = 20;
 export const wizardKey = (token?: string) => (token ? `ochir-bichuuleh-draft:${token}` : "ochir-bichuuleh-draft");
-const detailsKey = (token: string) => `ochir-bichuuleh-details:${token}`;
+/** Захиалгын дугаараар: нэг гэрээ анхны линкээр, бүртгэлээс гэсэн хоёр линктэй байж болно. Өмнө нь линкээр хадгалдаг байсан */
+const detailsKey = (idOrToken: string) => `ochir-bichuuleh-details:${idOrToken}`;
 
 const write = (key: string, v: unknown) => {
   try {
@@ -33,10 +34,14 @@ export function loadSaved(): SavedDraft[] {
 export const saveDraft = (c: SavedDraft): void => write(KEY, [c, ...loadSaved().filter((x) => x.id !== c.id)].slice(0, MAX));
 export const tokenFor = (id: string): string | null => loadSaved().find((x) => x.id === id)?.token ?? null;
 
+/** Бүртгэлд орсон гэрээг төхөөрөмжийн жагсаалтаас хасна; бөглөсөн нэр, хаяг үлдэнэ */
+export const unlistDraft = (id: string): void => write(KEY, loadSaved().filter((x) => x.id !== id));
+
 /** Гэрээг устгахад нэр, хаяг, ноорог нь хамт устна */
-export function forgetDraft(id: string, token: string): void {
-  write(KEY, loadSaved().filter((x) => x.id !== id));
+export function forgetDraft(id: string, token = id): void {
+  unlistDraft(id);
   try {
+    localStorage.removeItem(detailsKey(id));
     localStorage.removeItem(detailsKey(token));
     localStorage.removeItem(wizardKey(token));
   } catch {
@@ -52,10 +57,11 @@ const person = (v: unknown): Person => {
   return { name: str(p.name), rd: str(p.rd, 20), address: str(p.address), phone: str(p.phone, 40) };
 };
 
-export function loadDetails(token: string): Details {
+export function loadDetails(id: string, token = id): Details {
   try {
-    const v = JSON.parse(localStorage.getItem(detailsKey(token)) ?? "null") as { at?: number; d?: Record<string, unknown> } | null;
+    const v = JSON.parse(localStorage.getItem(detailsKey(id)) ?? localStorage.getItem(detailsKey(token)) ?? "null") as { at?: number; d?: Record<string, unknown> } | null;
     if (!v?.d || typeof v.at !== "number" || Date.now() - v.at > 2 * DRAFT_TTL_MS) {
+      localStorage.removeItem(detailsKey(id));
       localStorage.removeItem(detailsKey(token));
       return EMPTY_DETAILS;
     }
@@ -71,4 +77,4 @@ export function loadDetails(token: string): Details {
     return EMPTY_DETAILS;
   }
 }
-export const saveDetails = (token: string, d: Details): void => write(detailsKey(token), { at: Date.now(), d });
+export const saveDetails = (id: string, d: Details): void => write(detailsKey(id), { at: Date.now(), d });

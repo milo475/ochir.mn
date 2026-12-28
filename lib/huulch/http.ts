@@ -11,7 +11,11 @@ interface Doc {
   id: string;
   status: string;
   deleteAt: string | null;
+  inAccount: boolean;
 }
+/** Бичиг устах хүртэлх хугацаа; бүртгэлд хадгалсан нь өөрөө устахгүй */
+const NEVER = "9999-12-31T00:00:00.000Z";
+const until = (doc: Doc) => (doc.status !== "DONE" ? null : doc.inAccount ? NEVER : doc.deleteAt);
 type Ctx = { params: Promise<{ token: string }> };
 
 function parse(t: string): { question?: unknown; phone?: unknown; consent?: unknown } | null {
@@ -38,7 +42,7 @@ export function reviewRoutes(kind: ReviewKind, find: (token: string) => Promise<
       try {
         const doc = await find((await params).token);
         if (!doc) return json({ error: "Бичиг олдсонгүй" }, 404);
-        return json(await viewReview(getReviewDeps(), kind, doc.id, doc.status === "DONE" ? doc.deleteAt : null));
+        return json(await viewReview(getReviewDeps(), kind, doc.id, until(doc)));
       } catch (e) {
         return failed(e);
       }
@@ -54,7 +58,7 @@ export function reviewRoutes(kind: ReviewKind, find: (token: string) => Promise<
         if (question.length < 10 || question.length > QUESTION_MAX) return json({ error: `Асуултаа 10–${QUESTION_MAX} тэмдэгтээр бичнэ үү` }, 400);
         if (!PHONE_RE.test(phone)) return json({ error: "Утасны дугаараа шалгана уу" }, 400);
         if (b?.consent !== true) return json({ error: "Зөвшөөрлөө тэмдэглэнэ үү" }, 400);
-        return json(await orderReview(getReviewDeps(), { kind, refId: doc.id, deleteAt: doc.status === "DONE" ? doc.deleteAt : null, question, phone }));
+        return json(await orderReview(getReviewDeps(), { kind, refId: doc.id, deleteAt: until(doc), question, phone }));
       } catch (e) {
         return failed(e);
       }

@@ -174,6 +174,14 @@ export function withSubParagraphs(law: VerifiedLawRef, articles: Map<string, Law
   return kids.length ? { ...law, paragraphs: [p, ...kids] } : law;
 }
 
+/** Хуулийн ишлэл баталгаажаагүй бол хууль дурдсан өгүүлбэрийг хасна (бүтэн тайланд 2 дахь AI хийдэг ажил) */
+export const withoutLawTalk = (s: string) =>
+  s
+    .split(/(?<=[.!?])\s+/)
+    .filter((x) => !LAW_WORDS.test(x))
+    .join(" ")
+    .trim();
+
 /** Тайланд харуулах лавлагаа: «:»-ээр төгссөн хэсгийг дэд заалттай нь, тэнд аль хэдийн орсон дэд заалтыг давтахгүй */
 function shownLawRefs(refs: LawRef[], articles: Map<string, LawArticleData>, dropped: { lawRefs: number }): VerifiedLawRef[] {
   const laws = verifyLawRefs(refs, articles, dropped).map((l) => withSubParagraphs(l, articles));

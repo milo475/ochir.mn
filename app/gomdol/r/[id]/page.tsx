@@ -1,9 +1,8 @@
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { ReturnRedirect } from "@/components/gomdol/ReturnRedirect";
-import { TOKEN_RE, hashToken } from "@/lib/geree/token";
 import { getGomdolDeps } from "@/lib/gomdol/deps";
-import { confirmById } from "@/lib/gomdol/service";
+import { confirmById, viewByToken } from "@/lib/gomdol/service";
 import { orderNo } from "@/lib/order-no";
 
 export const dynamic = "force-dynamic";
@@ -18,7 +17,7 @@ export default async function GomdolReturnPage({ params, searchParams }: { param
   const c = await confirmById(getGomdolDeps(), id);
   if (!c) notFound();
   const token = (await cookies()).get(`gomdol_${c.id}`)?.value;
-  if (token && TOKEN_RE.test(token) && hashToken(token) === c.tokenHash) redirect(`/gomdol/${token}`);
+  if (token && (await viewByToken(getGomdolDeps(), token))?.id === c.id) redirect(`/gomdol/${token}`);
   const paid = !["AWAITING_PAYMENT", "EXPIRED", "DELETED"].includes(c.status);
   return (
     <div className="mx-auto max-w-xl space-y-4">

@@ -67,10 +67,13 @@ model ContractCheck {
   deliveredAt   DateTime?
   /// Эзэн «Буцаасан» гэж тэмдэглэсэн үе (зөвхөн бичиг гараагүй захиалгад)
   refundedAt    DateTime?
+  /// Бүртгэлтэй хүний бичиг (Account.id): бэлэн болсон нь 30 хоногт устахгүй
+  accountId     String?
   files         ContractFile[]
 
   @@index([status, createdAt])
   @@index([paidAt])
+  @@index([accountId])
 }
 
 /// Гэрээний зураг/PDF — уншилт дуусмагц устгана
@@ -148,12 +151,15 @@ model Complaint {
   deliveredAt   DateTime?
   /// Эзэн «Буцаасан» гэж тэмдэглэсэн үе (зөвхөн бичиг гараагүй захиалгад)
   refundedAt    DateTime?
+  /// Бүртгэлтэй хүний бичиг (Account.id): бэлэн болсон нь 30 хоногт устахгүй
+  accountId     String?
   /// Бэлэн бичгийг дахин бичүүлэхээр ирсэн шинэ хариулт — амжилттай болтол өмнөх бичиг хэвээр
   pendingInput  Json?
   files         ComplaintFile[]
 
   @@index([status, createdAt])
   @@index([paidAt])
+  @@index([accountId])
 }
 
 /// «Гэрээ хийсэн» хаалганы гэрээний зураг/PDF — уншилт дуусмагц устгана
@@ -208,9 +214,12 @@ model ContractDraft {
   doneAt        DateTime?
   deliveredAt   DateTime?
   refundedAt    DateTime?
+  /// Бүртгэлтэй хүний бичиг (Account.id): бэлэн болсон нь 30 хоногт устахгүй
+  accountId     String?
 
   @@index([status, createdAt])
   @@index([paidAt])
+  @@index([accountId])
 }
 
 /// Шүүхийн шийдвэрийн сан (shuukh.mn, нийтэд нээлттэй). Шийдвэрийн текст, хүний нэр хадгалахгүй — lib/cases/types.ts
@@ -272,4 +281,73 @@ model LawyerReview {
   @@unique([kind, refId])
   @@index([status, createdAt])
   @@index([paidAt])
+}
+
+/// Google-ээр нэвтэрсэн хүн (lib/account). Нууц үг, нэр хадгалахгүй
+model Account {
+  id        String   @id
+  /// Google-ийн тогтмол дугаар; имэйл нь солигдож болно
+  googleSub String   @unique
+  email     String
+  createdAt DateTime @default(now())
+  seenAt    DateTime @default(now())
+
+  sessions AccountSession[]
+  chats    ChatThread[]
+}
+
+/// Нэвтэрсэн төхөөрөмж. Cookie дэх нууц утгын sha256 л хадгалагдана
+model AccountSession {
+  tokenHash String   @id
+  accountId String
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+
+  account Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  keys    DocKey[]
+
+  @@index([accountId])
+  @@index([expiresAt])
+}
+
+/// Бүртгэлээс нээсэн бичгийн түр линк: гарахад, хугацаа дуусахад хамт хаагдана
+model DocKey {
+  tokenHash   String   @id
+  sessionHash String
+  /// geree | gomdol | bichuuleh
+  kind        String
+  refId       String
+  createdAt   DateTime @default(now())
+
+  session AccountSession @relation(fields: [sessionHash], references: [tokenHash], onDelete: Cascade)
+
+  @@index([sessionHash])
+  @@index([kind, refId])
+}
+
+/// AI чатын нэг яриа (зөвхөн нэвтэрсэн хүнийх хадгалагдана) — lib/chat
+model ChatThread {
+  id        String   @id
+  accountId String
+  title     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now())
+
+  account Account    @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  turns   ChatTurn[]
+
+  @@index([accountId, updatedAt])
+}
+
+/// Нэг асуулт, түүний тулгагдсан хариу
+model ChatTurn {
+  id        String   @id
+  threadId  String
+  question  String
+  answer    Json
+  createdAt DateTime @default(now())
+
+  thread ChatThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+
+  @@index([threadId, createdAt])
 }

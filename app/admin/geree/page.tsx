@@ -18,6 +18,7 @@ import { OrderActions } from "../OrderActions";
 import { syncLawsNow } from "./actions";
 import { CasesStatus } from "./CasesStatus";
 import { LawyerStatus } from "./LawyerStatus";
+import { ChatStatus } from "./ChatStatus";
 import { ClauseStatus } from "./ClauseStatus";
 import { TestUpload } from "./TestUpload";
 
@@ -113,6 +114,8 @@ export default async function GereeAdminPage() {
       </section>
 
       <ClauseStatus />
+
+      <ChatStatus />
 
       <LawyerStatus />
 

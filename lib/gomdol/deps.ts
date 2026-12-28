@@ -9,6 +9,7 @@ import { gomdolConfig } from "@/lib/gomdol/config";
 import type { GomdolDeps } from "@/lib/gomdol/service";
 import { memoryGomdolStore } from "@/lib/gomdol/store-memory";
 import { prismaGomdolStore } from "@/lib/gomdol/store-prisma";
+import { docKeys } from "@/lib/account/store-deps";
 import { getStats } from "@/lib/stats/deps";
 
 /**
@@ -44,6 +45,7 @@ export function getGomdolDeps(): GomdolDeps {
     signedPriceMnt: c.signedPriceMnt,
     margaanEnabled: c.margaanEnabled,
     stats: getStats(),
+    keys: docKeys,
   };
   return g.__gomdolDeps;
 }

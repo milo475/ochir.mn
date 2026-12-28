@@ -54,6 +54,7 @@ export function memoryStore(clock: () => Date = () => new Date()): GereeStore {
         resubmits: 0,
         deliveredAt: null,
         refundedAt: null,
+        accountId: i.accountId ?? null,
       };
       checks.set(i.id, rec);
       files.set(i.id, copy(i.files));
@@ -108,7 +109,14 @@ export function memoryStore(clock: () => Date = () => new Date()): GereeStore {
       return [...checks.values()].filter((c) => c.status === "AWAITING_PAYMENT" && c.createdAt < t).map(copy);
     },
     async listDoneOlderThan(t) {
-      return [...checks.values()].filter((c) => ((c.status === "DONE" || c.status === "FAILED") && c.doneAt !== null && c.doneAt < t) || (c.status === "NEEDS_REUPLOAD" && c.updatedAt < t)).map(copy);
+      return [...checks.values()].filter((c) => !(c.accountId && c.status === "DONE") && (((c.status === "DONE" || c.status === "FAILED") && c.doneAt !== null && c.doneAt < t) || (c.status === "NEEDS_REUPLOAD" && c.updatedAt < t))).map(copy);
+    },
+    async listByAccount(accountId, limit) {
+      return [...checks.values()]
+        .filter((c) => c.accountId === accountId && c.status !== "EXPIRED" && c.status !== "DELETED")
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+        .slice(0, limit)
+        .map((c) => ({ ...copy(c), transcript: null, report: null, context: null }));
     },
     async listRecent(limit) {
       return [...checks.values()]
@@ -157,6 +165,9 @@ export function memoryStore(clock: () => Date = () => new Date()): GereeStore {
     },
     async lawSources() {
       return [...sources.values()].map(copy);
+    },
+    async articleTitles() {
+      return [...articles.values()].map(({ id, lawCode, title }) => ({ id, lawCode, title }));
     },
     async articles(ids) {
       return ids.map((id) => articles.get(id)).filter((a): a is LawArticleData => !!a).map(copy);

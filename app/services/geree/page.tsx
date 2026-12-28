@@ -1,3 +1,4 @@
+import { keepNote } from "@/lib/account/config";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Breadcrumb } from "@/components/Breadcrumb";
@@ -19,7 +20,7 @@ export const metadata: Metadata = {
   title,
   description,
   alternates: { canonical: "/services/geree" },
-  openGraph: { title: `${title} | Ochir`, description, url: "/services/geree" },
+  openGraph: { title: `${title} | Эрх`, description, url: "/services/geree" },
 };
 
 const STEPS = [
@@ -154,7 +155,7 @@ export default function GereeServicePage() {
             </ul>
             <h2 className="mt-10 text-xl font-bold">Таны гэрээ</h2>
             <p className="mt-3 text-[15px] leading-relaxed text-text">
-              Зургийг уншиж дуусмагц устгана. Уншсан текст, тайлан 30 хоногийн дараа өөрөө устна — хүссэн үедээ «Одоо устгах». AI боловсруулалтыг Anthropic (Claude) хийдэг; тэд API-аар ирсэн мэдээллийг загвар сургахад
+              Зургийг уншиж дуусмагц устгана. Уншсан текст, тайлан 30 хоногийн дараа өөрөө устна — хүссэн үедээ «Одоо устгах».{keepNote()} AI боловсруулалтыг Anthropic (Claude) хийдэг; тэд API-аар ирсэн мэдээллийг загвар сургахад
               ашигладаггүй.{" "}
               <Link href="/privacy#geree" className="link">
                 Нууцлал

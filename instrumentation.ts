@@ -2,7 +2,7 @@
 export async function register() {
   // Нөхцөл бүтнээрээ энд байх ёстой: edge багцад DB, "server-only" модуль орохгүй
   if (process.env.NEXT_RUNTIME === "nodejs" && process.env.NODE_ENV === "production" && process.env.NEXT_PHASE !== "phase-production-build") {
-    const [{ SWEEP, startMaintenance }, gomdol, gomdolDeps, geree, gereeDeps, draft, draftDeps, stats, statsDeps, cases, casesCollect, review, reviewDeps] = await Promise.all([
+    const [{ SWEEP, startMaintenance }, gomdol, gomdolDeps, geree, gereeDeps, draft, draftDeps, stats, statsDeps, cases, casesCollect, review, reviewDeps, account] = await Promise.all([
       import("@/lib/maintenance"),
       import("@/lib/gomdol/service"),
       import("@/lib/gomdol/deps"),
@@ -16,6 +16,7 @@ export async function register() {
       import("@/lib/cases/collect"),
       import("@/lib/huulch/service"),
       import("@/lib/huulch/deps"),
+      import("@/lib/account/store-deps"),
     ]);
     // Үйлчилгээ бүр тусдаа: нэг нь Wire-аас удаан хариу хүлээхэд нөгөө нь саатахгүй
     startMaintenance([{ name: "gomdol-sweep", run: () => gomdol.sweep(gomdolDeps.getGomdolDeps()) }], SWEEP);
@@ -29,6 +30,7 @@ export async function register() {
       { name: "geree", run: () => geree.cleanup(gereeDeps.getDeps()) },
       { name: "bichuuleh", run: () => draft.cleanup(draftDeps.getDraftDeps()) },
       { name: "huulch", run: () => review.cleanup(reviewDeps.getReviewDeps()) },
+      { name: "account", run: () => account.accountStore().prune(new Date()) },
       { name: "stats", run: () => stats.pruneSearches(statsDeps.getStats(), new Date()) },
     ]);
   }

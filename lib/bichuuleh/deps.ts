@@ -4,6 +4,7 @@ import { missingKeyError } from "@/lib/geree/delivery";
 import { getDeps as getGereeDeps } from "@/lib/geree/deps";
 import { notifyText } from "@/lib/notify";
 import { SITE_URL } from "@/lib/site";
+import { docKeys } from "@/lib/account/store-deps";
 import { getStats } from "@/lib/stats/deps";
 import { anthropicDraftAi, fakeDraftAi, type DraftAi } from "@/lib/bichuuleh/ai";
 import { draftConfig } from "@/lib/bichuuleh/config";
@@ -34,6 +35,7 @@ export function getDraftDeps(): DraftDeps {
     configured: (gc.ai === "fake" || !!gc.anthropicKey) && (gc.wire === "fake" || !!gc.wireKey),
     enabled: c.enabled,
     stats: getStats(),
+    keys: docKeys,
   };
   return g.__draftDeps;
 }

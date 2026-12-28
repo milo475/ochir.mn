@@ -1,3 +1,4 @@
+import { currentAccount } from "@/lib/account/deps";
 import { NextResponse } from "next/server";
 import { parseUpload } from "@/lib/geree/upload";
 import { getGomdolDeps } from "@/lib/gomdol/deps";
@@ -55,7 +56,7 @@ async function createSigned(req: Request, d: GomdolDeps, ip: string, now: number
   const up = await parseUpload(form);
   if (!up.ok) return json({ error: up.error }, up.status);
   try {
-    const { id, token, priceMnt } = await createComplaint(d, { input: p.data, files: up.files, pageCount: up.pageCount });
+    const { id, token, priceMnt } = await createComplaint(d, { accountId: (await currentAccount(req.headers))?.id, input: p.data, files: up.files, pageCount: up.pageCount });
     return created201(id, token, priceMnt, ip, now);
   } catch (e) {
     return errorResponse(e, "create-signed");
@@ -92,7 +93,7 @@ export async function POST(req: Request) {
   }
 
   try {
-    const { id, token, priceMnt } = await createComplaint(d, { input });
+    const { id, token, priceMnt } = await createComplaint(d, { accountId: (await currentAccount(req.headers))?.id, input });
     return created201(id, token, priceMnt, ip, now);
   } catch (e) {
     return errorResponse(e, "create");

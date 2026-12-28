@@ -1,3 +1,4 @@
+import { keepNote } from "@/lib/account/config";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Breadcrumb } from "@/components/Breadcrumb";
@@ -18,7 +19,7 @@ export const metadata: Metadata = {
   title,
   description,
   alternates: { canonical: "/services/gomdol" },
-  openGraph: { title: `${title} | Ochir`, description, url: "/services/gomdol" },
+  openGraph: { title: `${title} | Эрх`, description, url: "/services/gomdol" },
 };
 
 const STEPS = [
@@ -203,7 +204,7 @@ export default function GomdolServicePage() {
             </ul>
             <h2 className="mt-10 text-xl font-bold">Таны мэдээлэл</h2>
             <p className="mt-3 text-[15px] leading-relaxed text-text">
-              Таны хариулт, бичгүүд 30 хоногийн дараа өөрөө устна — хүссэн үедээ «Одоо устгах». Нэр, регистр, хаяг, утсаа зөвхөн өөрийн төхөөрөмж дээр нөхнө. AI
+              Таны хариулт, бичгүүд 30 хоногийн дараа өөрөө устна — хүссэн үедээ «Одоо устгах».{keepNote()} Нэр, регистр, хаяг, утсаа зөвхөн өөрийн төхөөрөмж дээр нөхнө. AI
               боловсруулалтыг Anthropic (Claude) хийдэг; тэд API-аар ирсэн мэдээллийг загвар сургахад ашигладаггүй.{" "}
               <Link href="/privacy#gomdol" className="link">
                 Нууцлал

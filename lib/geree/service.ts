@@ -1,3 +1,4 @@
+import { findDoc, type KeyLookup } from "@/lib/account/keys";
 import { tg } from "@/data/prices";
 import { AiOutputError, spentOf, type BatchMemo, type GereeAi, type ReviewDecision } from "@/lib/geree/ai";
 import {
@@ -28,7 +29,7 @@ import { lawLibraryStatus, maybeAutoSync } from "@/lib/geree/laws/sync";
 import { pdfPageCount } from "@/lib/geree/pdf";
 import { priceForPages, type Pricing } from "@/lib/geree/price";
 import { PAYMENT_MISMATCH, type CheckPatch, type CheckRecord, type GereeStore, type StoredFile } from "@/lib/geree/store";
-import { CHECK_ID_RE, TOKEN_RE, hashToken, newCheckId, newToken } from "@/lib/geree/token";
+import { CHECK_ID_RE, hashToken, newCheckId, newToken } from "@/lib/geree/token";
 import {
   CONTRACT_TYPE_LABEL,
   type CheckStatus,
@@ -68,6 +69,8 @@ export interface GereeDeps {
   fetchHtml?: (url: string) => Promise<string>;
   /** Хэмжилт: өдрийн нийлбэр тоо (үүссэн, төлсөн, тайлан гарсан) — туршилт тоолохгүй */
   stats?: StatsStore;
+  /** Бүртгэлээс нээсэн түр линк (lib/account) */
+  keys?: KeyLookup;
 }
 
 export interface CheckView {
@@ -89,6 +92,8 @@ export interface CheckView {
   context: CheckContext | null;
   createdAt: string;
   deleteAt: string | null;
+  /** Бүртгэлд хадгалагдсан: бэлэн болсон бол өөрөө устгах хүртэл үлдэнэ (deleteAt null) */
+  inAccount: boolean;
   message: string | null;
 }
 
@@ -134,7 +139,8 @@ export async function gereeOpen(d: GereeDeps): Promise<{ open: boolean; reason: 
 function toView(c: CheckRecord): CheckView {
   const deleted = c.status === "DELETED";
   let deleteAt: string | null = null;
-  if ((c.status === "DONE" || c.status === "FAILED") && c.doneAt) deleteAt = new Date(c.doneAt.getTime() + RETENTION_MS).toISOString();
+  const kept = c.status === "DONE" && !!c.accountId;
+  if (!kept && (c.status === "DONE" || c.status === "FAILED") && c.doneAt) deleteAt = new Date(c.doneAt.getTime() + RETENTION_MS).toISOString();
   else if (c.status === "AWAITING_PAYMENT") deleteAt = new Date(c.createdAt.getTime() + UNPAID_TTL_MS).toISOString();
   return {
     id: c.id,
@@ -153,14 +159,12 @@ function toView(c: CheckRecord): CheckView {
     context: deleted ? null : c.context,
     createdAt: c.createdAt.toISOString(),
     deleteAt,
+    inAccount: !!c.accountId,
     message: deleted ? null : c.message,
   };
 }
 
-async function findByToken(d: GereeDeps, token: string): Promise<CheckRecord | null> {
-  if (!TOKEN_RE.test(token)) return null;
-  return d.store.getByTokenHash(hashToken(token));
-}
+const findByToken = (d: GereeDeps, token: string): Promise<CheckRecord | null> => findDoc(d.store, d.keys, "geree", token);
 
 const isRunnable = (c: CheckRecord, now: Date) => RUNNABLE.includes(c.status) && (!c.lockedUntil || c.lockedUntil.getTime() < now.getTime());
 
@@ -174,7 +178,7 @@ async function countPages(files: StoredFile[]): Promise<number> {
 
 export async function createCheck(
   d: GereeDeps,
-  i: { type: ContractType; files: StoredFile[]; context?: CheckContext | null; transcript?: TranscriptPage[]; test?: boolean },
+  i: { type: ContractType; files: StoredFile[]; context?: CheckContext | null; transcript?: TranscriptPage[]; test?: boolean; accountId?: string | null },
 ): Promise<{ id: string; token: string; priceMnt: number; pageCount: number }> {
   const id = newCheckId();
   const token = newToken();
@@ -191,6 +195,7 @@ export async function createCheck(
     context: i.context && !isEmptyContext(i.context) ? i.context : null,
     transcript: i.transcript?.length ? i.transcript : null,
     test: !!i.test,
+    accountId: i.accountId,
     status: i.test ? "PAID" : "AWAITING_PAYMENT",
   });
   if (i.test) {
@@ -349,10 +354,14 @@ export async function reupload(d: GereeDeps, token: string, files: StoredFile[])
 export async function deleteCheck(d: GereeDeps, token: string): Promise<boolean> {
   const c = await findByToken(d, token);
   if (!c) return false;
-  await d.store.deleteFiles(c.id);
-  await d.store.update(c.id, { status: "DELETED", transcript: null, report: null, context: null, message: null, error: null, lockedUntil: null });
-  controllers.get(d.store)?.get(c.id)?.abort(); // ажиллаж буй AI дуудлагыг тасална
+  await wipeCheck(d, c.id);
   return true;
+}
+
+export async function wipeCheck(d: GereeDeps, id: string): Promise<void> {
+  await d.store.deleteFiles(id);
+  await d.store.update(id, { status: "DELETED", accountId: null, transcript: null, report: null, context: null, message: null, error: null, lockedUntil: null });
+  controllers.get(d.store)?.get(id)?.abort(); // ажиллаж буй AI дуудлагыг тасална
 }
 
 // ───────────────────────── Админ ─────────────────────────
@@ -664,7 +673,7 @@ export async function cleanup(d: GereeDeps): Promise<{ expired: number; purged: 
     // Төлсөн ч тайлангаа аваагүй бол агуулгыг нь амласан хугацаандаа устгана, харин захиалга нь нээлттэй үлдэнэ
     const patch: CheckPatch = isOwed(c)
       ? { ...wiped, status: "NEEDS_REUPLOAD", message: PROBLEM.filesGone.ask, error: null, attempts: 0, aiFailures: 0 }
-      : { ...wiped, status: "DELETED", message: null };
+      : { ...wiped, status: "DELETED", accountId: null, message: null };
     if (await d.store.updateIf(c.id, ["DONE", "FAILED", "NEEDS_REUPLOAD"], patch)) {
       await d.store.deleteFiles(c.id);
       purged += 1;
