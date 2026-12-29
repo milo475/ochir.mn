@@ -86,6 +86,7 @@ ${DATA_NOTE}
 - Choose from the listed ids only. Include the articles that set the rule, its exceptions, definitions the rule depends on, time limits and the consequence of breaking it, and for a dispute the ones that say where to complain.
 - Often no title names the exact situation (a rent deposit, a broken promise, a late refund). Then choose the special chapter for that kind of contract together with the general rules that govern it: how and when obligations are performed, liability for breach and delay, compensation for damage, ending a contract and returning what was received, security for obligations, and property held without a legal ground.
 - For an offence or a crime always include the article that names the act itself and its penalty (in Зөрчлийн тухай хууль often titled "<name of the law> зөрчих", e.g. "Замын хөдөлгөөний аюулгүй байдлын тухай хууль зөрчих"), not only the general rules on penalties.
+- If the person was fined or punished, always include the article on appealing against that decision ("… шийдвэрт гомдол гаргах"): the time limit and the place to complain are there.
 - Where a law has few titles or a title is only the beginning of the text, judge by the words shown.
 - Leave out laws that turn out not to bear on the question; return no ids rather than loosely related ones.`;
 

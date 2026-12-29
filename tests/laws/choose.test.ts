@@ -40,6 +40,9 @@ describe("хуулийн зүйл сонгох", () => {
   });
   it("торгуулийн гомдол: хэн шийтгэдэг тухай зүйлийн хамаатай хэсгийг л өгнө", () => {
     expect(withBasics(["L12695-3.10", "L12696-7.7"])).toEqual(expect.arrayContaining(["L12695-14.7", "L12696-1.8"]));
+    // AI гомдлын зүйлийг сонгоогүй ч хугацаа нь хариултад хэрэгтэй
+    for (const id of ["L12695-3.10", "L12695-14.7", "L12696-1.8", "L12696-6.6"]) expect(withBasics([id])).toEqual(expect.arrayContaining(["L12696-7.7", "L12696-1.8"]));
+    expect(withBasics(["L12695-8.6"])).not.toContain("L12696-7.7");
     const p = (num: string, text: string) => ({ num, text, notes: [] });
     const c = { ...a("L12696-1.8"), number: "1.8", paragraphs: [p("6", "Дараахь албан тушаалтан:"), p("6.8", "цагдаа 14.7, 15.1 дүгээр зүйл"), p("6.9", "байцаагч 14.6 дугаар зүйлийн 7, 14.70, 5.14.7")] };
     const [, r] = trimCompetence([{ ...a("L12695-14.7"), number: "14.7" }, c]);

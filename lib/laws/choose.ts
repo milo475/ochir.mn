@@ -41,6 +41,7 @@ ${DATA}
 - Choose from the listed ids only: the articles that give the person the right or duty in question, what a document of this kind must contain and in what form, conditions and exceptions, time limits, who decides, the consequence of a breach, and rules that make a term invalid.
 - Often no title names the exact situation. Then choose the special chapter for that kind of contract or matter together with the general rules behind it.
 - For an offence or a crime choose the article that names the act itself and its penalty (in Зөрчлийн тухай хууль often titled "<name of the law> зөрчих", e.g. "Замын хөдөлгөөний аюулгүй байдлын тухай хууль зөрчих"), not only the general rules.
+- If the person was fined or punished, always choose the article on appealing against that decision ("… шийдвэрт гомдол гаргах"): the time limit is there.
 - Judge an article whose title is only the beginning of its text by the words shown.
 - Leave out articles that do not bear on the matter.`;
 
@@ -88,15 +89,19 @@ export function lawChooser(call: JsonCall): LawChooser {
  */
 /** Зөрчлийн тухай хуулийн тусгай ангийн зүйл */
 const OFFENCE = /^L12695-(?:[5-9]|1\d)\./;
+/**
+ * Шийтгэлийг хэн оногдуулсан (1.8) гэдгээс аль шүүхэд гомдол гаргах (7.7) нь хамаарах тул хоёулаа хамт явна. Гомдлын хугацаа 7.7-д
+ * байдаг: түүнгүйгээр чат «хугацааг хуульд заагаагүй» гэж буруу хэлнэ.
+ */
+const APPEAL = "L12696-7.7";
+const COMPETENCE = "L12696-1.8";
 const BASICS: { special: RegExp; add: string[] }[] = [
   { special: /^L11634-(?:1\d|[2-9]\d)\./, add: ["L11634-2.5", "L11634-5.3"] },
   { special: OFFENCE, add: ["L12695-3.4"] },
   // Камерын торгууль: зөрчил нь өөрөө 14.7-д
   { special: /^L12695-3\.10$/, add: ["L12695-14.7", "L12695-3.4"] },
+  { special: /^(?:L12695-(?:3\.10|14\.7)|L12696-(?:1\.8|6\.6|7\.7))$/, add: [APPEAL, COMPETENCE] },
 ];
-/** Шийтгэлийг хэн оногдуулсан (1.8) гэдгээс аль шүүхэд гомдол гаргах (7.7) нь хамаарна */
-const APPEAL = "L12696-7.7";
-const COMPETENCE = "L12696-1.8";
 /**
  * Нэг үйлдлийн хүнд ба хөнгөн хэлбэр: Эрүүгийн хуулийн зүйл ↔ «эрүүгийн хариуцлага хүлээлгэхээргүй бол» гэсэн Зөрчлийн хуулийн зүйл.
  * Аль нь хэрэгжихийг хохирлын хэмжээ шийддэг тул нэгийг нь сонговол нөгөөг нь хамт өгнө.
@@ -115,7 +120,6 @@ export function withBasics(picked: string[]): string[] {
   const ids = [...new Set(picked.flatMap((id) => (TWIN.has(id) ? [id, TWIN.get(id)!] : [id])))];
   const add = BASICS.filter((b) => ids.some((id) => b.special.test(id))).flatMap((b) => b.add);
   // Хэмжээнээс хэтэрч хасагдахгүйн тулд эхний зүйлийн (хосынх нь) ард
-  if (ids.includes(APPEAL)) add.push(COMPETENCE);
   const lead = ids[0] && TWIN.get(ids[0]) === ids[1] ? 2 : 1;
   return [...new Set([...ids.slice(0, lead), ...add, ...ids.slice(lead)])];
 }
