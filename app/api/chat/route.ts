@@ -1,25 +1,14 @@
 import { currentAccount } from "@/lib/account/deps";
 import { BAD, json, logged, LOGIN_FIRST, readJson } from "@/lib/account/http";
+import { history, str } from "@/lib/chat/input";
 import { FREE_DAILY } from "@/lib/chat/config";
 import { chatOpen, getChatDeps } from "@/lib/chat/deps";
 import { askChat } from "@/lib/chat/service";
 import { passOpen } from "@/lib/pass/config";
-import { HISTORY, QUESTION_MAX, QUESTION_MIN } from "@/lib/chat/types";
+import { QUESTION_MAX, QUESTION_MIN } from "@/lib/chat/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-const str = (v: unknown) => (typeof v === "string" ? v.normalize("NFC").trim() : "");
-
-/** Бүртгэлгүй хүний яриа серверт хадгалагдахгүй тул өмнөхийг нь хөтөч нь илгээнэ */
-function history(v: unknown) {
-  if (!Array.isArray(v)) return [];
-  return v.slice(-HISTORY).flatMap((x: unknown) => {
-    const p = x as { question?: unknown; answer?: unknown } | null;
-    const [question, answer] = [str(p?.question), str(p?.answer)];
-    return question && answer ? [{ question, answer }] : [];
-  });
-}
 
 /** Асуулт: {text, consent: true, thread?, history?}. Асуулт, хариуг логд бичихгүй */
 export async function POST(req: Request) {

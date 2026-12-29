@@ -122,6 +122,12 @@ describe("AI чат: явц", () => {
     expect(d.library.articles).toHaveBeenCalledWith(["IH-232"]);
     expect(log.join("\n")).not.toMatch(/алданги|хувь/);
   });
+  it("админы туршилт хязгаарт баригдахгүй, зочдын өдрийн тоонд орохгүй", async () => {
+    const { d } = deps({ dailyCap: 1 });
+    for (let i = 0; i <= FREE_DAILY; i++) expect(await askChat(d, ask({ admin: true }))).toMatchObject({ ok: true, left: null, paid: false });
+    expect(await d.stats.range("2026-01-01", "2027-01-01")).toEqual([]);
+    expect(await askChat(d, ask())).toMatchObject({ ok: true, left: FREE_DAILY - 1 });
+  });
   it("энгийн яриа, санд байхгүй хууль: үндсэн загвар дуудахгүй, хуулийн асуултад тооцохгүй", async () => {
     for (const [data, kind] of [
       [{ topic: "hello" as const, question: Q, lawCodes: [] }, "talk"],

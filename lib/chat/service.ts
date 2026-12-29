@@ -10,7 +10,7 @@ import type { Library } from "@/lib/laws/library";
 import { addUsage, ZERO_USAGE } from "@/lib/geree/usage";
 import { hasPass, takePass } from "@/lib/pass/service";
 import type { PassStore } from "@/lib/pass/store";
-import { takeTurn } from "@/lib/stats/daily";
+import { takeTurn, type Turn } from "@/lib/stats/daily";
 import { bumpSafe, type StatsStore } from "@/lib/stats/stats";
 import { maskIds } from "@/lib/zaalt/clause";
 
@@ -32,6 +32,7 @@ export type Asked =
 /** Гурван дуудлагад нийт; хуудас үүнээс удаан хүлээхгүй */
 const TIMEOUT_MS = 90_000;
 const HISTORY_CHARS = 2000;
+const FREE_TURN: Turn = { ok: true, left: () => Infinity, refund: () => undefined };
 const TITLE_CHARS = 80;
 
 export const toPast = (t: ChatTurn): Past => ({ question: t.question, answer: [t.answer.text, ...t.answer.steps, t.answer.ask].filter(Boolean).join("\n") });
@@ -45,6 +46,8 @@ export interface Ask {
   thread: string | null;
   /** Хөтчөөс ирсэн өмнөх яриа (бүртгэлгүй хүн; серверт хадгалагдаагүй) */
   history: Past[];
+  /** Админаар нэвтэрсэн: туршилтын асуулт хязгаар, тоонд орохгүй */
+  admin?: boolean;
 }
 
 export async function askChat(d: ChatDeps, i: Ask): Promise<Asked> {
@@ -56,13 +59,13 @@ export async function askChat(d: ChatDeps, i: Ask): Promise<Asked> {
   const who = me ? `a:${me}` : `ip:${i.ip}`;
   let paid: boolean;
   try {
-    paid = !!me && (await hasPass(d.passes, me, at));
+    paid = !i.admin && !!me && (await hasPass(d.passes, me, at));
   } catch (e) {
     d.log(`[chat] pass ${e instanceof Error ? e.name : "error"}`);
     return { ok: false, reason: "failed" };
   }
   // Мессеж бүр хямд хязгаарт; үндсэн загвар дуудах хуулийн асуулт л чанга хязгаарт тооцогдоно
-  const talk = await takeTurn(d.stats, paid ? { service: "passtalk", who, perPerson: TALK_ACCOUNT, cap: Infinity, at } : { service: "talk", who, perPerson: me ? TALK_ACCOUNT : TALK_GUEST, cap: TALK_DAILY, at });
+  const talk = i.admin ? FREE_TURN : await takeTurn(d.stats, paid ? { service: "passtalk", who, perPerson: TALK_ACCOUNT, cap: Infinity, at } : { service: "talk", who, perPerson: me ? TALK_ACCOUNT : TALK_GUEST, cap: TALK_DAILY, at });
   if (!talk.ok) return talk.reason === "person" ? { ok: false, reason: "talk" } : talk;
   let legal: { left: number; paid: boolean; refund(): unknown } | null = null;
 
@@ -95,7 +98,9 @@ export async function askChat(d: ChatDeps, i: Ask): Promise<Asked> {
     } else {
       // Төлсөн хүн сайтын өдрийн хязгаарт баригдахгүй. Эрхийнх нь тоо дууссан бол бусадтай адил үнэгүй хэсгээс
       const pass = paid && me ? await takePass(d.passes, me, at) : null;
-      if (pass) {
+      if (i.admin) {
+        // хязгааргүй
+      } else if (pass) {
         legal = { ...pass, paid: true };
         await bumpSafe(d.stats, "pass:asked", at);
       } else {
