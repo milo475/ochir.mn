@@ -71,7 +71,7 @@ const ownNumbers = (input: DraftInput): Set<string> => amountsIn(input.situation
 
 /** Хариулт, өөрийн үг хоёрын бүх тоо */
 export const saidNumbers = (input: DraftInput): Set<string> => {
-  const said = `${answerLines(input)}\n${input.situation}`;
+  const said = `${answerLines(input)}\n${input.name ?? ""}\n${input.situation}`;
   // «2027-03-15» → 3, 15 (эхний тэггүй)
   return new Set([...amountsIn(said), ...numbersIn(said)].flatMap((n) => [n, n.replace(/^0+(?=\d)/, "")]));
 };

@@ -6,12 +6,13 @@ import { trackStart, trackSubmitted, useFormSteps } from "@/components/stats/tra
 import { PayNote } from "../PayNote";
 import { buildContract } from "@/lib/bichuuleh/build";
 import { freeKind } from "@/lib/bichuuleh/free/kinds";
-import { BLANK, answerError, draftInputError, draftInputZ, normalizeDraftAnswer, situationError, situationMax, visibleDraftQuestions } from "@/lib/bichuuleh/input";
-import { ALL_TYPES, contractDef } from "@/lib/bichuuleh/registry";
+import { BLANK, NAME_MAX, answerError, cleanName, draftInputError, draftInputZ, nameError, normalizeDraftAnswer, situationError, situationMax, visibleDraftQuestions } from "@/lib/bichuuleh/input";
+import { contractDef } from "@/lib/bichuuleh/registry";
 import { group, percent } from "@/lib/bichuuleh/text";
 import { startDraft, withDraftType, type WizardState as State } from "@/lib/bichuuleh/start";
 import type { DraftInput, DraftQuestion, DraftType } from "@/lib/bichuuleh/types";
 import { clearWizard, readWizard, saveWizard } from "@/lib/gomdol/v2/local";
+import { TypePicker, type Picked } from "./TypePicker";
 import { saveDraft, wizardKey } from "./storage";
 
 /**
@@ -58,7 +59,7 @@ type Props =
 export function DraftWizard(p: Props) {
   const revise = p.mode === "revise" ? p : null;
   const key = p.mode === "test" ? "ochir-bichuuleh-test" : wizardKey(revise?.token);
-  const [base] = useState<State>(() => (revise ? { type: revise.type, answers: revise.initial?.answers ?? {}, situation: revise.initial?.situation ?? "" } : EMPTY));
+  const [base] = useState<State>(() => (revise ? { type: revise.type, answers: revise.initial?.answers ?? {}, ...(revise.initial?.name ? { name: revise.initial.name } : {}), situation: revise.initial?.situation ?? "" } : EMPTY));
   /** Бэлэн гэрээг засаж байгаа — шууд хураангуйгаас эхэлнэ */
   const editing = !!revise?.initial;
   const [s, setS] = useState<State>(base);
@@ -119,11 +120,11 @@ export function DraftWizard(p: Props) {
   /** Бүх зүйл нь өөрийн үгээр бичсэн хэсгээс гардаг төрөл */
   const kind = s.type === "free" ? freeKind(s.answers.doc) : null;
   const parsed = useMemo(
-    () => (step.key === "review" && s.type ? draftInputZ.safeParse({ v: 1, type: s.type, answers: s.answers, situation: s.situation }) : null),
+    () => (step.key === "review" && s.type ? draftInputZ.safeParse({ v: 1, type: s.type, answers: s.answers, name: s.name, situation: s.situation }) : null),
     [step.key, s],
   );
   const plan = useMemo(() => (parsed?.success ? buildContract(parsed.data) : null), [parsed]);
-  const situationChanged = !!revise?.initial && (s.situation.trim() !== revise.initial.situation || (!!kind && s.answers.doc !== revise.initial.answers.doc));
+  const situationChanged = !!revise?.initial && (s.situation.trim() !== revise.initial.situation || (!!kind && (s.answers.doc !== revise.initial.answers.doc || cleanName(s.name ?? "") !== (revise.initial.name ?? ""))));
   /** Дахин найруулах эрхгүй бол өөрийн үгээр бичсэн хэсгийг өөрчлөх боломжгүй */
   const situationLocked = editing && !revise!.redraftAvailable;
 
@@ -138,7 +139,7 @@ export function DraftWizard(p: Props) {
   };
   const stepError = (st: Step): string | null => {
     if (st.key === "type") return s.type ? null : "Төрлөө сонгоорой.";
-    if (st.key === "q") return answerError(st.q, s.answers[st.q.id]);
+    if (st.key === "q") return answerError(st.q, s.answers[st.q.id]) ?? (st.q.id === "doc" ? nameError(s.name ?? "") : null);
     return st.key === "situation" ? situationError(s.situation, s.type!) : null;
   };
   const next = () => {
@@ -152,6 +153,16 @@ export function DraftWizard(p: Props) {
     // Засварт нэг хариуг өөрчлөөд, шинэ асуулт гараагүй бол шууд хураангуй руу буцна
     const open = steps.findIndex((st, n) => n > idx && stepError(st) !== null);
     go(editing ? (open < 0 ? steps.length - 1 : open) : idx + 1);
+  };
+  const pick = (o: Picked) => {
+    setS((x) => {
+      const y = withDraftType(x, o.type);
+      if (o.type !== "free") return y;
+      return { ...y, answers: o.doc ? { doc: o.doc } : {}, name: o.name || undefined };
+    });
+    hitStart(o.type);
+    // Төрөл нь тодорхой бол «ямар бичиг» гэж дахин асуухгүй
+    go(o.type === "free" && o.doc ? 2 : 1);
   };
   const answer = (id: string, v: string) => {
     setError(null);
@@ -247,7 +258,7 @@ export function DraftWizard(p: Props) {
             <span>
               {idx + 1} / {steps.length}
             </span>
-            {def && <span>{def.label}</span>}
+            {def && <span className="min-w-0 truncate pl-4">{(idx > 0 && kind && (s.name || s.answers.doc)) || def.label}</span>}
           </div>
           <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-line" aria-hidden>
             <div className="h-full rounded-full bg-ink transition-[width] duration-300" style={{ width: `${((idx + 1) / steps.length) * 100}%` }} />
@@ -271,27 +282,29 @@ export function DraftWizard(p: Props) {
         </div>
 
         {step.key === "type" && (
-          <div className="grid gap-2 sm:grid-cols-2">
-            {ALL_TYPES.filter((c) => c.type !== "free" || (p.mode !== "revise" && p.free)).map((c) => (
-              <button
-                key={c.type}
-                type="button"
-                aria-pressed={s.type === c.type}
-                onClick={() => {
-                  setS((x) => withDraftType(x, c.type));
-                  hitStart(c.type);
-                  go(1);
-                }}
-                className={`rounded-xl border p-4 text-left transition-colors ${s.type === c.type ? "border-ink bg-ink text-surface" : "border-line bg-surface hover:border-ink"}`}
-              >
-                <span className="block text-[16px] font-semibold">{c.label}</span>
-                <span className={`mt-0.5 block text-[13px] ${s.type === c.type ? "text-surface/80" : "text-muted"}`}>{c.hint}</span>
-              </button>
-            ))}
-          </div>
+          <TypePicker free={p.mode !== "revise" && p.free} type={s.type} doc={s.answers.doc} name={s.name} onPick={pick} />
         )}
 
         {step.key === "q" && <QuestionInput key={step.q.id} q={step.q} value={s.answers[step.q.id] ?? ""} onChange={(v) => answer(step.q.id, v)} />}
+        {step.key === "q" && step.q.id === "doc" && (
+          <div>
+            <label htmlFor="draft-doc-name" className="block text-[15px] font-semibold text-ink">
+              Яг ямар бичиг вэ? <span className="font-normal text-muted">(заавал биш)</span>
+            </label>
+            <input
+              id="draft-doc-name"
+              className="field mt-2"
+              value={s.name ?? ""}
+              maxLength={NAME_MAX + 1}
+              autoComplete="off"
+              placeholder="Жишээ: малчин хөлслөх гэрээ"
+              onChange={(e) => {
+                setError(null);
+                setS((x) => ({ ...x, name: e.target.value || undefined }));
+              }}
+            />
+          </div>
+        )}
 
         {step.key === "situation" && def && (
           <div className="space-y-3">
@@ -334,7 +347,7 @@ export function DraftWizard(p: Props) {
             <dl className="divide-y divide-line rounded-xl border border-line">
               {steps.map((st, n) => {
                 if (st.key !== "q" && st.key !== "situation") return null;
-                const [name, value] = st.key === "q" ? [st.q.short, display(st.q, s.answers[st.q.id])] : [kind ? "Таны бичсэн" : "Нэмэлт тохиролцоо", s.situation.trim() || "Байхгүй"];
+                const [name, value] = st.key === "q" ? [st.q.short, st.q.id === "doc" && s.name ? `${cleanName(s.name)} (${s.answers.doc})` : display(st.q, s.answers[st.q.id])] : [kind ? "Таны бичсэн" : "Нэмэлт тохиролцоо", s.situation.trim() || "Байхгүй"];
                 return (
                   <div key={name} className="flex items-start justify-between gap-3 p-4">
                     <div className="min-w-0">

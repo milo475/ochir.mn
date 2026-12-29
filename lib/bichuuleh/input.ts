@@ -86,11 +86,18 @@ export const situationError = (s: string, type: DraftType): string | null =>
       ? "Энд регистр, утас, данс, и-мэйлгүйгээр бичээрэй. Нэр, хаяг, утас, дансаа гэрээ бэлэн болсны дараа өөрийн төхөөрөмж дээр бөглөнө."
       : null;
 
+/** «Өөр гэрээ, бичиг»-ийн нэр. Хоосон байж болно */
+export const NAME_MAX = 120;
+export const cleanName = (s: string): string => s.replace(/\s+/g, " ").trim();
+export const nameError = (s: string): string | null =>
+  cleanName(s).length > NAME_MAX ? `Нэрийг ${NAME_MAX} тэмдэгтэд багтаагаарай. Дэлгэрэнгүйг дараагийн алхамд бичнэ.` : PRIVATE.some((r) => r.test(s)) ? "Энд регистр, утас, данс, и-мэйл бичихгүй. Зөвхөн бичгийн нэрийг бичээрэй." : null;
+
 export const draftInputZ = z
   .object({
     v: z.literal(1),
     type: z.enum(DRAFT_TYPES),
     answers: z.record(z.string().max(200)),
+    name: z.string().max(1000).default("").transform(cleanName),
     situation: z.string().default("").transform((s) => s.replace(/\r\n?/g, "\n").trim()),
   })
   .transform((v, ctx): DraftInput => {
@@ -115,7 +122,13 @@ export const draftInputZ = z
       fail("situation", s);
       return z.NEVER;
     }
-    return { v: 1, type: v.type, answers, situation: v.situation };
+    const name = v.type === "free" ? v.name : "";
+    const n = nameError(name);
+    if (n) {
+      fail("doc", n);
+      return z.NEVER;
+    }
+    return { v: 1, type: v.type, answers, ...(name ? { name } : {}), situation: v.situation };
   });
 
 export const draftInputError = (e: z.ZodError): string => {

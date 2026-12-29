@@ -135,6 +135,8 @@ export interface DraftInput {
   v: 1;
   type: DraftType;
   answers: Answers;
+  /** «Өөр гэрээ, бичиг»: хүний сонгосон, эсвэл өөрөө бичсэн нэр («Машин түрээслэх гэрээ») — AI-д очно */
+  name?: string;
   /** Хүний өөрийн үгээр бичсэн нэмэлт тохиролцоо — AI-д очно */
   situation: string;
 }

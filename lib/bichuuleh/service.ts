@@ -321,7 +321,7 @@ export async function reviseDraft(d: DraftDeps, token: string, input: DraftInput
   const c = await findByToken(d, token);
   if (!c) throw new DraftError("not_found");
   if (!canEdit(c) || input.type !== c.type) throw new DraftError("bad_state");
-  if (c.status === "DONE" && c.input && c.result && !redraft && input.situation === c.input.situation && (c.type !== "free" || input.answers.doc === c.input.answers.doc)) {
+  if (c.status === "DONE" && c.input && c.result && !redraft && input.situation === c.input.situation && (c.type !== "free" || (input.answers.doc === c.input.answers.doc && input.name === c.input.name))) {
     const same = JSON.stringify(input.answers) === JSON.stringify(c.input.answers);
     if (!same && !(await d.store.updateIf(c.id, ["DONE"], { input, pendingInput: null, result: refit(c.result, input, c.input), message: null }))) throw new DraftError("bad_state");
     return;

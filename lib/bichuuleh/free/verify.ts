@@ -4,7 +4,7 @@ import { changingSoon } from "@/lib/laws/choose";
 import type { LawArticleData, LawRef, VerifiedLawRef } from "@/lib/geree/types";
 import { LAW_TALK, clip, clipSentences, hasArticleNumber, lawNumbers } from "@/lib/gomdol/verify";
 import { freeKind } from "@/lib/bichuuleh/free/kinds";
-import type { RawFree } from "@/lib/bichuuleh/free/prompts";
+import { saidIn, type RawFree } from "@/lib/bichuuleh/free/prompts";
 import type { Review } from "@/lib/bichuuleh/prompts";
 import { LINE } from "@/lib/bichuuleh/text";
 import type { AiCaution, DraftInput, DraftResult, FreeDoc, FreeItem } from "@/lib/bichuuleh/types";
@@ -43,7 +43,7 @@ export function verifyFree(raw: RawFree, input: DraftInput, list: LawArticleData
   const kind = freeKind(input.answers.doc);
   const articles = new Map(list.map((a) => [a.id, a]));
   const said = saidNumbers(input);
-  const situation = normalizeForMatch(input.situation);
+  const situation = normalizeForMatch(saidIn(input));
   const quoted = (q: string) => clean(q).length >= 3 && containsAtWordBoundary(situation, normalizeForMatch(clean(q)));
   const problems: string[] = [];
   const dropped = { clauses: 0, cautions: 0, explanation: 0, reviewed: 0, lawRefs: 0 };
@@ -174,7 +174,7 @@ export function applyFreeReview(r: DraftResult, { decisions, missing }: Review, 
   const why = (id: string) => decisions.find((d) => d.id === id && !d.keep);
   const kind = freeKind(input.answers.doc);
   const said = saidNumbers(input);
-  const situation = normalizeForMatch(input.situation);
+  const situation = normalizeForMatch(saidIn(input));
   const told = (raw = "") => reasonOf(raw, said) ?? NOT_ADDED;
   const problems: string[] = [];
   const doc = r.doc!;

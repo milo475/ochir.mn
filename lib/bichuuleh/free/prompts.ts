@@ -83,8 +83,11 @@ Rules
 
 const safe = (s: string) => s.replace(/</g, "‹").replace(/>/g, "›");
 
+/** Хүний өөрийн үг: бичгийн нэр, тайлбар. Иш, тоог яг үүнтэй тулгана (free/verify.ts) */
+export const saidIn = (input: Pick<DraftInput, "name" | "situation">): string => (input.name ? `Хэрэгтэй бичиг: ${input.name}.\n${input.situation}` : input.situation);
+
 /** Хуулиа сонгоход, бичихэд хоёуланд нь өгөх асуудал */
-export const freeMatter = (input: DraftInput): string => `Бичиг: ${input.answers.doc ?? ""}\n\n${input.situation}`;
+export const freeMatter = (input: DraftInput): string => `Бичиг: ${input.answers.doc ?? ""}\n\n${saidIn(input)}`;
 
 export interface FreeProblems {
   /** Өмнөх оролдлогын түүхий үр дүн */
@@ -97,7 +100,7 @@ export function freeTask(input: DraftInput, today: string, fix?: FreeProblems): 
   return [
     `Today: ${today}.`,
     `Document the person chose: ${k.label} (form: ${k.form}). ${k.guide}`,
-    `<matter>\n${safe(input.situation)}\n</matter>`,
+    `<matter>\n${safe(saidIn(input))}\n</matter>`,
     ...(fix
       ? [
           `<previous>\n${safe(JSON.stringify(fix.previous))}\n</previous>`,
@@ -165,7 +168,7 @@ export function freeReviewTask(input: DraftInput, r: DraftResult, today: string)
   return [
     `Today: ${today}.`,
     `Document the person chose: ${k.label} (form: ${k.form}). ${k.guide}`,
-    `<matter>\n${safe(input.situation)}\n</matter>`,
+    `<matter>\n${safe(saidIn(input))}\n</matter>`,
     `<items>\n${freeItems(r).map((x) => `${x.id} ${safe(x.line)}`).join("\n")}\n</items>`,
   ].join("\n\n");
 }
