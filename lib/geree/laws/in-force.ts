@@ -86,6 +86,38 @@ function startsOn(note: string): string {
   return "";
 }
 
+const QUOTED = String.raw`["“”«»„]([^"“”«»„]+)["“”«»„]`;
+const REPLACED_RE = new RegExp(String.raw`${QUOTED}\s*гэснийг\s*${QUOTED}\s*гэж`, "gi");
+const INSERTED_RE = new RegExp(String.raw`${QUOTED}\s*гэсний\s+дараа\s*${QUOTED}`, "gi");
+const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** Бүтэн үг, бүтэн тоогоороо таарах газрууд: «400» нь «1 400 000», «400.5» дотор таарахгүй */
+const whole = (s: string) => new RegExp(String.raw`(?<![\p{L}\d]|\d[.,\s])${escape(s)}(?!\d|[.,]\d|\s\d{3}(?!\d))`, "gu");
+const count = (text: string, s: string) => [...text.matchAll(whole(s))].length;
+
+/**
+ * legalinfo.mn удахгүй мөрдөгдөх үгийг шууд текстэд нь оруулаад, хуучныг нь тэмдэглэлд үлдээдэг: «"50" гэснийг "400" гэж
+ * өөрчлөлт оруулсан бөгөөд 2027 … эхлэн дагаж мөрдөнө». Шинэ үг нь хэсэгт яг нэг удаа байгаа бол буцааж солиход өнөөдрийн үг яг
+ * гарна. Ганц эргэлзээ байвал null: хэсгийг урьдын адил хасна.
+ */
+function wordingToday(p: LawParagraph, children: LawParagraph[], notes: string[]): string | null {
+  let text = p.text;
+  for (const n of [...notes].reverse()) {
+    const own = bare(n);
+    const scope = own.split(/["“”«»„]/)[0]!;
+    if (/дугаарыг|найруул|нэмсэн|хас(?:сан|аж|ч)/i.test(own) || /зүйлийн|\d\s*(?:дахь|дэх|дах)\s/i.test(scope)) return null;
+    const swaps = [...own.matchAll(REPLACED_RE)].map((m) => ({ now: m[2]!.trim(), was: m[1]!.trim() }));
+    const adds = [...own.matchAll(INSERTED_RE)].map((m) => ({ now: `${m[1]!.trim()} ${m[2]!.trim()}`, was: m[1]!.trim() }));
+    const all = [...swaps, ...adds];
+    if (!all.length || all.length !== [...own.matchAll(/гэс[а-яөү]*ий/gi)].length || (/нэмэлт/i.test(own) && !adds.length)) return null;
+    if (all.some((x) => !x.now || !x.was || count(text, x.now) !== 1 || children.some((c) => count(c.text, x.now)))) return null;
+    // Нэг солилтын үр дүн нөгөөгийнхөө үгийг дахин үүсгэхгүйн тулд бүгдийг эхний текст дээрх байраар нь
+    const places = all.map((x) => ({ ...x, at: [...text.matchAll(whole(x.now))][0]!.index })).sort((a, b) => b.at - a.at);
+    if (places.some((x, i) => i > 0 && x.at + x.now.length > places[i - 1]!.at)) return null;
+    for (const x of places) text = text.slice(0, x.at) + x.was + text.slice(x.at + x.now.length);
+  }
+  return text;
+}
+
 type Effect = "whole" | number[];
 
 /** Хүчингүй болгосон тэмдэглэл юуг хассан бэ */
@@ -121,9 +153,13 @@ export function inForce(articles: LawArticleData[], now: Date): LawArticleData[]
   for (const a of articles) {
     const drop = new Set<number>();
     const pending = new Map<string, string>();
-    let whole = false;
+    const restored = new Map<number, { text: string; from: string }>();
+    let gone = false;
     a.paragraphs.forEach((p, i) => {
       const tail = TAIL_RE.exec(p.text)?.[1];
+      const future = p.notes.filter((n) => !REPEALED_RE.test(n) && period(n, now) === "before");
+      const today = future.length ? wordingToday(p, a.paragraphs.filter((x) => x !== p && inside(x, p)), future) : null;
+      if (today) restored.set(i, { text: today, from: future.map(startsOn).filter(Boolean).sort()[0] ?? "" });
       for (const n of tail ? [...p.notes, tail] : p.notes) {
         const when = period(n, now);
         const own = n === tail;
@@ -131,28 +167,33 @@ export function inForce(articles: LawArticleData[], now: Date): LawArticleData[]
           // Хүчингүй болох өдөр нь болоогүй: одоо хэвээр мөрдөгдөж байна
           if (when === "before") continue;
           const effect = repeals(n, i, a);
-          if (effect === "whole") whole = true;
+          if (effect === "whole") gone = true;
           else for (const k of own ? effect.filter((x) => x === i) : effect) drop.add(k);
         } else if (when === "over" && AMENDED_RE.test(bare(n)) && a.paragraphs.some((x) => inside(x, p) && x.notes.some((m) => actDate(m) > actDate(n)))) {
           // Түр өөрчлөлтийн дараа дахин өөрчилсөн: текст нь сүүлийнхээрээ
+        } else if (today && when === "before") {
+          // Өнөөдрийн үг нь сэргэсэн: үлдээнэ
         } else if (when !== "now") {
           // Шинэ найруулга нь мөрдөгдөөгүй (хуучин үг нь хуудсанд алга), эсвэл түр заалтын хугацаа дууссан
-          if (when === "before" && p.num && /өөрчл/i.test(n)) pending.set(p.num, startsOn(n));
-          if (/^энэ\s+зүйлийг/i.test(bare(n))) whole = true;
+          const name = p.num || (/^тайлбар/i.test(p.text) ? "тайлбар" : "");
+          if (when === "before" && name && /өөрчл/i.test(n)) pending.set(name, startsOn(n));
+          if (/^энэ\s+зүйлийг/i.test(bare(n))) gone = true;
           else for (const k of withChildren(i, a.paragraphs)) drop.add(k);
         }
       }
       // Текст нь зөвхөн тэмдэглэл: хэлэх зүйлгүй
       if (tail && bare(p.text).length <= tail.length + 3) drop.add(i);
     });
-    if (whole && !a.paragraphs.some((p) => p.notes.some((n) => RESTORED_RE.test(n)))) continue;
-    if (!drop.size) {
+    if (gone && !a.paragraphs.some((p) => p.notes.some((n) => RESTORED_RE.test(n)))) continue;
+    if (!drop.size && !restored.size) {
       out.push(a);
       continue;
     }
-    const paragraphs = a.paragraphs.filter((_, i) => !drop.has(i));
+    const kept = a.paragraphs.map((p, i) => ({ i, p: restored.has(i) ? { ...p, text: restored.get(i)!.text } : p })).filter(({ i }) => !drop.has(i));
+    const paragraphs = kept.map(({ p }) => p);
+    const changing = kept.flatMap(({ i, p }) => (restored.has(i) ? [{ num: p.num || "тайлбар", from: restored.get(i)!.from }] : []));
     if (!paragraphs.some((p) => p.text)) continue;
-    out.push({ ...a, paragraphs, text: articleText(paragraphs), ...(pending.size ? { pending: [...pending].map(([num, from]) => ({ num, from })) } : {}) });
+    out.push({ ...a, paragraphs, text: articleText(paragraphs), ...(pending.size ? { pending: [...pending].map(([num, from]) => ({ num, from })) } : {}), ...(changing.length ? { changing } : {}) });
   }
   return out;
 }

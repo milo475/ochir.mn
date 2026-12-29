@@ -1,6 +1,6 @@
 import { normalizeForMatch, verifyLawRefs, withSubParagraphs } from "@/lib/geree/verify";
 import type { LawArticleData } from "@/lib/geree/types";
-import { LAW_TALK, clip, hasArticleNumber, lawNumbers, numbersIn } from "@/lib/gomdol/verify";
+import { LAW_TALK, clip, clipSentences, hasArticleNumber, lawNumbers, numbersIn, sentences } from "@/lib/gomdol/verify";
 import { buildContract, contractNotes, contractText } from "@/lib/bichuuleh/build";
 import { answerLines, type RawExtra, type Review } from "@/lib/bichuuleh/prompts";
 import { contractDef } from "@/lib/bichuuleh/registry";
@@ -99,6 +99,15 @@ const NOT_ADDED = "Бид үүнийг гэрээнд найдвартай на�
 const SWAPPED = "Та аль тал болохоо өөрчилсөн тул энэ нөхцөл хэнд хамаарах нь өөрчлөгдсөн байж магадгүй. Тиймээс гэрээнээс хассан. Хоёулаа ярилцаад тусад нь бичиж, гарын үсэг зураарай.";
 const MAX = { clauses: 8, unused: 60, questions: 3, cautions: 3, explanation: 4 } as const;
 
+/**
+ * Яагаад ороогүйг хүнд хэлэх үг. Дугаартай, батлагдаагүй тоотой өгүүлбэрийг нь л хасна: ганц тооноос болж бүх тайлбарыг
+ * хаявал хүн шалтгааныг нь мэдэхгүй үлдэнэ. Хэлэх зүйл үлдээгүй бол null.
+ */
+export function reasonOf(raw: string, allowed: Set<string> | null): string | null {
+  const t = sentences(clean(raw)).filter((s) => !hasArticleNumber(s) && !PLACEHOLDER.test(s) && (!allowed || within(s, allowed))).join(" ");
+  return t.length >= 15 && /[а-яөү]/iu.test(t) ? clipSentences(t, 900) : null;
+}
+
 /** Кодын анхааруулгын эшлэлийг хуулийн сангаас бүтнээр нь авна; санд байхгүй, хүчингүй болсон бол орхино */
 export function noteLaws(input: DraftInput, articleList: LawArticleData[]): NonNullable<DraftResult["laws"]> {
   const articles = new Map(articleList.map((a) => [a.id, a]));
@@ -134,8 +143,7 @@ export function verifyExtra(raw: RawExtra, input: DraftInput, articleList: LawAr
     }
   }
   for (const u of raw.unused) {
-    const reason = tell(u.reason);
-    addUnused(u.quote, reason && !hasArticleNumber(reason) ? clip(reason, 500) : NOT_ADDED);
+    addUnused(u.quote, reasonOf(tell(u.reason), null) ?? NOT_ADDED);
   }
 
   const cautions: AiCaution[] = [];
@@ -148,13 +156,13 @@ export function verifyExtra(raw: RawExtra, input: DraftInput, articleList: LawAr
       dropped.cautions += 1;
       continue;
     }
-    if (cautions.length < MAX.cautions) cautions.push({ text: clip(text, 500), law });
+    if (cautions.length < MAX.cautions) cautions.push({ text: clipSentences(text, 700), law });
   }
 
   const explanation: string[] = [];
   for (const e of raw.explanation.map(tell).filter(Boolean)) {
     if (hasArticleNumber(e) || !within(e, known)) dropped.explanation += 1;
-    else if (explanation.length < MAX.explanation) explanation.push(clip(e, 400));
+    else if (explanation.length < MAX.explanation) explanation.push(clipSentences(e, 600));
   }
 
   return {
@@ -177,10 +185,7 @@ export function verifyExtra(raw: RawExtra, input: DraftInput, articleList: LawAr
 export function applyReview(r: DraftResult, { decisions, missing }: Review, input: DraftInput): DraftResult {
   const known = contractNumbers(input);
   const tell = forReader(input);
-  const said = (raw = ""): string => {
-    const note = tell(raw);
-    return note.length >= 15 && /[а-яөү]/iu.test(note) && !hasArticleNumber(note) && !PLACEHOLDER.test(note) && within(note, known) ? clip(note, 500) : NOT_ADDED;
-  };
+  const said = (raw = ""): string => reasonOf(tell(raw), known) ?? NOT_ADDED;
   const why = (id: string) => said(decisions.find((d) => d.id === id && !d.keep)?.note);
   const kept = new Set(decisions.filter((d) => d.keep).map((d) => d.id));
   for (const d of decisions) if (!d.keep) kept.delete(d.id);

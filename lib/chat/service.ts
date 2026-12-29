@@ -5,7 +5,7 @@ import { HISTORY, type ChatAnswer, type ChatTurn } from "@/lib/chat/types";
 import { spentOf } from "@/lib/geree/ai";
 import { newCheckId } from "@/lib/geree/token";
 import type { LawArticleData, Usage } from "@/lib/geree/types";
-import { withBasics } from "@/lib/laws/choose";
+import { trimCompetence, withBasics } from "@/lib/laws/choose";
 import type { Library } from "@/lib/laws/library";
 import { addUsage, ZERO_USAGE } from "@/lib/geree/usage";
 import { hasPass, takePass } from "@/lib/pass/service";
@@ -76,21 +76,29 @@ export async function askChat(d: ChatDeps, i: Ask): Promise<Asked> {
     const history = recent(saved ? saved.map(toPast) : i.history);
     const laws = await d.library.laws();
     if (!laws.length) throw new Error("LawLibraryEmpty");
-    const about = await d.ai.laws({ question, history, laws, signal });
-    usage = addUsage(usage, about.usage);
-    const { topic } = about.data;
-    const chosen = topic === "legal" ? laws.filter((l) => about.data.lawCodes.includes(l.code)).slice(0, MAX_LAWS) : [];
-    let articles: LawArticleData[] = [];
-    if (chosen.length) {
-      const titles = await d.library.titles(chosen.map((l) => l.code));
-      const picked = await d.ai.pick({ question: about.data.question.trim() || question, laws: chosen, titles, signal });
-      usage = addUsage(usage, picked.usage);
-      const known = new Set(titles.map((t) => t.id));
-      articles = fitArticles(await d.library.articles(withBasics([...new Set(picked.data.articleIds)].filter((id) => known.has(id)))));
-    }
+    const find = async (careful: boolean) => {
+      const about = await d.ai.laws({ question, history, laws, careful, signal });
+      usage = addUsage(usage, about.usage);
+      const { topic } = about.data;
+      const chosen = topic === "legal" ? laws.filter((l) => about.data.lawCodes.includes(l.code)).slice(0, MAX_LAWS) : [];
+      let articles: LawArticleData[] = [];
+      if (chosen.length) {
+        const titles = await d.library.titles(chosen.map((l) => l.code));
+        const picked = await d.ai.pick({ question: about.data.question.trim() || question, laws: chosen, titles, careful, signal });
+        usage = addUsage(usage, picked.usage);
+        const known = new Set(titles.map((t) => t.id));
+        articles = fitArticles(trimCompetence(await d.library.articles(withBasics([...new Set(picked.data.articleIds)].filter((id) => known.has(id))))));
+      }
+      return { topic, chosen, articles };
+    };
+    let found = await find(false);
+    // Хямд загвар заримдаа юу ч сонгохгүй: «хууль алга» гэхээсээ өмнө илүү чадалтайгаар нэг удаа дахин хайна
+    let careful = found.topic === "legal" && !found.articles.length;
+    if (careful) found = await find(true);
+    const { topic } = found;
     const said = [question, ...history.map((h) => h.question)].join("\n");
     if (topic === "other") answer = OFF_TOPIC;
-    else if (!articles.length) {
+    else if (!found.articles.length) {
       const noLaw = topic === "legal";
       const r = await d.ai.talk({ question, history, noLaw, signal });
       usage = addUsage(usage, r.usage);
@@ -111,11 +119,20 @@ export async function askChat(d: ChatDeps, i: Ask): Promise<Asked> {
         }
         legal = { left: turn.left(), paid: false, refund: turn.refund };
       }
-      const r = await d.ai.answer({ question, history, articles, signal });
-      usage = addUsage(usage, r.usage);
-      // Зөвхөн тоо: яагаад «хууль алга» гэснийг ойлгоход, асуултын агуулгагүй
-      d.log(`[chat] laws=${chosen.length} articles=${articles.length} covered=${r.data.covered} refs=${r.data.lawRefs.length}`);
-      answer = verifyAnswer(r.data, articles, said);
+      const reply = async ({ chosen, articles }: typeof found) => {
+        const r = await d.ai.answer({ question, history, articles, signal });
+        usage = addUsage(usage, r.usage);
+        // Зөвхөн тоо: яагаад «хууль алга» гэснийг ойлгоход, асуултын агуулгагүй
+        d.log(`[chat] laws=${chosen.length} articles=${articles.length} covered=${r.data.covered} refs=${r.data.lawRefs.length}`);
+        return verifyAnswer(r.data, articles, said);
+      };
+      answer = await reply(found);
+      if (answer?.kind === "no_law" && !careful) {
+        careful = true;
+        const had = new Set(found.articles.map((a) => a.id));
+        const again = await find(true);
+        if (again.articles.some((a) => !had.has(a.id))) answer = await reply(again);
+      }
     }
     if (!answer) throw new Error("ChatNothingLeft");
   } catch (e) {

@@ -41,7 +41,7 @@ export const FREE_SCHEMA = obj({
   attachments: arr(str("One document, named as the person named it or as a provided article requires it."), "Letters: papers to attach, at most 10. Otherwise empty."),
   unused: arr(obj({ quote: str("Words copied exactly from <matter>."), reason: str("1–2 plain Mongolian sentences: why it is not in the document and what the person can do.") }), "Every wish or important fact in <matter> that the document leaves out."),
   questions: arr(str("One short plain Mongolian question."), "0–5 missing facts that would change the document, the most important first."),
-  cautions: arr(obj({ text: str("1–2 plain Mongolian sentences. No law names or article numbers."), lawRefs: arr(lawRefSchema, "0 or 1 provided paragraph that directly supports this.") }), "0–5 things this person must know: where and by when to file, fee, notary or registration, a risk in a term."),
+  cautions: arr(obj({ text: str("1–2 plain Mongolian sentences. No law names or article numbers."), lawRefs: arr(lawRefSchema, "0 or 1 provided paragraph that directly supports this.") }), "0–5 things this person must know: where and by when to file, fee, notary or registration, a risk in a term, or a further right a provided article may give them that they did not ask for (said as a possibility)."),
   explanation: arr(str("One plain Mongolian sentence."), "2–5 sentences: what this document does for the person."),
 });
 

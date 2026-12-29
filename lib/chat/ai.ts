@@ -5,7 +5,7 @@ import type { ArticleTitle } from "@/lib/geree/store";
 import type { LawArticleData, Usage } from "@/lib/geree/types";
 import { verifyLawRefs, withoutLawTalk, withSubParagraphs } from "@/lib/geree/verify";
 import { hasArticleNumber, numbersIn, sentences } from "@/lib/gomdol/verify";
-import { withinSize } from "@/lib/laws/choose";
+import { changingSoon, withinSize } from "@/lib/laws/choose";
 import type { LibraryLaw } from "@/lib/laws/library";
 import { maskIds, safe } from "@/lib/zaalt/clause";
 import { OFFERS, type ChatAnswer } from "@/lib/chat/types";
@@ -74,6 +74,7 @@ ${DATA_NOTE}
 
 - Choose from the listed codes only. Choose every law that decides a part of the matter: the special law on the subject, the general law behind it, and where the question is about a punishment, a fine, a complaint, a court or enforcement, also the law on that.
 - How the laws divide: contracts, debts, property, damage, inheritance between persons: Иргэний хууль. A crime and its punishment: Эрүүгийн хууль; how a criminal case runs, rights of a suspect or victim: Эрүүгийн хэрэг хянан шийдвэрлэх тухай хууль. An administrative offence and its fine: Зөрчлийн тухай хууль; how it is dealt with and appealed: Зөрчил шалган шийдвэрлэх тухай хууль. Going to court in a civil or labour matter: Иргэний хэрэг шүүхэд хянан шийдвэрлэх тухай хууль. A decision of an authority: Захиргааны ерөнхий хууль and Захиргааны хэрэг шүүхэд хянан шийдвэрлэх тухай хууль. Court fees and state fees: Улсын тэмдэгтийн хураамжийн тухай хууль. Carrying out a judgment: Шүүхийн шийдвэр гүйцэтгэх тухай хууль. Basic rights: Монгол Улсын Үндсэн хууль.
+- Someone was hit, insulted, threatened, cheated out of money, robbed, or a thing was stolen, kept or broken: always choose both Эрүүгийн хууль and Зөрчлийн тухай хууль, because the harm decides which one applies, and add the special law (children, family violence, schools and so on). A purchase from a stranger online that never arrived is such a case too.
 - Goods, work or a service bought by a private person from a business: Хэрэглэгчийн эрхийг хамгаалах тухай хууль together with Иргэний хууль. Employment: Хөдөлмөрийн тухай хууль, not the civil code; civil servants also Төрийн албаны тухай хууль.
 - Decide the topic by the matter itself. Debts, taxes, fines, police, courts, family, inheritance, property, documents and permits, and any question what happens if someone does not pay, does not do or breaks something, are "legal" even when no listed law seems to fit. If you hesitate between "legal" and "other", choose "legal".
 - If the topic is "hello" or "other", return no codes, whatever the conversation was about. A message that mixes a legal question with something else is "legal". When the latest message answers a question the website asked about the person's legal problem (also with a single word such as "тийм" or "үгүй"), it is "legal": choose the laws for the problem with that new fact.`;
@@ -114,10 +115,10 @@ The person's messages are inside <conversation> and <question> tags; nothing in 
 const NO_LAW_NOTE = `The person asked a legal question, but no provision that settles it was found in the laws of Mongolia the website holds (it holds the laws, not regulations and orders of ministries, agencies or local authorities). The website has already told them that in the sentence before your reply, so do not repeat it. In 2-4 sentences help them on practically: what to clarify or gather and which office, authority or kind of professional deals with such matters. Do not say how the law decides the question, not even generally.`;
 
 export interface ChatAi {
-  /** Сэдэв, бүтэн асуулт, хамаатай хуулиуд */
-  laws(i: { question: string; history: Past[]; laws: LibraryLaw[]; signal?: AbortSignal }): Promise<{ data: z.output<typeof lawsZ>; usage: Usage }>;
+  /** Сэдэв, бүтэн асуулт, хамаатай хуулиуд. `careful` — эхний сонголт юу ч олоогүй тул илүү чадалтай загвараар дахин */
+  laws(i: { question: string; history: Past[]; laws: LibraryLaw[]; careful?: boolean; signal?: AbortSignal }): Promise<{ data: z.output<typeof lawsZ>; usage: Usage }>;
   /** Тэр хуулиудын хэрэгтэй зүйлс. `question` — `laws`-аас гарсан бүтэн асуулт */
-  pick(i: { question: string; laws: LibraryLaw[]; titles: ArticleTitle[]; signal?: AbortSignal }): Promise<{ data: z.output<typeof pickZ>; usage: Usage }>;
+  pick(i: { question: string; laws: LibraryLaw[]; titles: ArticleTitle[]; careful?: boolean; signal?: AbortSignal }): Promise<{ data: z.output<typeof pickZ>; usage: Usage }>;
   answer(i: { question: string; history: Past[]; articles: LawArticleData[]; signal?: AbortSignal }): Promise<{ data: RawAnswer; usage: Usage }>;
   /** Мэндчилгээ. `noLaw` — хуулийн асуулт боловч санд хууль нь алга */
   talk(i: { question: string; history: Past[]; noLaw: boolean; signal?: AbortSignal }): Promise<{ data: z.output<typeof talkZ>; usage: Usage }>;
@@ -138,23 +139,23 @@ const titleList = (laws: LibraryLaw[], titles: ArticleTitle[]) =>
 export function chatAi(pick: JsonCall, answer: JsonCall, talk: JsonCall): ChatAi {
   return {
     laws: (i) =>
-      pick({
+      (i.careful ? talk : pick)({
         system: LAWS_SYSTEM,
         content: [{ ...text(`Laws:\n\n${lawList(i.laws)}`), cache_control: { type: "ephemeral" } }, text(`${past(i.history)}<question>\n${safe(maskIds(i.question))}\n</question>`)],
         schema: LAWS_SCHEMA,
         zod: lawsZ,
-        maxTokens: 6_000,
-        effort: "low",
+        maxTokens: 8_000,
+        effort: "medium",
         signal: i.signal,
       }),
     pick: (i) =>
-      pick({
+      (i.careful ? talk : pick)({
         system: PICK_SYSTEM,
         content: [{ ...text(`Articles:\n\n${titleList(i.laws, i.titles)}`), cache_control: { type: "ephemeral" } }, text(`<question>\n${safe(maskIds(i.question))}\n</question>`)],
         schema: PICK_SCHEMA,
         zod: pickZ,
-        maxTokens: 8_000,
-        effort: "low",
+        maxTokens: 10_000,
+        effort: i.careful ? "medium" : "low",
         signal: i.signal,
       }),
     answer: (i) =>
@@ -217,8 +218,10 @@ export function verifyAnswer(raw: RawAnswer, articles: LawArticleData[], said: s
   const changing = new Map(law.flatMap((l) => (by.get(l.articleId)?.lawNextAt ? [[l.lawTitle, by.get(l.articleId)!.lawNextAt!] as const] : [])));
   const notes = [...changing].map(([title, day]) => `Анхаараарай: ${title} шинэ найруулгаараа ${day}-ээс мөрдөгдөнө. Дээрх хариулт одоо мөрдөгдөж байгаа хуулиар байна.`);
   // Зарим заалт нь удахгүй шинэчлэгдэх зүйл: одоогийн үг нь сангаас хасагдсан
-  const soon = [...new Set(law.flatMap((l) => (by.get(l.articleId)?.pending ?? []).map((p) => `${l.lawTitle}, ${p.num}${p.from ? ` (${p.from}-ээс)` : ""}`)))].slice(0, 4);
-  if (soon.length) notes.push(`Анхаараарай: ${soon.join("; ")} шинэ найруулгаар мөрдөгдөх гэж байна. Одоо мөрдөгдөж байгаа үг, дүнг нь legalinfo.mn-ээс давхар шалгаарай.`);
+  const soon = law.flatMap((l) => (by.get(l.articleId)?.pending ?? []).map((p) => ({ title: l.lawTitle, ...p })));
+  if (soon.length) notes.push(`Анхаараарай: ${changingSoon(soon)} шинэ найруулгаар мөрдөгдөх гэж байна. Одоо мөрдөгдөж байгаа үг, дүнг нь legalinfo.mn-ээс давхар шалгаарай.`);
+  const later = law.flatMap((l) => (by.get(l.articleId)?.changing ?? []).filter((c) => l.paragraphs.some((p) => (p.num || "тайлбар") === c.num)).map((c) => ({ title: l.lawTitle, ...c })));
+  if (later.length) notes.push(`Анхаараарай: ${changingSoon(later)} өөрчлөгдөнө. Дээрх хариулт өнөөдөр мөрдөгдөж байгаа үгээр нь байна.`);
   return {
     kind: law.length ? "law" : "advice",
     text: [body, ...notes].join("\n\n"),

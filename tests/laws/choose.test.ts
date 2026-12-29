@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { LawArticleData } from "@/lib/geree/types";
-import { chooseArticles, moreLaws, withBasics, withMore, withinSize, type LawChooser } from "@/lib/laws/choose";
+import { changingSoon, chooseArticles, moreLaws, trimCompetence, withBasics, withMore, withinSize, type LawChooser } from "@/lib/laws/choose";
 import type { Library } from "@/lib/laws/library";
 
 const a = (id: string, size = 10): LawArticleData => ({ id, lawCode: "L1", number: "1", title: "Т", paragraphs: [], text: "х".repeat(size), sourceUrl: "u" });
@@ -30,9 +30,26 @@ describe("хуулийн зүйл сонгох", () => {
     expect(articles).not.toHaveBeenCalled();
   });
   it("гэмт хэрэг, зөрчлийн зүйлтэй хамт нэгжийн үнэ, хохирлын хэмжээг өгнө", () => {
-    expect(withBasics(["L11634-17.1", "L11634-8.1"])).toEqual(["L11634-17.1", "L11634-2.5", "L11634-5.3", "L11634-8.1"]);
-    expect(withBasics(["L12695-14.7"])).toEqual(["L12695-14.7", "L12695-3.4"]);
+    expect(withBasics(["L11634-17.1", "L11634-8.1"])).toEqual(["L11634-17.1", "L12695-8.6", "L11634-2.5", "L11634-5.3", "L12695-3.4", "L11634-8.1"]);
+    expect(withBasics(["L12695-11.19"])).toEqual(["L12695-11.19", "L12695-3.4"]);
     expect(withBasics(["L11634-8.1", "IH-232"])).toEqual(["L11634-8.1", "IH-232"]);
+  });
+  it("гэмт хэрэг, түүний хөнгөн хэлбэрийн зөрчил хосоороо очно: бага дүнтэй хулгайг «хуульд алга» гэж хэлэхгүй", () => {
+    expect(withBasics(["IH-1", "L11634-17.8"])).toEqual(["IH-1", "L11634-2.5", "L11634-5.3", "L12695-3.4", "L11634-17.8", "L12695-8.8"]);
+    expect(withBasics(["L12695-8.6"])).toContain("L11634-17.1");
+  });
+  it("торгуулийн гомдол: хэн шийтгэдэг тухай зүйлийн хамаатай хэсгийг л өгнө", () => {
+    expect(withBasics(["L12695-3.10", "L12696-7.7"])).toEqual(expect.arrayContaining(["L12695-14.7", "L12696-1.8"]));
+    const p = (num: string, text: string) => ({ num, text, notes: [] });
+    const c = { ...a("L12696-1.8"), number: "1.8", paragraphs: [p("6", "Дараахь албан тушаалтан:"), p("6.8", "цагдаа 14.7, 15.1 дүгээр зүйл"), p("6.9", "байцаагч 14.6 дугаар зүйлийн 7, 14.70, 5.14.7")] };
+    const [, r] = trimCompetence([{ ...a("L12695-14.7"), number: "14.7" }, c]);
+    expect(r!.paragraphs.map((x) => x.num)).toEqual(["6", "6.8"]);
+    expect(r!.text).not.toContain("байцаагч");
+    expect(trimCompetence([c])[0]).toBe(c);
+  });
+  it("удахгүй өөрчлөгдөх заалтыг хуулиар нь бүлэглэнэ", () => {
+    const x = (title: string, num: string, from?: string) => ({ title, num, from });
+    expect(changingSoon([x("А хууль", "5.2", "2027-01-01"), x("А хууль", "5.3", "2027-01-01"), x("А хууль", "5.2", "2027-01-01"), x("Б хууль", "1.1")])).toBe("А хууль, 5.2, 5.3 (2027-01-01-ээс); Б хууль, 1.1");
   });
   it("«Бусад» төрөлд сонголт алдвал үйлчилгээ зогсохгүй", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => undefined);

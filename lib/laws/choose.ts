@@ -86,14 +86,65 @@ export function lawChooser(call: JsonCall): LawChooser {
  * Тусгай ангийн зүйл нь ерөнхий ангийн тодорхойлолтгүйгээр ойлгогдохгүй: «нэгж» хэдэн төгрөг вэ, «бага хэмжээний хохирол» хэд вэ.
  * Гэмт хэрэг, зөрчлийн зүйл сонгогдвол тэдгээрийг хамт өгнө.
  */
+/** Зөрчлийн тухай хуулийн тусгай ангийн зүйл */
+const OFFENCE = /^L12695-(?:[5-9]|1\d)\./;
 const BASICS: { special: RegExp; add: string[] }[] = [
   { special: /^L11634-(?:1\d|[2-9]\d)\./, add: ["L11634-2.5", "L11634-5.3"] },
-  { special: /^L12695-(?:[5-9]|1\d)\./, add: ["L12695-3.4"] },
+  { special: OFFENCE, add: ["L12695-3.4"] },
+  // Камерын торгууль: зөрчил нь өөрөө 14.7-д
+  { special: /^L12695-3\.10$/, add: ["L12695-14.7", "L12695-3.4"] },
 ];
-export function withBasics(ids: string[]): string[] {
+/** Шийтгэлийг хэн оногдуулсан (1.8) гэдгээс аль шүүхэд гомдол гаргах (7.7) нь хамаарна */
+const APPEAL = "L12696-7.7";
+const COMPETENCE = "L12696-1.8";
+/**
+ * Нэг үйлдлийн хүнд ба хөнгөн хэлбэр: Эрүүгийн хуулийн зүйл ↔ «эрүүгийн хариуцлага хүлээлгэхээргүй бол» гэсэн Зөрчлийн хуулийн зүйл.
+ * Аль нь хэрэгжихийг хохирлын хэмжээ шийддэг тул нэгийг нь сонговол нөгөөг нь хамт өгнө.
+ */
+const TWINS: [string, string][] = [
+  ["L11634-11.6", "L12695-5.3"], // хөнгөн хохирол учруулах — биед халдах
+  ["L11634-17.1", "L12695-8.6"], // хулгайлах
+  ["L11634-17.4", "L12695-8.7"], // хөрөнгө завших
+  ["L11634-17.5", "L12695-8.9"], // алдаатай гүйлгээ, гээгдэл эд хөрөнгө завших
+  ["L11634-17.8", "L12695-8.8"], // эд хөрөнгө устгах, гэмтээх
+  ["L11634-27.10", "L12695-14.7"], // замын хөдөлгөөн
+];
+const TWIN = new Map(TWINS.flatMap(([a, b]) => [[a, b], [b, a]] as const));
+
+export function withBasics(picked: string[]): string[] {
+  const ids = [...new Set(picked.flatMap((id) => (TWIN.has(id) ? [id, TWIN.get(id)!] : [id])))];
   const add = BASICS.filter((b) => ids.some((id) => b.special.test(id))).flatMap((b) => b.add);
-  // Хэмжээнээс хэтэрч хасагдахгүйн тулд эхний зүйлийн ард
-  return [...new Set([...ids.slice(0, 1), ...add, ...ids.slice(1)])];
+  // Хэмжээнээс хэтэрч хасагдахгүйн тулд эхний зүйлийн (хосынх нь) ард
+  if (ids.includes(APPEAL)) add.push(COMPETENCE);
+  const lead = ids[0] && TWIN.get(ids[0]) === ids[1] ? 2 : 1;
+  return [...new Set([...ids.slice(0, lead), ...add, ...ids.slice(lead)])];
+}
+
+/**
+ * Харьяаллын 1.8 дугаар зүйл 28 000 тэмдэгт: сонгосон зөрчлүүдийн дугаар дурдсан хэсгийг нь л үлдээнэ (үг үсгийг хөндөхгүй).
+ * Зөрчил нь сонгогдоогүй бол өөрчлөхгүй.
+ */
+export function trimCompetence(articles: LawArticleData[]): LawArticleData[] {
+  const nums = articles.filter((a) => OFFENCE.test(a.id)).map((a) => a.number);
+  if (!nums.length) return articles;
+  const names = nums.map((n) => new RegExp(`(?<![\\d.])${n.replace(/\./g, "\\.")}(?![\\d]|\\.\\d)`, "u"));
+  const about = (s: string) => names.some((n) => n.test(s));
+  return articles.map((a) => {
+    if (a.id !== COMPETENCE) return a;
+    const paragraphs = a.paragraphs.filter((p) => p.num === "1" || p.num === "6" || about(p.text));
+    return { ...a, paragraphs, text: paragraphs.map((p) => `${p.num}.${p.text}`).join("\n") };
+  });
+}
+
+/** «Хууль, 5.2, 5.3 (2027-01-01-ээс); …»: удахгүй өөрчлөгдөх заалтуудыг хууль, өдрөөр нь бүлэглэнэ */
+export function changingSoon(list: { title: string; num: string; from?: string }[]): string {
+  const groups = new Map<string, { title: string; from: string; nums: Set<string> }>();
+  for (const { title, num, from = "" } of list) {
+    const key = `${title}|${from}`;
+    if (!groups.has(key)) groups.set(key, { title, from, nums: new Set() });
+    groups.get(key)!.nums.add(num);
+  }
+  return [...groups.values()].slice(0, 4).map((g) => `${g.title}, ${[...g.nums].slice(0, 6).join(", ")}${g.from ? ` (${g.from}-ээс)` : ""}`).join("; ");
 }
 
 /** Багтаамжаас хэтрүүлэх урт зүйлийг алгасаад, дараагийнхыг нь үргэлжлүүлж авна */
@@ -129,7 +180,7 @@ export async function chooseArticles(o: { chooser: LawChooser; library: Library;
   }
   const main = withBasics(picked);
   const ids = [...new Set([...main.slice(0, FIRST), ...(o.always ?? []), ...main])];
-  return { articles: withinSize(await o.library.articles(ids), { count: ids.length, chars: MAX_CHARS }), usage };
+  return { articles: withinSize(trimCompetence(await o.library.articles(ids)), { count: ids.length, chars: MAX_CHARS }), usage };
 }
 
 /** Локал, тестийн хуурамч сонголт: эхний хоёр хуулийн эхний зүйлс */

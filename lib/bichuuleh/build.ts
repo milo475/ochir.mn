@@ -1,7 +1,7 @@
 import { other } from "@/lib/bichuuleh/contracts/common";
 import { chapterWord } from "@/lib/geree/mn";
 import { citationLead } from "@/lib/gomdol/letter";
-import { fullQuote } from "@/lib/gomdol/v2/docs";
+import { fullQuote } from "@/lib/gomdol/quote";
 import { BLANK } from "@/lib/bichuuleh/input";
 import { contractDef } from "@/lib/bichuuleh/registry";
 import { LINE, dayMn, orLine } from "@/lib/bichuuleh/text";
@@ -54,8 +54,17 @@ export const context = (input: DraftInput, details: Details = EMPTY_DETAILS): Bu
 const AI_SECTION = "Нэмэлт нөхцөл";
 
 /** Хуулийн заалтыг албан текстээр нь иш татаж, араас нь AI-ийн тайлбарыг тавина. Нэр, дугаарыг код бичнэ */
-const withLaw = (x: FreeDoc["sections"][number]["items"][number]): string =>
-  [...x.law.map((l) => `${citationLead(l.ref, l.paragraph || (l.ref.paragraphs[0]?.num ?? ""))} «${fullQuote({ quote: l.quote, law: l.ref })}» гэж заасан.`), x.text].join(" ");
+const withLaw = (x: FreeDoc["sections"][number]["items"][number], cited: Set<string>): string =>
+  [
+    ...x.law.flatMap((l) => {
+      const line = `${citationLead(l.ref, l.paragraph || (l.ref.paragraphs[0]?.num ?? ""))} «${fullQuote({ quote: l.quote, law: l.ref })}» гэж заасан.`;
+      // Нэг бичигт ижил өгүүлбэрийг хоёр удаа иш татахгүй
+      if (cited.has(line)) return [];
+      cited.add(line);
+      return [line];
+    }),
+    x.text,
+  ].join(" ");
 
 /** Дурын сэдвийн бичиг (`free`) */
 export function buildFree(doc: FreeDoc, details: Details = EMPTY_DETAILS): ContractModel {
@@ -88,6 +97,7 @@ export function buildFree(doc: FreeDoc, details: Details = EMPTY_DETAILS): Contr
     .map((c) => ({ id: c.key, text: wording[c.key] ?? c.text, law: [], basis: "" }));
   const sections = [...doc.sections, ...(contract ? [{ heading: "Бусад зүйл", items: closing }] : [])];
   let n = 0;
+  const cited = new Set<string>();
   return {
     ...(contract ? {} : { head: { to: doc.form === "letter" ? orLine(doc.addressee) : "", parties: (["a", "b"] as const).filter((k) => role(k)).map((k): [string, string] => [role(k), `${k === "a" || doc.form === "deed" ? who(k) : orLine(person(k).name)}, хаяг: ${orLine(person(k).address)}`]) } }),
     title: doc.title,
@@ -100,7 +110,7 @@ export function buildFree(doc: FreeDoc, details: Details = EMPTY_DETAILS): Contr
       ...sections.map((s, i) => ({
         no: contract ? chapterWord(i + 1) : "",
         heading: s.heading,
-        clauses: s.items.map((x, k) => ({ no: contract ? `${i + 1}.${k + 1}` : "", key: x.id, text: contract || doc.form === "deed" ? x.text : withLaw(x), law: [], ai: x.id.startsWith("P") ? x.id : null })),
+        clauses: s.items.map((x, k) => ({ no: contract ? `${i + 1}.${k + 1}` : "", key: x.id, text: contract || doc.form === "deed" ? x.text : withLaw(x, cited), law: [], ai: x.id.startsWith("P") ? x.id : null })),
       })),
       ...(doc.attachments.length ? [{ no: "", heading: "Хавсаргасан баримт", clauses: doc.attachments.map((t, i) => ({ no: String((n = i + 1)), key: `A${n}`, text: t, law: [], ai: null })) }] : []),
     ],

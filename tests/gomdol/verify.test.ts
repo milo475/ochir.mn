@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { LawArticleData } from "@/lib/geree/types";
 import { citationLead, dateMn, renderLetter } from "@/lib/gomdol/letter";
 import type { ComplaintInput, RawDraft } from "@/lib/gomdol/types";
-import { hasArticleNumber, sanitizeNumbers, verifyDraft } from "@/lib/gomdol/verify";
+import { clipSentences, hasArticleNumber, sanitizeNumbers, verifyDraft } from "@/lib/gomdol/verify";
 
 const art = (id: string, lawCode: LawArticleData["lawCode"], paras: [string, string][]): LawArticleData => ({
   id,
@@ -189,7 +189,7 @@ describe("renderLetter — гомдлын текст", () => {
     expect(empty).toContain("[Таны овог нэр]");
     expect(empty).toContain("[Утасны дугаар]");
     expect(empty).toContain("ШААРДЛАГА");
-    expect(empty).toContain("Иргэний хуулийн 254 дүгээр зүйлийн 254.1-д «доголдолгүй эд хөрөнгө шаардах эрхтэй» гэж заасан. Миний утас доголдолтой.");
+    expect(empty).toContain("Иргэний хуулийн 254 дүгээр зүйлийн 254.1-д «Худалдан авагч нь доголдолтой эд хөрөнгийн оронд доголдолгүй эд хөрөнгө шаардах эрхтэй» гэж заасан. Миний утас доголдолтой.");
     expect(empty).toContain("1. Утсыг шинэ утсаар солихыг хүсье.");
     expect(empty).toContain("Хариуг 10 хоногийн дотор бичгээр өгнө үү.");
     expect(empty).toMatch(/холбогдох байгууллагад хандах болно/);
@@ -203,5 +203,13 @@ describe("renderLetter — гомдлын текст", () => {
 
   it("«хандах болно» өгүүлбэр зөвхөн шалгагдсан байгууллага байвал", () => {
     expect(renderLetter({ ...result, escalation: [] }, { name: "", address: "", phone: "", email: "" }, date)).not.toMatch(/хандах болно/);
+  });
+});
+
+describe("clipSentences", () => {
+  it("өгүүлбэрийн дундуур тасдахгүй", () => {
+    expect(clipSentences("Эхний өгүүлбэр. Хоёр дахь нь урт өгүүлбэр.", 25)).toBe("Эхний өгүүлбэр.");
+    expect(clipSentences("Богино.", 25)).toBe("Богино.");
+    expect(clipSentences("ганц урт өгүүлбэр цэггүй үргэлжилсээр", 12)).toMatch(/…$/);
   });
 });

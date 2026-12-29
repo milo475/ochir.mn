@@ -1,13 +1,14 @@
 import { containsAtWordBoundary, normalizeForMatch, verifyLawRefs, withSubParagraphs } from "@/lib/geree/verify";
 import { titleOfLaw } from "@/lib/geree/laws/sources";
+import { changingSoon } from "@/lib/laws/choose";
 import type { LawArticleData, LawRef, VerifiedLawRef } from "@/lib/geree/types";
-import { LAW_TALK, clip, hasArticleNumber, lawNumbers } from "@/lib/gomdol/verify";
+import { LAW_TALK, clip, clipSentences, hasArticleNumber, lawNumbers } from "@/lib/gomdol/verify";
 import { freeKind } from "@/lib/bichuuleh/free/kinds";
 import type { RawFree } from "@/lib/bichuuleh/free/prompts";
 import type { Review } from "@/lib/bichuuleh/prompts";
 import { LINE } from "@/lib/bichuuleh/text";
 import type { AiCaution, DraftInput, DraftResult, FreeDoc, FreeItem } from "@/lib/bichuuleh/types";
-import { amountsIn, inflectedIn, saidNumbers } from "@/lib/bichuuleh/verify";
+import { amountsIn, inflectedIn, reasonOf, saidNumbers } from "@/lib/bichuuleh/verify";
 
 /**
  * Дурын бичгийн шалгалт (код). Догол мөр бүр хүний өөрийн үгийн яг иш, эсвэл хуулийн сангийн тексттэй таарсан ишлэлтэй байна.
@@ -121,8 +122,9 @@ export function verifyFree(raw: RawFree, input: DraftInput, list: LawArticleData
   const allLaw = new Set([...said, ...sections.flatMap((s) => s.items.flatMap((x) => x.law.flatMap((l) => [...refNumbers(l.ref)])))]);
   const tell = (t: string) => t.length >= 5 && mongolian(t) && !hasArticleNumber(t) && !PLACEHOLDER.test(t);
   for (const u of raw.unused) {
-    const reason = clean(u.reason);
-    leave(u.quote, tell(reason) && within(reason, allLaw) ? clip(reason, 500) : NOT_ADDED);
+    const reason = reasonOf(u.reason, allLaw);
+    if (!reason && quoted(u.quote)) problems.push(`The reason in "unused" for «${clip(clean(u.quote), 160)}» is missing or has an article number, a placeholder or a number that is not in <matter>. Say in plain words, without them, why it is left out and what the person can do.`);
+    leave(u.quote, reason ?? NOT_ADDED);
   }
   const covered = [...sections.flatMap((x) => x.items.map((p) => p.basis)), ...unused.map((u) => u.quote)].map(normalizeForMatch).filter(Boolean);
   for (const quote of lost) {
@@ -134,15 +136,18 @@ export function verifyFree(raw: RawFree, input: DraftInput, list: LawArticleData
     const text = clean(c.text);
     const law = lawOf(c.lawRefs.slice(0, 1))[0]?.ref ?? null;
     if (!tell(text) || (LAW_TALK.test(text) && !law) || !within(text, new Set([...said, ...(law ? refNumbers(law) : [])]))) dropped.cautions += 1;
-    else if (cautions.length < MAX.cautions) cautions.push({ text: clip(text, 600), law });
+    else if (cautions.length < MAX.cautions) cautions.push({ text: clipSentences(text, 700), law });
   }
   // Удахгүй солигдох хууль: ишилсэн заалт өөрчлөгдөж болохыг код өөрөө хэлнэ
   const used = new Set(sections.flatMap((s) => s.items.flatMap((x) => x.law.map((l) => l.ref.articleId))));
   const changing = new Map(list.filter((a) => used.has(a.id) && a.lawNextAt).map((a) => [a.lawTitle ?? a.lawCode, a.lawNextAt!]));
   for (const [title, day] of changing) cautions.unshift({ text: `${title} шинэ найруулгаараа ${day}-ээс мөрдөгдөнө. Энэ бичиг одоо мөрдөгдөж байгаа хуулиар бичигдсэн. Тэр өдрөөс хойш ашиглах бол дахин шалгуулаарай.`, law: null });
 
-  const soon = list.filter((a) => used.has(a.id)).flatMap((a) => (a.pending ?? []).map((p) => `${a.lawTitle ?? titleOfLaw(a)}, ${p.num}`)).slice(0, 4);
-  if (soon.length) cautions.unshift({ text: `${soon.join("; ")} удахгүй шинэ найруулгаар мөрдөгдөнө. Одоо мөрдөгдөж байгаа үг, дүнг нь legalinfo.mn-ээс давхар шалгаарай.`, law: null });
+  const soon = list.filter((a) => used.has(a.id)).flatMap((a) => (a.pending ?? []).map((p) => ({ title: a.lawTitle ?? titleOfLaw(a), num: p.num })));
+  const cited = new Set(sections.flatMap((s) => s.items.flatMap((x) => x.law.flatMap((l) => l.ref.paragraphs.map((p) => `${l.ref.articleId}|${p.num || "тайлбар"}`)))));
+  const later = list.flatMap((a) => (a.changing ?? []).filter((c) => cited.has(`${a.id}|${c.num}`)).map((c) => ({ title: a.lawTitle ?? titleOfLaw(a), ...c })));
+  if (later.length) cautions.unshift({ text: `${changingSoon(later)} өөрчлөгдөнө. Энэ бичиг өнөөдөр мөрдөгдөж байгаа үгээр нь бичигдсэн.`, law: null });
+  if (soon.length) cautions.unshift({ text: `${changingSoon(soon)} удахгүй шинэ найруулгаар мөрдөгдөнө. Одоо мөрдөгдөж байгаа үг, дүнг нь legalinfo.mn-ээс давхар шалгаарай.`, law: null });
 
   const explanation = raw.explanation.map(clean).filter((e) => tell(e) && !LAW_TALK.test(e) && within(e, allLaw));
   dropped.explanation = raw.explanation.length - explanation.length;
@@ -154,7 +159,7 @@ export function verifyFree(raw: RawFree, input: DraftInput, list: LawArticleData
       unused: unused.slice(0, MAX.unused),
       questions: raw.questions.map(clean).filter((q) => tell(q) && within(q, allLaw)).slice(0, MAX.questions).map((q) => clip(q, 300)),
       cautions,
-      explanation: explanation.slice(0, MAX.explanation).map((e) => clip(e, 400)),
+      explanation: explanation.slice(0, MAX.explanation).map((e) => clipSentences(e, 600)),
       dropped: { clauses: dropped.clauses, cautions: dropped.cautions, explanation: dropped.explanation, reviewed: 0 },
       doc,
       stale: false,
@@ -170,10 +175,7 @@ export function applyFreeReview(r: DraftResult, { decisions, missing }: Review, 
   const kind = freeKind(input.answers.doc);
   const said = saidNumbers(input);
   const situation = normalizeForMatch(input.situation);
-  const told = (raw = "") => {
-    const t = clean(raw);
-    return t.length >= 15 && mongolian(t) && !hasArticleNumber(t) && !PLACEHOLDER.test(t) && within(t, said) ? clip(t, 500) : NOT_ADDED;
-  };
+  const told = (raw = "") => reasonOf(raw, said) ?? NOT_ADDED;
   const problems: string[] = [];
   const doc = r.doc!;
   const unused = r.unused.map((u, i) => (kept.has(`U${i + 1}`) ? u : { ...u, reason: told(why(`U${i + 1}`)?.note) }));

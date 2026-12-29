@@ -49,6 +49,29 @@ const deps = (over: Partial<ChatDeps> = {}) => {
 };
 const ask = (over = {}) => ({ text: Q, ip: "1.1.1.1", accountId: null, thread: null, history: [], ...over });
 
+describe("AI чат: хууль олдохгүй бол дахин хайна", () => {
+  it("эхний сонголт хоосон бол илүү чадалтай загвараар дахин хайж хариулна", async () => {
+    const { d } = deps();
+    d.ai.laws = vi.fn(async ({ question, careful }) => ({ usage, data: { topic: "legal" as const, question, lawCodes: careful ? ["IH"] : [] } }));
+    const r = await askChat(d, ask());
+    expect(r).toMatchObject({ ok: true, turn: { answer: { kind: "law" } } });
+    expect(d.ai.laws).toHaveBeenCalledTimes(2);
+    expect(d.ai.talk).not.toHaveBeenCalled();
+  });
+  it("өгсөн зүйлс хариулахгүй бол шинэ зүйл олдвол л дахин хариулна, хоёроос илүү хайхгүй", async () => {
+    const none = { usage, data: raw({ covered: false, lawRefs: [] }) };
+    const { d } = deps({ library: { ...library(), titles: vi.fn(async () => [...titles, { id: "IH-222", lawCode: "IH", title: "Хохирол" }] as ArticleTitle[]) } });
+    d.ai.answer = vi.fn(async ({ articles }) => (articles.some((a: LawArticleData) => a.id === "IH-222") ? { usage, data: raw({ lawRefs: [{ articleId: "IH-222", paragraph: "222.6", quote: "0,5 хувиас хэтрэхгүй хэмжээгээр" }] }) } : none));
+    d.ai.pick = vi.fn(async ({ careful }) => ({ usage, data: { articleIds: careful ? ["IH-222"] : ["IH-232"] } }));
+    expect(await askChat(d, ask())).toMatchObject({ ok: true, turn: { answer: { kind: "law" } } });
+    const same = deps();
+    same.d.ai.answer = vi.fn(async () => none);
+    expect(await askChat(same.d, ask())).toMatchObject({ ok: true, turn: { answer: { kind: "no_law" } } });
+    expect(same.d.ai.answer).toHaveBeenCalledTimes(1);
+    expect(same.d.ai.laws).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe("AI чат: хариуг тулгах", () => {
   it("үнэн ишлэл: албан текст сангаас, хуулийн тоо үлдэнэ", () => {
     const a = verifyAnswer(raw(), [art()], Q)!;

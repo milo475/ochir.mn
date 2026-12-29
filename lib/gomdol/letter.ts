@@ -1,5 +1,6 @@
 import { ordinalSuffix } from "@/lib/geree/mn";
 import type { VerifiedLawRef } from "@/lib/geree/types";
+import { fullQuote } from "@/lib/gomdol/quote";
 import type { ComplaintResult } from "@/lib/gomdol/types";
 
 /**
@@ -100,7 +101,7 @@ export function letterModel(r: ComplaintResult, sender: Sender, date: Date): Let
     date: dateDots(date),
     title: r.docTitle,
     subject: nb(r.subject),
-    paragraphs: [...r.facts, ...r.legal.map((l) => `${citationLead(l.law, l.paragraph)} «${l.quote}» гэж заасан. ${l.claim}`.trim())].map(nb),
+    paragraphs: [...r.facts, ...r.legal.map((l) => `${citationLead(l.law, l.paragraph)} «${fullQuote(l)}» гэж заасан. ${l.claim}`.trim())].map(nb),
     demandsIntro: r.demands.length ? "Иймд дараах шаардлагыг тавьж байна:" : null,
     demands: r.demands.map(nb),
     closing: [

@@ -104,7 +104,29 @@ describe("дурын бичгийн шалгалт", () => {
   });
 });
 
+describe("ороогүй хүслийн тайлбар", () => {
+  const quote = "Хариу өгөхийг хүсэж байна.";
+  const why = (reason: string) => verifyFree(raw([FACT], { unused: [{ quote, reason }] }), input, [LAW]);
+  it("батлагдаагүй тоо, дугаартай өгүүлбэрийг л хасаж, үлдсэнийг нь хэлнэ", () => {
+    const r = why("Талууд хүү тохироогүй тул үүнийг шаардах үндэсгүй. Хуулийн 16 дугаар зүйлийн 16.1-д ингэж заасан. Шүүх 777 хувийг ч зөвшөөрөхгүй.");
+    expect(r.result.unused).toEqual([{ quote, reason: "Талууд хүү тохироогүй тул үүнийг шаардах үндэсгүй." }]);
+    expect(r.problems).toEqual([]);
+  });
+  it("хэлэх өгүүлбэр үлдээгүй бол AI-аар дахин бичүүлнэ", () => {
+    const r = why("Хуулийн 16 дугаар зүйлийн 16.1-д ингэж заасан.");
+    expect(r.result.unused[0]!.reason).toContain("найдвартай найруулж чадаагүй");
+    expect(r.problems).toHaveLength(1);
+    expect(r.problems[0]).toContain("unused");
+  });
+});
+
 describe("дурын бичгийн харагдац", () => {
+  it("нэг заалтыг захидалд нэг л удаа иш татна", () => {
+    const again = p("Иймд хариу өгөхийг шаардаж байна.", "Хариу өгөхийг хүсэж байна.", [ref]);
+    const t = contractText(buildContract(input, [], undefined, verifyFree(raw([FACT, RIGHT, again]), input, [LAW]).result.doc!));
+    expect(t.split("гэж заасан.")).toHaveLength(2);
+    expect(t).toContain("\nИймд хариу өгөхийг шаардаж байна.");
+  });
   const doc = verifyFree(raw([FACT, RIGHT]), input, [LAW]).result.doc!;
   it("захидалд хуулийн нэр, дугаар, ишлэлийг код бичнэ; нэг гарын үсэгтэй", () => {
     const m = buildContract(input, [], undefined, doc);

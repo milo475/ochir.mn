@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { LawArticleData, LawCode } from "@/lib/geree/types";
 import { fakeGomdolAi } from "@/lib/gomdol/ai";
-import { claimModel, demandLetter, fmtMnt, fullQuote, reportModel, renderClaim, renderReport, type Me } from "@/lib/gomdol/v2/docs";
+import { claimModel, demandLetter, fmtMnt, reportModel, renderClaim, renderReport, type Me } from "@/lib/gomdol/v2/docs";
+import { fullQuote } from "@/lib/gomdol/quote";
 import { complaintInputV2Z, type ComplaintInputV2Raw } from "@/lib/gomdol/v2/input";
 import { verifyDraftV2 } from "@/lib/gomdol/v2/verify";
 

@@ -65,6 +65,16 @@ export function mentionsRecipient(addressee: string, recipient: string): boolean
 
 export const sentences = (p: string) => p.split(/(?<=[.!?…])\s+/u).filter((s) => s.trim());
 export const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
+/** Хүнд хэлэх тайлбар: өгүүлбэрийн дундуур тасдахгүй, багтсан сүүлийн бүтэн өгүүлбэрээр дуусгана */
+export function clipSentences(s: string, n: number): string {
+  if (s.length <= n) return s;
+  let out = "";
+  for (const x of sentences(s)) {
+    if (out.length + x.length + 1 > n) break;
+    out = out ? `${out} ${x}` : x;
+  }
+  return out || clip(s, n);
+}
 
 export const lawNumbers = (law: VerifiedLawRef) => numbersIn(law.paragraphs.map((p) => p.text).join(" "));
 

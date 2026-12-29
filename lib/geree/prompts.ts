@@ -205,12 +205,14 @@ const attr = (s: string) => s.replace(/[&"<>]/g, (c) => ({ "&": "&amp;", '"': "&
 /** Удахгүй шинэ найруулгаар мөрдөгдөх тул хассан хэсгүүд: AI дүнг нь таамаглахгүй, эсвэл «ийм заалт алга» гэж хэлэхгүйн тулд */
 const pendingAttr = (a: LawArticleData) =>
   a.pending?.length ? ` withheld="${attr(a.pending.map((p) => p.num).join(", "))}: these paragraphs exist, but their wording is about to change and the wording in force today is not available here. Do not guess what they say"` : "";
+const changingAttr = (a: LawArticleData) =>
+  a.changing?.length ? ` changes="${attr(a.changing.map((p) => `${p.num} from ${p.from}`).join(", "))}: the text below is the wording in force today; other words apply from that day"` : "";
 
 export function articleBlocks(articles: LawArticleData[]): string {
   return articles
     .map((a) => {
       const body = a.paragraphs.map((p) => (p.num ? `${p.num}. ${p.text}` : p.text)).join("\n");
-      return `<article id="${attr(a.id)}" law="${attr(titleOfLaw(a))}" title="${attr(a.title)}"${pendingAttr(a)}>\n${body}\n</article>`;
+      return `<article id="${attr(a.id)}" law="${attr(titleOfLaw(a))}" title="${attr(a.title)}"${pendingAttr(a)}${changingAttr(a)}>\n${body}\n</article>`;
     })
     .join("\n\n");
 }
