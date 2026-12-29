@@ -64,13 +64,13 @@ describe("цуглуулах", () => {
     await w.run();
     const lib = lawLibrary({ store: w.store, core: memoryStore(), now: w.d.now });
     const family = async () => (await lib.laws()).filter((l) => l.title.startsWith("Гэр бүлийн"));
-    expect(await family()).toEqual([{ code: "L226", title: "Гэр бүлийн тухай хууль", nextAt: "2027-01-01" }]);
+    expect(await family()).toEqual([{ code: "L226", title: "Гэр бүлийн тухай хууль", articles: 1, nextAt: "2027-01-01" }]);
     expect((await lib.articles(["L226-1"]))[0]).toMatchObject({ lawTitle: "Гэр бүлийн тухай хууль", lawNextAt: "2027-01-01", sourceUrl: "https://legalinfo.mn/mn/detail?lawId=226" });
     // Мөрдөгдөөгүй хуулийн зүйлийг дугаараар нь ч авахгүй
     expect(await lib.articles(["L900-1"])).toEqual([]);
     expect(w.s.told).toEqual(["📚 Хуулийн сан дүүрлээ: 212 хууль чатад бэлэн."]);
     w.skip(3);
-    expect(await family()).toEqual([{ code: "L900", title: "Гэр бүлийн тухай хууль" }]);
+    expect(await family()).toEqual([{ code: "L900", title: "Гэр бүлийн тухай хууль", articles: 2 }]);
   });
   it("жагсаалтаас хасагдсан хууль чатаас гарч, шинэ нь нэмэгдэж, эзэнд хэлнэ", async () => {
     const w = world();

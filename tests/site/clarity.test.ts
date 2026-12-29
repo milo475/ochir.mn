@@ -27,7 +27,7 @@ const text = (s: string) =>
 const h1 = (s: string) => text(/<h1[\s\S]*?<\/h1>/.exec(s)?.[0] ?? "");
 const plain = (n: number) => tg(n).replace(/\u00a0/g, " ");
 
-const home = html(createElement(HomePage));
+const home = html(await HomePage());
 const geree = html(createElement(GereeServicePage));
 const gomdol = html(createElement(GomdolServicePage));
 

@@ -4,6 +4,7 @@ import { ClauseFix } from "@/components/home/ClauseFix";
 import { DocSamples } from "@/components/home/DocSamples";
 import { FeeCalculator } from "@/components/home/FeeCalculator";
 import { Laws } from "@/components/home/Laws";
+import { LawLibrary } from "@/components/home/LawLibrary";
 import { TypeIcon } from "@/components/home/TypeIcon";
 import { DoorChooser } from "@/components/huvi/DoorChooser";
 import { TalkEnd } from "@/components/TalkEnd";
@@ -18,6 +19,7 @@ import { keepNote } from "@/lib/account/config";
 import { chatConfig } from "@/lib/chat/config";
 import { clauseConfig } from "@/lib/zaalt/config";
 import { DOOR_CHOICES, restOf, type ChoiceDoor } from "@/lib/home/choices";
+import { libraryFacts } from "@/lib/home/library";
 import { OLD_NAME, SITE_NAME, SITE_URL, phone, phoneHref } from "@/lib/site";
 
 // Үнэ, «Гэрээ бичүүлэх» нээлттэй эсэх env-ээс (gereeConfig, gomdolConfig, draftConfig) ажиллах үед уншигдана
@@ -110,7 +112,8 @@ function DoorCard({ d }: { d: Door }) {
   );
 }
 
-export default function HomePage() {
+export default async function HomePage() {
+  const library = await libraryFacts();
   const { pricing } = gereeConfig();
   const c = gomdolConfig();
   const { enabled: drafting, priceMnt: draftMnt } = draftConfig();
@@ -243,6 +246,8 @@ export default function HomePage() {
           <FinePrint crop />
         </div>
       </section>
+
+      {library && <LawLibrary facts={library} chat={chat} />}
 
       <section id="songolt" aria-labelledby="songolt-h" className="container-page mt-10 scroll-mt-20 sm:mt-16">
         <h2 id="songolt-h" className={H2}>

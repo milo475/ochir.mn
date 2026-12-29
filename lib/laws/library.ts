@@ -9,6 +9,8 @@ import type { LawsStore } from "@/lib/laws/store";
 export interface LibraryLaw {
   code: AnyLawCode;
   title: string;
+  /** Хэдэн зүйлтэй */
+  articles?: number;
   /** Шинэ найруулга нь мөрдөгдөж эхлэх өдөр */
   nextAt?: string;
 }
@@ -35,13 +37,13 @@ export function lawLibrary(d: { store: LawsStore; core: GereeStore; now: () => D
       const u = use.get(id);
       return u?.use && u.next ? { nextAt: u.next.at } : {};
     };
-    const ready = new Set(sources.filter((s) => s.articleCount > 0).map((s) => s.code));
+    const ready = new Map(sources.filter((s) => s.articleCount > 0).map((s) => [s.code, s.articleCount]));
     // Гэрээ шалгалтын хууль шинэ найруулгаар солигдсон бол (жагсаалтаас мэдэгдэнэ) чатад шинийг нь хэрэглэнэ
     const old = new Set(rows.filter((r) => CORE_CODE.has(r.id) && !use.get(r.id)?.use).map((r) => r.id));
-    const core = LAW_SOURCES.filter((s) => ready.has(s.code) && !old.has(s.lawId)).map((s): LibraryLaw => ({ code: s.code, title: s.title, ...nextOf(s.lawId) }));
+    const core = LAW_SOURCES.filter((s) => ready.has(s.code) && !old.has(s.lawId)).map((s): LibraryLaw => ({ code: s.code, title: s.title, articles: ready.get(s.code), ...nextOf(s.lawId) }));
     const rest = rows
       .filter((r) => !CORE_CODE.has(r.id) && r.syncedAt && r.articleCount > 0 && use.get(r.id)?.use)
-      .map((r): LibraryLaw => ({ code: `L${r.id}` as LibraryCode, title: niceTitle(r.title), ...nextOf(r.id) }))
+      .map((r): LibraryLaw => ({ code: `L${r.id}` as LibraryCode, title: niceTitle(r.title), articles: r.articleCount, ...nextOf(r.id) }))
       .sort((a, b) => a.title.localeCompare(b.title, "mn"));
     cached = { at: now.getTime(), laws: [...core, ...rest] };
     return cached.laws;

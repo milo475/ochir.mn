@@ -1,4 +1,3 @@
-import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import HomePage from "@/app/page";
@@ -7,7 +6,7 @@ import { LAW_SOURCES } from "@/lib/geree/laws/sources";
 import { COURTS_SOURCE } from "@/lib/gomdol/v2/courts";
 import { FEE_SOURCE, courtFeeMnt, feeEstimate } from "@/lib/gomdol/v2/fee";
 
-const home = renderToStaticMarkup(createElement(HomePage));
+const home = renderToStaticMarkup(await HomePage());
 const text = (s: string) => s.replace(/<[^>]+>/g, "").replace(/\u00a0/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ");
 const section = (id: string) => new RegExp(`<section[^>]*aria-labelledby="${id}"[\\s\\S]*?</section>`).exec(home)?.[0] ?? "";
 

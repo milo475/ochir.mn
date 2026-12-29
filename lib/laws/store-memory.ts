@@ -2,12 +2,12 @@ import type { LawArticleData } from "@/lib/geree/types";
 import { laterDay } from "@/lib/laws/rules";
 import { charsOf, titleOf, type LawRow, type LawsStore } from "@/lib/laws/store";
 
-/** Локал туршилт (GEREE_DEV_SEED_LAWS=1): «Өөр гэрээ, бичиг» нээгдэхүйц зохиомол сан. Жинхэнэ хууль биш */
+/** Локал туршилт (GEREE_DEV_SEED_LAWS=1): «Өөр гэрээ, бичиг» нээгдэж, нүүрэнд тоо нь гарахуйц зохиомол сан. Жинхэнэ хууль биш */
 export function devLaws(): { rows: LawRow[]; articles: LawArticleData[] } {
   const at = new Date();
   const ids = Array.from({ length: 310 }, (_, i) => String(900_001 + i));
   return {
-    rows: ids.map((id, i) => ({ id, title: `ТУРШИЛТЫН ${i + 1} ДУГААР ХУУЛЬ`, enactedAt: "2020-01-01", effectiveAt: "2020-02-01", startsElsewhere: false, listed: true, seenAt: at, syncedAt: at, articleCount: 1, chars: 60, error: null, errorAt: null })),
+    rows: ids.map((id, i) => ({ id, title: `ТУРШИЛТЫН ${i + 1} ДУГААР ХУУЛЬ`, enactedAt: "2020-01-01", effectiveAt: "2020-02-01", startsElsewhere: false, listed: true, seenAt: at, syncedAt: at, articleCount: 40, chars: 60, error: null, errorAt: null })),
     articles: ids.map((id) => ({ id: `L${id}-1`, lawCode: `L${Number(id)}`, number: "1", title: "Туршилтын зүйл", paragraphs: [{ num: "1.1", text: "Энэ бол туршилтын текст, жинхэнэ хууль биш.", notes: [] }], text: "1.1.Энэ бол туршилтын текст, жинхэнэ хууль биш.", sourceUrl: "https://legalinfo.mn" })),
   };
 }

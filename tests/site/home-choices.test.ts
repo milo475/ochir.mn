@@ -9,7 +9,7 @@ import { DEFAULT_PRICING } from "@/lib/geree/price";
 import { CONTRACT_TYPES } from "@/lib/geree/types";
 import { DOOR_TYPES } from "@/lib/gomdol/types";
 
-const home = renderToStaticMarkup(createElement(HomePage));
+const home = renderToStaticMarkup(await HomePage());
 const hero = home.slice(0, home.indexOf('id="songolt"'));
 const TYPES: Record<string, readonly string[]> = { "/geree": CONTRACT_TYPES, "/margaan": DOOR_TYPES.signed, "/gomdol": DOOR_TYPES.none };
 

@@ -1,4 +1,3 @@
-import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import HomePage from "@/app/page";
@@ -7,26 +6,26 @@ import { SAMPLE_REPORT } from "@/components/geree/landing/sample";
 import { phone, phoneHref } from "@/lib/site";
 
 /** Эхний дэлгэц (2026-12-25): үйлчилгээ бүрийн товч, гурван баталгаа, утас, жишээ гэрээний дүгнэлт */
-const render = () => renderToStaticMarkup(createElement(HomePage));
+const render = async () => renderToStaticMarkup(await HomePage());
 const text = (s: string) => s.replace(/<[^>]+>/g, "").replace(/\u00a0/g, " ").replace(/\s+/g, " ");
 const heroOf = (s: string) => s.slice(0, s.indexOf('id="songolt"'));
 const link = (s: string, href: string) => text(new RegExp(`<a[^>]*href="${href}"[^>]*>[\\s\\S]*?</a>`).exec(s)?.[0] ?? "");
-const hero = heroOf(render());
+const hero = heroOf(await render());
 
 afterEach(() => vi.unstubAllEnvs());
 
 describe("нүүр: эхний дэлгэцийн хоёр товч", () => {
-  it("нэр, хэзээ, үнэ нь тохиргооноос — хамгийн бага үнэ", () => {
+  it("нэр, хэзээ, үнэ нь тохиргооноос — хамгийн бага үнэ", async () => {
     vi.stubEnv("GEREE_PRICE_MNT", "17000");
     vi.stubEnv("GOMDOL_PRICE_MNT", "31000");
     vi.stubEnv("MARGAAN_PRICE_MNT", "28000");
-    const h = heroOf(render());
+    const h = heroOf(await render());
     expect(link(h, "/geree")).toBe("Гэрээ шалгуулах Гарын үсэг зурахаас өмнө · 17 000₮-өөс");
     expect(link(h, "#gomdol-bichih")).toBe("Гомдол бичүүлэх Асуудал гарсны дараа · 28 000₮-өөс");
   });
 
-  it("«Гомдол бичүүлэх» нь гэрээтэй, гэрээгүй хоёр сонголттой хэсэг рүү очно", () => {
-    const s = render();
+  it("«Гомдол бичүүлэх» нь гэрээтэй, гэрээгүй хоёр сонголттой хэсэг рүү очно", async () => {
+    const s = await render();
     const target = s.slice(s.indexOf('id="gomdol-bichih"'));
     expect(s.match(/id="gomdol-bichih"/g)).toHaveLength(1);
     expect(target).toMatch(/^id="gomdol-bichih" data-service="Гомдол бичих"/);

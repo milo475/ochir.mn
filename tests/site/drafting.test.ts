@@ -38,10 +38,10 @@ beforeEach(() => env(undefined));
 afterEach(() => vi.unstubAllEnvs());
 
 describe("хаалттай үед", () => {
-  it.each([undefined, "0"])("BICHUULEH_ENABLED=%s: нүүр, цэс, асуулт, sitemap, тайлбарт огт дурдахгүй", (v) => {
+  it.each([undefined, "0"])("BICHUULEH_ENABLED=%s: нүүр, цэс, асуулт, sitemap, тайлбарт огт дурдахгүй", async (v) => {
     env(v);
     const { enabled } = draftConfig();
-    for (const P of [HomePage, FaqPage]) expect(html(createElement(P))).not.toMatch(NEW);
+    for (const el of [await HomePage(), createElement(FaqPage)]) expect(html(el)).not.toMatch(NEW);
     expect(JSON.stringify([mainNav(enabled), serviceLinks(enabled), faqCategories(enabled), siteDescription(enabled), sitemap(), faqMeta()])).not.toMatch(NEW);
   });
 
@@ -67,8 +67,8 @@ describe("хаалттай үед", () => {
 describe("нээлттэй үед", () => {
   beforeEach(() => env("1"));
 
-  it("нүүр: бүлгүүд цэсний нэр, дараалалтай ижил; маягт руу товч, төрөл бүрийн линктэй", () => {
-    const home = html(createElement(HomePage));
+  it("нүүр: бүлгүүд цэсний нэр, дараалалтай ижил; маягт руу товч, төрөл бүрийн линктэй", async () => {
+    const home = html(await HomePage());
     const groups = [...home.matchAll(/data-service="([^"]+)"/g)].map((m) => m[1]);
     expect(groups).toEqual(mainNav(true).filter((n) => n.href.startsWith("/services/")).map((n) => n.label));
     expect(groups).toContain("Гэрээ бичүүлэх");
