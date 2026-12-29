@@ -237,8 +237,9 @@ function storeFor(prisma: PrismaClient): GereeStore {
         }),
       );
     },
-    async articleTitles() {
-      const rows = await prisma.lawArticle.findMany({ select: { id: true, lawCode: true, title: true } });
+    async articleTitles(codes) {
+      if (!codes.length) return [];
+      const rows = await prisma.lawArticle.findMany({ where: { lawCode: { in: codes } }, select: { id: true, lawCode: true, title: true } });
       return rows.map((r) => ({ ...r, lawCode: r.lawCode as LawCode }));
     },
     async articles(ids) {

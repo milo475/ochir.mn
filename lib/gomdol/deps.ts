@@ -34,6 +34,7 @@ export function getGomdolDeps(): GomdolDeps {
   g.__gomdolDeps = {
     store: gc.store === "memory" ? memoryGomdolStore() : prismaGomdolStore(() => import("@/lib/prisma").then((m) => m.prisma)),
     laws: geree.store,
+    more: geree.more?.choose,
     ai,
     wire: geree.wire,
     now: () => new Date(),

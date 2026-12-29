@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { articleBlocks } from "@/lib/geree/prompts";
 import { inForce } from "@/lib/geree/laws/in-force";
 import type { LawArticleData, LawParagraph } from "@/lib/geree/types";
 
@@ -72,5 +73,27 @@ describe("inForce — хүчин төгөлдөр хэсгүүд л", () => {
     const a = art("IH-300", [p("300.1", "Хуучин журам.", ["/Энэ зүйлийг 2020 оны 1 дүгээр сарын 10-ны өдрийн хуулиар хүчингүй болсонд тооцсон/"])]);
     const b = art("IH-301", [p("301.1", "Шинэ журам.")]);
     expect(inForce([a, b], NOW).map((x) => x.id)).toEqual(["IH-301"]);
+  });
+
+  it("ирээдүйд хүчингүй болох хэсэг тэр өдөр хүртэл үлдэнэ", () => {
+    const a = art("IH-44", [p("44.1", "Нэг."), p("44.2", "Хоёр.", ["/Энэ хэсгийг 2026 оны 07 дугаар сарын 02-ны өдрийн хуулиар хүчингүй болсонд тооцсон бөгөөд 2027 оны 01 дүгээр сарын 01-ний өдрөөс эхлэн дагаж мөрдөнө./"])]);
+    expect(nums(inForce([a], NOW)[0]!)).toEqual(["44.1", "44.2"]);
+    expect(nums(inForce([a], new Date("2027-01-02T00:00:00Z"))[0]!)).toEqual(["44.1"]);
+  });
+  it("«өдрөс» гэж буруу бичсэн огноог ч уншина (Гэр бүлийн тухай 14.12)", () => {
+    const a = art("IH-14", [p("14.1", "Нэг."), p("14.12", "Шинэ.", ["/Энэ заалтыг 2026 оны 12 дугаар сарын 10-ны өдрийн хуулиар нэмсэн бөгөөд 2027 оны 01 дүгээр сарын 01-ний өдрөс эхлэн дагаж мөрдөнө./"])]);
+    expect(nums(inForce([a], NOW)[0]!)).toEqual(["14.1"]);
+  });
+
+  it("шинэ найруулга нь мөрдөгдөөгүй хэсгийг хасаад, өөрчлөгдөх гэж байгааг нь тэмдэглэнэ (НӨАТ 5.2)", () => {
+    const note = (what: string) => `/Энэ хэсэ${what} 2026 оны 06 дугаар сарын 26-ны өдрийн хуулиар "50" гэснийг "400" гэж өөрчлөлт оруулсан бөгөөд 2027 оны 01 дүгээр сарын 01-ний өдрөөс эхлэн дагаж мөрдөнө./`;
+    const a = art("IH-5", [p("5.1", "Нэг."), p("5.2", "Орлого 400 сая төгрөг.", [note("гт")])]);
+    const [r] = inForce([a], NOW);
+    expect(nums(r!)).toEqual(["5.1"]);
+    expect(r!.pending).toEqual([{ num: "5.2", from: "2027-01-01" }]);
+    expect(articleBlocks([r!])).toMatch(/withheld="5\.2: /);
+    const later = inForce([a], new Date("2027-01-02T03:00:00Z"))[0]!;
+    expect(nums(later)).toEqual(["5.1", "5.2"]);
+    expect(later.pending).toBeUndefined();
   });
 });

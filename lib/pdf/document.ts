@@ -1,4 +1,4 @@
-import type { ContractModel } from "@/lib/bichuuleh/build";
+import { headingOf, type ContractModel } from "@/lib/bichuuleh/build";
 import type { LetterModel } from "@/lib/gomdol/letter";
 import type { ClaimModel } from "@/lib/gomdol/v2/docs";
 
@@ -141,12 +141,18 @@ export function contractPdf(m: ContractModel, date: string): PdfDoc {
     title: `${m.title} ${date}`,
     fileName: fileName(m.title, date),
     blocks: [
-      { kind: "text", text: m.title, style: "bold", align: "center", letterSpacing: 0.12, before: 0, keepNext: true },
+      ...(m.head
+        ? [
+            ...(m.head.to ? [{ kind: "text", text: m.head.to, style: "bold", align: "center", before: 0 } as const] : []),
+            ...m.head.parties.map(([label, value], i): PdfBlock => ({ kind: "pair", label: `${label}:`, value, before: i ? 0.2 : 1 })),
+          ]
+        : []),
+      { kind: "text", text: m.title, style: "bold", align: "center", letterSpacing: 0.12, before: m.head ? 1.5 : 0, keepNext: true },
       { kind: "split", left: m.place, right: m.date, before: 1.25 },
-      { ...paragraph(m.preamble), before: 1 } as PdfBlock,
+      ...(m.preamble ? [{ ...paragraph(m.preamble), before: 1 } as PdfBlock] : []),
       ...m.sections.flatMap((s, k): PdfBlock[] => [
-        heading(`${s.no}. ${s.heading.toUpperCase()}`, 1.1),
-        ...s.clauses.map((c, i): PdfBlock => ({ kind: "text", text: c.text, marker: `${c.no}.`, left: 2.6, align: "justify", before: i ? 0.25 : 0.4, keepNext: lastTwo(k, i) })),
+        ...(s.heading ? [heading(headingOf(s), 1.1)] : []),
+        ...s.clauses.map((c, i): PdfBlock => (!c.no ? { ...(paragraph(c.text) as Extract<PdfBlock, { kind: "text" }>), before: i ? 0.4 : 0.6, keepNext: lastTwo(k, i) } : { kind: "text", text: c.text, marker: `${c.no}.`, left: 2.6, align: "justify", before: i ? 0.25 : 0.4, keepNext: lastTwo(k, i) })),
       ]),
       ...m.signatures.flatMap((s, i): PdfBlock[] => [
         { kind: "text", text: `${s.role.toUpperCase()}:`, style: "bold", before: i ? 1.8 : 1.4, keepNext: true },

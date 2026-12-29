@@ -9,11 +9,11 @@ import { PRINT_A4_CSS, PrintStyle } from "../PrintStyle";
 import { SaveLink } from "../SaveLink";
 import { CopyButton } from "../geree/CopyButton";
 import { PrintButton } from "../geree/PrintButton";
-import { buildContract, context, contractNotes, contractText, hasBlanks } from "@/lib/bichuuleh/build";
+import { buildContract, context, contractNotes, contractText, hasBlanks, type ContractModel } from "@/lib/bichuuleh/build";
 import { contractDef } from "@/lib/bichuuleh/registry";
 import type { DraftView } from "@/lib/bichuuleh/service";
 import { group } from "@/lib/bichuuleh/text";
-import { EMPTY_DETAILS, type Details, type DraftInput, type DraftResult, type DraftStatus, type Person } from "@/lib/bichuuleh/types";
+import { EMPTY_DETAILS, type Details, type DraftInput, type DraftResult, type DraftStatus, type FreeDoc, type Person } from "@/lib/bichuuleh/types";
 import { dateMn } from "@/lib/geree/date";
 import type { VerifiedLawRef } from "@/lib/geree/types";
 import { contractPdf } from "@/lib/pdf/document";
@@ -107,15 +107,21 @@ export function DraftPage({ token, initial, offer }: { token: string; initial: D
   const running = v.status === "PAID" || v.status === "WRITING";
   const gone = v.status === "DELETED" || v.status === "EXPIRED";
   /** Үндсэн гэрээг код гаргадаг тул AI удаан, бүтэлгүйтсэн үед ч өгнө */
-  const contract = v.input && (v.status === "DONE" || v.status === "FAILED" || (running && (v.delayed || v.result !== null))) ? v.input : null;
+  const free = v.type === "free";
+  /** Дурын бичгийг AI бүтнээр бичдэг тул үр дүн гартал харуулах зүйл алга */
+  const contract = v.input && (!free || v.result?.doc) && (v.status === "DONE" || v.status === "FAILED" || (running && (v.delayed || v.result !== null))) ? v.input : null;
   const at = v.status === "AWAITING_PAYMENT" ? 0 : running || v.status === "NEEDS_REVISION" ? 1 : 2;
   const title = contract
-    ? "Таны гэрээ бэлэн"
+    ? free
+      ? "Таны бичиг бэлэн"
+      : "Таны гэрээ бэлэн"
     : v.status === "AWAITING_PAYMENT"
       ? "Төлбөр төлөх"
       : v.status === "NEEDS_REVISION"
         ? "Мэдээллээ дахин бөглөөрэй"
-        : "Гэрээ бичүүлэх";
+        : free
+          ? "Бичиг бичүүлэх"
+          : "Гэрээ бичүүлэх";
 
   return (
     <div className="space-y-6">
@@ -140,7 +146,7 @@ export function DraftPage({ token, initial, offer }: { token: string; initial: D
 
       {v.status === "AWAITING_PAYMENT" && (
         <section className="card space-y-4 p-5 sm:p-6">
-          <p className="text-[15px] leading-relaxed">Төлбөр төлмөгц гэрээг тань бичиж эхэлнэ. Ихэвчлэн 1–3 минут.</p>
+          <p className="text-[15px] leading-relaxed">{free ? "Төлбөр төлмөгц бичгийг тань бичиж эхэлнэ. Бүх хуулиас үндэслэлийг нь хайж, хоёр дахин шалгадаг тул 5–15 минут болж магадгүй." : "Төлбөр төлмөгц гэрээг тань бичиж эхэлнэ. Ихэвчлэн 1–3 минут."}</p>
           <p className="text-2xl font-bold">{group(v.priceMnt)}₮</p>
           <PayChoice kind="bichuuleh" token={token} offer={offer} label="QPay эсвэл банкны аппаар төлөх" busy={busy} onPay={() => void pay()} onDone={refresh} />
           <p className="text-[13px] text-muted">Бичсэн мэдээллийг тань 24 цаг хадгална. Энэ хугацаанд төлбөр хийгдээгүй бол автоматаар устна.</p>
@@ -149,8 +155,8 @@ export function DraftPage({ token, initial, offer }: { token: string; initial: D
 
       {running && !contract && (
         <section className="card p-5 sm:p-6" role="status">
-          <p className="text-[17px] font-semibold">Гэрээг тань бичиж байна…</p>
-          <p className="mt-1 text-[15px] text-muted">Ихэвчлэн 1–3 минут. Хуудсаа хааж болно. Дараа нь энэ линкээр ороод үзээрэй.</p>
+          <p className="text-[17px] font-semibold">{free ? "Бичгийг" : "Гэрээг"} тань бичиж байна…</p>
+          <p className="mt-1 text-[15px] text-muted">{free ? "5–15 минут болж магадгүй." : "Ихэвчлэн 1–3 минут."} Хуудсаа хааж болно. Дараа нь энэ линкээр ороод үзээрэй.</p>
         </section>
       )}
       {running && contract && (
@@ -173,7 +179,7 @@ export function DraftPage({ token, initial, offer }: { token: string; initial: D
           </div>
           {v.redraftAvailable ? (
             <div className="card p-5 sm:p-8">
-              <DraftWizard mode="revise" token={token} type={v.type} initial={null} redraftAvailable onDone={() => void refresh()} />
+              <DraftWizard mode="revise" token={token} type={v.type} initial={free ? v.reviseInput : null} redraftAvailable onDone={() => void refresh()} />
             </div>
           ) : (
             <Contact orderNo={v.orderNo} />
@@ -206,7 +212,7 @@ export function DraftPage({ token, initial, offer }: { token: string; initial: D
           />
         </section>
       )}
-      {contract && !editing && <Contract id={v.id} token={token} input={contract} result={v.result} redraft={v.redraftAvailable} date={v.doneAt ?? v.createdAt} onEdit={v.editable && v.status === "DONE" ? () => setEditing(true) : null} />}
+      {contract && !editing && <Contract id={v.id} token={token} input={contract} result={v.result} redraft={v.redraftAvailable} date={v.doneAt ?? v.createdAt} onEdit={v.editable && v.status === "DONE" && (!free || v.redraftAvailable) ? () => setEditing(true) : null} />}
 
       {v.status === "EXPIRED" && (
         <section className="card space-y-3 p-5 sm:p-6">
@@ -272,6 +278,31 @@ function Law({ law }: { law: VerifiedLawRef }) {
   );
 }
 
+/** Дурын бичигт ишилсэн заалт бүр, албан текстээрээ */
+function Grounds({ m, doc }: { m: ContractModel; doc: FreeDoc }) {
+  const no = new Map(m.sections.flatMap((s) => s.clauses.map((c) => [c.key, c.no] as const)));
+  const seen = new Map<string, { law: VerifiedLawRef; at: string[] }>();
+  for (const x of doc.sections.flatMap((s) => s.items))
+    for (const { ref } of x.law) {
+      const key = `${ref.articleId}:${ref.paragraphs[0]?.num ?? ""}`;
+      const hit = seen.get(key) ?? { law: ref, at: [] };
+      if (no.get(x.id)) hit.at.push(no.get(x.id)!);
+      seen.set(key, hit);
+    }
+  if (!seen.size) return null;
+  return (
+    <List title="Хуулийн үндэслэл" note="Энэ бичиг дараах заалтад тулгуурласан. Дарж албан текстийг нь уншаарай.">
+      {[...seen.values()].map(({ law, at }) => (
+        <li key={`${law.articleId}:${law.paragraphs[0]?.num ?? ""}`}>
+          {law.articleTitle}
+          {!!at.length && <span className="text-muted"> ({at.join(", ")}-д)</span>}
+          <Law law={law} />
+        </li>
+      ))}
+    </List>
+  );
+}
+
 function List({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) {
   return (
     <section className="card no-print p-5 sm:p-6">
@@ -290,21 +321,22 @@ function Contract({ id, token, input, result, redraft, date, onEdit }: { id: str
     saveDetails(id, d);
   };
   const def = contractDef(input.type);
-  const m = useMemo(() => buildContract(input, result?.clauses ?? [], details), [input, result, details]);
+  const m = useMemo(() => buildContract(input, result?.clauses ?? [], details, result?.doc), [input, result, details]);
   const doc = useMemo(() => contractPdf(m, dateMn(date)), [m, date]);
   const todo = useMemo(() => def.beforeSigning(context(input)), [def, input]);
   const notes = useMemo(() => contractNotes(input), [input]);
   /** `laws`-гүй үр дүн: AI гэрээг бүхэлд нь тайлбарладаг байсан хуучин захиалга — кодын тайлбартай давхцуулахгүй */
   const ai = result?.laws ? result : null;
   /** Кодын анхааруулга эхэнд, AI-ийнх араас нь */
-  const cautions = [...notes.cautions.map((n) => ({ text: n.text, law: (n.law && ai?.laws?.[n.law]) || null })), ...(ai?.cautions ?? [])];
+  const cautions = [...notes.cautions.map((n) => ({ text: n.text, law: (n.law && ai?.laws?.[n.law]) || null })), ...((result?.doc ? result : ai)?.cautions ?? [])];
+  const written = result?.doc;
   const no = new Map(m.sections.flatMap((s) => s.clauses.filter((c) => c.ai).map((c) => [c.ai!, c.no] as const)));
 
   return (
     <div className="space-y-6">
       <PrintStyle css={PRINT_A4_CSS} />
       {!!result?.unused.length && (
-        <List title="Гэрээнд ороогүй зүйл" note={result.stale ? "Энэ жагсаалт нөхцөлөө өөрчлөхөөс тань өмнө гарсан. Өөрчилсөн зүйл тань одоо гэрээнд орсон байж магадгүй тул гэрээгээ уншиж шалгаарай." : "Таны бичсэнээс эдгээрийг оруулаагүй. Гарын үсэг зурахаасаа өмнө уншаарай."}>
+        <List title={written ? "Бичигт ороогүй зүйл" : "Гэрээнд ороогүй зүйл"} note={result.stale ? "Энэ жагсаалт нөхцөлөө өөрчлөхөөс тань өмнө гарсан. Өөрчилсөн зүйл тань одоо гэрээнд орсон байж магадгүй тул гэрээгээ уншиж шалгаарай." : "Таны бичсэнээс эдгээрийг оруулаагүй. Гарын үсэг зурахаасаа өмнө уншаарай."}>
           {result.unused.map((u, i) => (
             <li key={i}>
               <p className="font-semibold text-ink">«{u.quote}»</p>
@@ -315,9 +347,13 @@ function Contract({ id, token, input, result, redraft, date, onEdit }: { id: str
       )}
       {!!result?.questions.length && (
         <List
-          title="Хоёулаа ярилцаж тодруулах зүйл"
+          title={written ? "Тодруулах зүйл" : "Хоёулаа ярилцаж тодруулах зүйл"}
           note={
-            redraft
+            written
+              ? redraft
+                ? "Хариугаа «Бичгээ засах» хэсэгт нэг дор нэмж бичээрэй. AI бичгийг нэг удаа үнэгүй дахин бичнэ."
+                : "Хариугаа зураастай хэсэгт гараар бөглөөрэй."
+              : redraft
               ? "Хариугаа хоёулаа тохироод, бүгдийг нь «Нөхцөлөө засах» хэсгийн «Нэмэлт тохиролцоо»-нд нэг дор нэмж бичээрэй. AI гэрээг нэг удаа үнэгүй дахин найруулна."
               : "Тохирсон хариугаа тусдаа цаасан дээр бичиж, хоёулаа гарын үсэг зураад гэрээтэйгээ хамт хадгалаарай."
           }
@@ -328,16 +364,16 @@ function Contract({ id, token, input, result, redraft, date, onEdit }: { id: str
         </List>
       )}
 
-      <DetailsForm input={input} details={details} onChange={change} />
+      <DetailsForm input={input} doc={written} details={details} onChange={change} />
 
       <section aria-labelledby="contract-h">
         <div className="no-print mb-3 flex flex-wrap items-center justify-between gap-3">
           <h2 id="contract-h" className="text-xl font-bold">
-            Гэрээ
+            {written ? "Бичиг" : "Гэрээ"}
           </h2>
           {onEdit && (
             <button type="button" className="btn-ghost min-h-[40px] text-sm" onClick={onEdit}>
-              Нөхцөлөө засах
+              {written ? "Бичгээ засах" : "Нөхцөлөө засах"}
             </button>
           )}
         </div>
@@ -363,11 +399,14 @@ function Contract({ id, token, input, result, redraft, date, onEdit }: { id: str
         </List>
       )}
       {result?.stale && <p className={NOTICE}>Та нөхцөлөө өөрчилсөн тул AI-ийн хуучин тайлбар, анхааруулгыг хассан. Доорх тайлбар шинэ нөхцөлөөр тань гарсан.{redraft && " «Нөхцөлөө засах» хэсгээс нэг удаа үнэгүй дахин бичүүлж болно."}</p>}
-      <List title="Энэ гэрээ юу гэсэн үг вэ?">
-        {[...notes.explanation, ...(ai?.explanation ?? [])].map((x, i) => (
-          <li key={i}>{x}</li>
-        ))}
-      </List>
+      {written && <Grounds m={m} doc={written} />}
+      {(!written || !!result?.explanation.length) && (
+        <List title={written ? "Энэ бичиг юу гэсэн үг вэ?" : "Энэ гэрээ юу гэсэн үг вэ?"}>
+          {[...notes.explanation, ...((written ? result : ai)?.explanation ?? [])].map((x, i) => (
+            <li key={i}>{x}</li>
+          ))}
+        </List>
+      )}
       {!!cautions.length && (
         <List title="Танд анхааруулах зүйл">
           {cautions.map((c, i) => (
@@ -386,26 +425,28 @@ function Contract({ id, token, input, result, redraft, date, onEdit }: { id: str
           </li>
         ))}
       </List>
-      <p className="no-print text-[13px] leading-relaxed text-muted">Энэ үйлчилгээ хуульчийн зөвлөгөөг орлохгүй. Гэрээг ашиглахаасаа өмнө өөрөө уншиж шалгаарай.</p>
+      <p className="no-print text-[13px] leading-relaxed text-muted">Энэ үйлчилгээ хуульчийн зөвлөгөөг орлохгүй. {written ? "Бичгийг" : "Гэрээг"} ашиглахаасаа өмнө өөрөө уншиж шалгаарай.</p>
     </div>
   );
 }
 
 /** Нэр, регистр, хаяг, утас, данс — зөвхөн энэ төхөөрөмжид */
-function DetailsForm({ input, details, onChange }: { input: DraftInput; details: Details; onChange: (d: Details) => void }) {
+function DetailsForm({ input, doc, details, onChange }: { input: DraftInput; doc?: FreeDoc; details: Details; onChange: (d: Details) => void }) {
   const def = contractDef(input.type);
   const own = def.side(input.answers);
   const party = (k: "a" | "b") => {
+    // Захидалд нөгөө талын зөвхөн нэр, хаяг, итгэмжлэлд утаснаас бусад нь ордог
+    const other = k !== own ? doc?.form : undefined;
     const set = (f: keyof Person, v: string) => onChange({ ...details, [k]: { ...details[k], [f]: v } });
     return (
       <fieldset key={k} className="space-y-3">
         <legend className="text-[15px] font-bold text-ink">
-          {def.roles[k]} {k === own ? "(та)" : "(нөгөө тал)"}
+          {(doc ?? def).roles[k]} {k === own ? "(та)" : "(нөгөө тал)"}
         </legend>
         <Field label="Овог, нэр" value={details[k].name} onChange={(v) => set("name", v)} placeholder="Овог, эцэг (эх)-ийн нэр, нэр" />
-        <Field label="Регистрийн дугаар" value={details[k].rd} onChange={(v) => set("rd", v)} max={20} />
+        {other !== "letter" && <Field label="Регистрийн дугаар" value={details[k].rd} onChange={(v) => set("rd", v)} max={20} />}
         <Field label="Хаяг" value={details[k].address} onChange={(v) => set("address", v)} />
-        <Field label="Утас" value={details[k].phone} onChange={(v) => set("phone", v)} max={40} />
+        {other !== "letter" && other !== "deed" && <Field label="Утас" value={details[k].phone} onChange={(v) => set("phone", v)} max={40} />}
       </fieldset>
     );
   };
@@ -414,16 +455,16 @@ function DetailsForm({ input, details, onChange }: { input: DraftInput; details:
       <div>
         <h2 className="text-lg font-bold">Нэр, хаягаа бөглөх</h2>
         <p className="mt-1 text-[14px] leading-relaxed text-muted">
-          Бичмэгц доорх гэрээнд орно. Энэ мэдээлэл зөвхөн энэ төхөөрөмж дээр хадгалагдана, бидэн рүү ч, AI руу ч явахгүй. Хоосон үлдээвэл хэвлээд гараар бөглөж болно.
+          Бичмэгц доорх {doc ? "бичигт" : "гэрээнд"} орно. Энэ мэдээлэл зөвхөн энэ төхөөрөмж дээр хадгалагдана, бидэн рүү ч, AI руу ч явахгүй. Хоосон үлдээвэл хэвлээд гараар бөглөж болно.
         </p>
       </div>
-      <div className="grid gap-6 sm:grid-cols-2">{[own, own === "a" ? "b" : "a"].map((k) => party(k as "a" | "b"))}</div>
+      <div className="grid gap-6 sm:grid-cols-2">{[own, own === "a" ? "b" : "a"].filter((k) => !doc || doc.roles[k as "a" | "b"]).map((k) => party(k as "a" | "b"))}</div>
       <div className="grid gap-3 sm:grid-cols-2">
         {def.privateFields(input.answers).map((f) => (
           <Field key={f.key} label={f.label} placeholder={f.placeholder} max={f.multiline ? EXTRA_MAX : 100} multiline={f.multiline} value={details.extra[f.key] ?? ""} onChange={(v) => onChange({ ...details, extra: { ...details.extra, [f.key]: v } })} />
         ))}
-        <Field label="Гэрээ хийх газар" value={details.place} max={100} onChange={(v) => onChange({ ...details, place: v })} />
-        <Field label="Гэрээний огноо" type="date" value={details.date} onChange={(v) => onChange({ ...details, date: v })} />
+        <Field label={doc ? "Бичиг үйлдсэн газар" : "Гэрээ хийх газар"} value={details.place} max={100} onChange={(v) => onChange({ ...details, place: v })} />
+        <Field label={doc ? "Огноо" : "Гэрээний огноо"} type="date" value={details.date} onChange={(v) => onChange({ ...details, date: v })} />
       </div>
     </section>
   );

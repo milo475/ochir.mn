@@ -14,11 +14,11 @@ import { passOpen } from "@/lib/pass/config";
 import { getPassDeps } from "@/lib/pass/deps";
 import { isPlan } from "@/lib/pass/plans";
 import { viewPass } from "@/lib/pass/service";
-import { LAW_SOURCES } from "@/lib/geree/laws/sources";
+import { getLibrary } from "@/lib/laws/deps";
 
 export const dynamic = "force-dynamic";
 
-const description = "Гэрээ, ажил, түрээс, худалдан авалт, зээлийн асуултаа AI-тай чатлаарай. Хуулийн заалтыг албан тексттэй нь тулгаж үнэгүй хариулна.";
+const description = "Гэрээ, ажил, гэр бүл, газар, татвар, торгууль, эрүү зэрэг хуулийн аль ч асуултаа AI-тай чатлаарай. Хуулийн заалтыг албан тексттэй нь тулгаж үнэгүй хариулна.";
 const title = "AI чат: хуулийн асуултаа үнэгүй асуух";
 export const metadata: Metadata = {
   title,
@@ -45,7 +45,13 @@ async function load(id: string | undefined) {
 export default async function ChatPage({ searchParams }: { searchParams: Promise<{ yaria?: string | string[]; erh?: string | string[] }> }) {
   if (!chatConfig().enabled) notFound();
   const { yaria, erh } = await searchParams;
-  const [me, open] = await Promise.all([load(typeof yaria === "string" ? yaria : undefined), chatOpen()]);
+  const [me, open, laws] = await Promise.all([
+    load(typeof yaria === "string" ? yaria : undefined),
+    chatOpen(),
+    getLibrary()
+      .laws()
+      .catch((e) => (logged("chat", e), [])),
+  ]);
   const offers: Offers = {
     check_contract: { href: "/geree", label: "Гэрээгээ бүтнээр нь шалгуулах" },
     ...(draftConfig().enabled ? { write_contract: { href: "/geree-bichuuleh", label: "Гэрээ бичүүлэх" } } : {}),
@@ -68,12 +74,15 @@ export default async function ChatPage({ searchParams }: { searchParams: Promise
       about={
         <details className="mt-4 text-[15px] leading-relaxed">
           <summary className="link inline-flex min-h-[44px] cursor-pointer items-center">Ямар хуулиас хайдаг вэ?</summary>
-          <ul className="mt-1 list-disc space-y-1 pl-5">
-            {LAW_SOURCES.map((l) => (
+          <p className="mt-1">
+            legalinfo.mn дээрх, одоо мөрдөгдөж байгаа {laws.length} хууль, тогтоолоос хайна. Иш татсан заалт бүрийг албан тексттэй нь программ тулгана. Яам, агентлаг, нутгийн байгууллагын дүрэм,
+            журам, шүүхийн тайлбар энд ороогүй. Хариулах заалт олдохгүй бол таамаглахгүй, шууд хэлнэ.
+          </p>
+          <ul className="mt-3 max-h-72 list-disc space-y-1 overflow-y-auto pl-5">
+            {laws.map((l) => (
               <li key={l.code}>{l.title}</li>
             ))}
           </ul>
-          <p className="mt-2">Иш татсан заалт бүрийг албан тексттэй нь программ тулгана. Эрүү, гэр бүл, зөрчил, татварын хууль одоогоор алга тул тийм асуултад хуулийг таамаглахгүй, шууд хэлнэ.</p>
         </details>
       }
     />

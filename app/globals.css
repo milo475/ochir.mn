@@ -453,6 +453,14 @@ h3 {
   margin-top: 0;
   letter-spacing: 0.12em;
 }
+.doc-letterhead .doc-to {
+  text-align: center;
+  font-weight: 700;
+  margin-bottom: 1em;
+}
+.doc-letterhead + .doc-title {
+  margin-top: 1.5em;
+}
 .doc-split {
   display: flex;
   flex-wrap: wrap;

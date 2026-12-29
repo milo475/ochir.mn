@@ -15,13 +15,18 @@ const law = (id: string): LawArticleData => {
   return { id, lawCode: "IH", number, title: "Т", paragraphs: [{ num: `${number}.1`, text: "Туршилтын хуулийн заалтын текст энд байна.", notes: [] }], text: "x", sourceUrl: "u" };
 };
 
-function setup(o: { ai?: DraftAi; enabled?: boolean; skip?: string } = {}) {
+function setup(o: { ai?: DraftAi; enabled?: boolean; skip?: string; laws?: number } = {}) {
   let now = new Date("2026-12-28T02:00:00Z");
   const wire = fakeWire();
   const notify = vi.fn(async () => undefined);
   const d: DraftDeps = {
     store: memoryDraftStore(() => now),
     laws: { articles: async (ids) => ids.filter((x) => x !== o.skip).map(law) },
+    library: {
+      laws: async () => Array.from({ length: o.laws ?? 0 }, (_, i) => ({ code: `L${i + 1}` as const, title: `Хууль ${i + 1}` })),
+      titles: async (codes) => codes.map((c) => ({ id: `${c}-1`, lawCode: c as `L${number}`, title: "Т" })),
+      articles: async (ids) => ids.map(law),
+    },
     ai: o.ai ?? fakeDraftAi(),
     wire,
     now: () => now,

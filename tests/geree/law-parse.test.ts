@@ -136,6 +136,15 @@ describe("parseLawHtml (legalinfo.mn)", () => {
     expect(parseLawHtml(html, "IH", URL_IH).status).toBe("unknown");
   });
 
+  it("legalinfo.mn-ийн эвдэрсэн тэмдэглэгээний үлдэгдэл текстэд орохгүй, дугаар нь танигдана (ИХ 196.1.8)", () => {
+    const doc = `<html><head><title>Т</title></head><body><div class="main-huuliin-content"><p>196 дугаар зүйл. Гэрээ байгуулах</p><p>196.1.7.хариу;</p>
+      <p style="padding-left: 3rem; "><p style="padding-left: 3rem; >text-align:justify">196.1.8.цахим хэлбэрээр гэрээ хийх бол;</p></div></body></html>`;
+    expect(parseLawHtml(doc, "IH", "u").articles[0]!.paragraphs).toEqual([
+      { num: "196.1.7", text: "хариу;", notes: [] },
+      { num: "196.1.8", text: "цахим хэлбэрээр гэрээ хийх бол;", notes: [] },
+    ]);
+  });
+
   it("тогтоолын гарын үсгийн мөрүүд сүүлийн заалтад наалдахгүй", () => {
     const doc = `<html><head><title>ТОГТООЛ</title></head><body><div class="main-huuliin-content">
       <p>МОНГОЛ УЛСЫН ЗАСГИЙН ГАЗРЫН ТОГТООЛ</p><p>4.Дөрөвдүгээр заалт.</p><p>5.Сайд нарт тус тус үүрэг болгосугай.</p>

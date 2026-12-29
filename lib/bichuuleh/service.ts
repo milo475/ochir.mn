@@ -24,7 +24,7 @@ import {
 import { inForce } from "@/lib/geree/laws/in-force";
 import { PAYMENT_MISMATCH } from "@/lib/geree/store";
 import { CHECK_ID_RE, hashToken, newCheckId, newToken } from "@/lib/geree/token";
-import type { LawArticleData } from "@/lib/geree/types";
+import type { LawArticleData, Usage } from "@/lib/geree/types";
 import { ZERO_USAGE, addUsage } from "@/lib/geree/usage";
 import type { WirePaymentIntent, WirePort } from "@/lib/geree/wire";
 import type { DraftAi } from "@/lib/bichuuleh/ai";
@@ -32,6 +32,12 @@ import { contractDef, requiredDraftIds } from "@/lib/bichuuleh/registry";
 import { ENDED, type DraftPatch, type DraftRecord, type DraftStore } from "@/lib/bichuuleh/store";
 import type { DraftInput, DraftResult, DraftStatus, DraftType } from "@/lib/bichuuleh/types";
 import { applyReview, refit, verifyExtra } from "@/lib/bichuuleh/verify";
+import { freeMatter, type FreeProblems } from "@/lib/bichuuleh/free/prompts";
+import { freeKind } from "@/lib/bichuuleh/free/kinds";
+import { applyFreeReview, verifyFree } from "@/lib/bichuuleh/free/verify";
+import { chooseArticles } from "@/lib/laws/choose";
+import type { Library } from "@/lib/laws/library";
+import { hasArticleNumber } from "@/lib/gomdol/verify";
 import { orderNo } from "@/lib/order-no";
 import { redeemDoc, type PassDocs, type Redeemed } from "@/lib/pass/docs";
 import { bumpSafe, type StatsStore } from "@/lib/stats/stats";
@@ -44,6 +50,8 @@ import { bumpSafe, type StatsStore } from "@/lib/stats/stats";
 export interface DraftDeps {
   store: DraftStore;
   laws: { articles(ids: string[]): Promise<LawArticleData[]> };
+  /** Мөрдөгдөж байгаа бүх хууль — `free` төрөлд */
+  library: Library;
   ai: DraftAi;
   wire: WirePort;
   now(): Date;
@@ -131,6 +139,10 @@ export async function draftOpen(d: DraftDeps): Promise<{ open: boolean; reason: 
   if (!d.enabled) return { open: false, reason: "disabled" };
   return (await draftLibrary(d)).ready ? { open: true, reason: null } : { open: false, reason: "library" };
 }
+
+/** Хуулийн сан ийм олон хуультай болтол дурын сэдвийн бичиг хаалттай: дутуу сангаас буруу үндэслэл гарна */
+export const FREE_MIN_LAWS = 300;
+export const freeOpen = async (d: DraftDeps): Promise<boolean> => (await d.library.laws()).length >= FREE_MIN_LAWS;
 
 // ───────────────────────── Харагдац ─────────────────────────
 
@@ -309,7 +321,7 @@ export async function reviseDraft(d: DraftDeps, token: string, input: DraftInput
   const c = await findByToken(d, token);
   if (!c) throw new DraftError("not_found");
   if (!canEdit(c) || input.type !== c.type) throw new DraftError("bad_state");
-  if (c.status === "DONE" && c.input && c.result && !redraft && input.situation === c.input.situation) {
+  if (c.status === "DONE" && c.input && c.result && !redraft && input.situation === c.input.situation && (c.type !== "free" || input.answers.doc === c.input.answers.doc)) {
     const same = JSON.stringify(input.answers) === JSON.stringify(c.input.answers);
     if (!same && !(await d.store.updateIf(c.id, ["DONE"], { input, pendingInput: null, result: refit(c.result, input, c.input), message: null }))) throw new DraftError("bad_state");
     return;
@@ -390,6 +402,52 @@ export async function undoRefund(d: DraftDeps, id: string): Promise<boolean> {
 const controllers = new WeakMap<DraftStore, Map<string, AbortController>>();
 const abort = (d: DraftDeps, id: string) => controllers.get(d.store)?.get(id)?.abort();
 
+/** Дурын бичгийг хэдэн удаа хүртэл засуулах */
+const FREE_ROUNDS = 3;
+const UNCLEAR = "Таны бичсэнээс ямар бичиг, юуны талаар хэрэгтэй нь тодорхойгүй байна. Юу болсон, хэнээс юу хүсэж байгаагаа дэлгэрэнгүй бичээд дахин илгээгээрэй. Дахин төлбөр авахгүй.";
+type FreeWritten = { usage: Usage; result: DraftResult } | { usage: Usage; refused: string };
+
+/**
+ * Дурын сэдвийн бичиг: бүх хуулиас сонгох → бичих → код шалгах → хоёр дахь AI. Таараагүй зүйл байвал алдааг нь хэлж дахин бичүүлнэ;
+ * сүүлд ч таараагүй хэсэг бичигт орохгүй. null — захиалгыг өөр ажил авсан
+ */
+async function writeFree(d: DraftDeps, input: DraftInput, signal: AbortSignal, renew: () => Promise<boolean>, spent: (u: Usage) => void): Promise<FreeWritten | null> {
+  let usage = ZERO_USAGE;
+  const add = (u: Usage) => {
+    usage = addUsage(usage, u);
+    spent(u);
+  };
+  if (!(await freeOpen(d))) throw jobError("LawLibraryIncomplete");
+  const chosen = await chooseArticles({ chooser: d.ai.chooser, library: d.library, matter: freeMatter(input), always: freeKind(input.answers.doc).always, signal });
+  add(chosen.usage);
+  const { articles } = chosen;
+  let fix: FreeProblems | undefined;
+  let best: { result: DraftResult; problems: number } | null = null;
+  for (let round = 1; round <= FREE_ROUNDS; round += 1) {
+    if (!(await renew())) return null;
+    const w = await d.ai.writeFree({ input, articles, today: todayUb(d.now()), fix, signal });
+    add(w.usage);
+    if (!w.raw.ok) {
+      const reason = w.raw.reason.replace(/\s+/g, " ").trim();
+      return { usage, refused: reason.length >= 15 && !hasArticleNumber(reason) ? reason.slice(0, 500) : UNCLEAR };
+    }
+    const checked = verifyFree(w.raw, input, articles);
+    let problems = checked.problems;
+    if (checked.result.doc!.sections.length) {
+      if (!(await renew())) return null;
+      const r = await d.ai.reviewFree({ input, today: todayUb(d.now()), result: checked.result, articles, signal });
+      add(r.usage);
+      const done = applyFreeReview(checked.result, r.review, input);
+      problems = [...problems, ...done.problems];
+      if (done.result.doc!.sections.length && (!best || problems.length <= best.problems)) best = { result: done.result, problems: problems.length };
+    }
+    if (!problems.length) break;
+    fix = { previous: w.raw, problems };
+  }
+  if (!best) throw jobError("EmptyDocument");
+  return { usage, result: best.result };
+}
+
 /** Хууль ачаалах → AI → код шалгах → хоёр дахь AI → DONE */
 export async function runJob(d: DraftDeps, id: string): Promise<void> {
   const c = await d.store.claim(id, RUNNABLE, "WRITING", LEASE_MS, d.now());
@@ -416,22 +474,33 @@ export async function runJob(d: DraftDeps, id: string): Promise<void> {
       await d.store.updateIf(id, ["WRITING"], { status: "NEEDS_REVISION", message: INPUT_GONE, lockedUntil: null, doneAt: d.now() });
       return;
     }
-    const wanted = contractDef(input.type).articles;
-    const stored = await d.laws.articles(wanted);
-    if (stored.length < wanted.length) throw jobError("LawLibraryIncomplete");
-    const articles = inForce(stored, d.now());
-    const a = await d.ai.draft({ input, last: rewriting, articles, today: todayUb(d.now()), signal });
-    usage = addUsage(usage, a.usage);
-    let result = verifyExtra(a.raw, input, articles);
-    // Эхний AI юу ч буцаагаагүй ч бичсэн хүсэлт байвал хоёр дахь AI орхигдсоныг хайна
-    if (input.situation || result.clauses.length + result.unused.length + result.questions.length + result.cautions.length + result.explanation.length) {
-      if (!(await renew())) return;
-      const r = await d.ai.review({ input, last: rewriting, items: result, articles, signal });
-      usage = addUsage(usage, r.usage);
-      result = applyReview(result, r.review, input);
-      if (c.test) for (const x of r.review.decisions) if (!x.keep) console.warn(`[bichuuleh-test] ${id} ${x.id} rejected: ${x.reason}`);
+    let result: DraftResult;
+    if (input.type === "free") {
+      const w = await writeFree(d, input, signal, renew, (u) => void (usage = addUsage(usage, u)));
+      if (!w) return;
+      if ("refused" in w) {
+        await d.store.updateIf(id, ["WRITING"], rewriting ? { status: "DONE", message: w.refused, lockedUntil: null, usage, error: null } : { status: "NEEDS_REVISION", message: w.refused, lockedUntil: null, usage, error: null, doneAt: d.now() });
+        return;
+      }
+      result = w.result;
+    } else {
+      const wanted = contractDef(input.type).articles;
+      const stored = await d.laws.articles(wanted);
+      if (stored.length < wanted.length) throw jobError("LawLibraryIncomplete");
+      const articles = inForce(stored, d.now());
+      const a = await d.ai.draft({ input, last: rewriting, articles, today: todayUb(d.now()), signal });
+      usage = addUsage(usage, a.usage);
+      result = verifyExtra(a.raw, input, articles);
+      // Эхний AI юу ч буцаагаагүй ч бичсэн хүсэлт байвал хоёр дахь AI орхигдсоныг хайна
+      if (input.situation || result.clauses.length + result.unused.length + result.questions.length + result.cautions.length + result.explanation.length) {
+        if (!(await renew())) return;
+        const r = await d.ai.review({ input, last: rewriting, items: result, articles, signal });
+        usage = addUsage(usage, r.usage);
+        result = applyReview(result, r.review, input);
+        if (c.test) for (const x of r.review.decisions) if (!x.keep) console.warn(`[bichuuleh-test] ${id} ${x.id} rejected: ${x.reason}`);
+      }
     }
-    if (c.test) console.warn(`[bichuuleh-test] ${id} clauses ${result.clauses.length}, unused ${result.unused.length}, dropped ${JSON.stringify(result.dropped)}`);
+    if (c.test) console.warn(`[bichuuleh-test] ${id} clauses ${result.doc?.sections.reduce((n, s) => n + s.items.length, 0) ?? result.clauses.length}, unused ${result.unused.length}, dropped ${JSON.stringify(result.dropped)}`);
     const now = d.now();
     const done = await d.store.updateIf(id, ["WRITING"], {
       status: "DONE",

@@ -45,6 +45,8 @@ import {
   type Door,
 } from "@/lib/gomdol/types";
 import { applyConflictReview, conflictsAsFindings } from "@/lib/gomdol/v2/contract";
+import { writeTaskV2 } from "@/lib/gomdol/v2/prompts";
+import { withMore, type MoreLaws } from "@/lib/laws/choose";
 import { diagnoseDraft } from "@/lib/gomdol/v2/diagnose";
 import { verifyDraft } from "@/lib/gomdol/verify";
 import { verifyDraftV2 } from "@/lib/gomdol/v2/verify";
@@ -62,6 +64,8 @@ export interface GomdolDeps {
   store: GomdolStore;
   /** Хуулийн сан — гэрээ шалгагчтай нэг (LawArticle) */
   laws: { articles(ids: string[]): Promise<LawArticleData[]> };
+  /** «Бусад» асуудалд: бүх хуулиас сонгох */
+  more?: MoreLaws;
   ai: GomdolAi;
   wire: WirePort;
   now(): Date;
@@ -607,7 +611,12 @@ export async function runJob(d: GomdolDeps, id: string): Promise<void> {
     const stored = await d.laws.articles(wanted);
     if (stored.length < wanted.length) throw jobError("LawLibraryIncomplete");
     // Хүчингүй болсон, хараахан мөрдөгдөөгүй хэсгийг AI-д, гомдолд хуулийн заалт гэж өгөхгүй
-    const articles = inForce(stored, d.now());
+    let articles = inForce(stored, d.now());
+    if (c.type === "other" && d.more && isV2Input(input)) {
+      const m = await d.more(writeTaskV2(input, todayUb(d.now())), signal);
+      usage = addUsage(usage, m.usage);
+      articles = withMore(articles, m.articles);
+    }
     let a: { draft: { ok: boolean; reason: string }; usage: Usage };
     let finish: () => ComplaintResultAny;
     if (isV2Input(input)) {

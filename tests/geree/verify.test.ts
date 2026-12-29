@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LAW_WORDS, normalizeForMatch, segmentTranscript, verifyReport } from "@/lib/geree/verify";
+import { LAW_WORDS, normalizeForMatch, segmentTranscript, verifyLawRefs, verifyReport } from "@/lib/geree/verify";
 import type { LawArticleData, RawFinding, RawMissing, RawReport, Segment } from "@/lib/geree/types";
 
 const IH232: LawArticleData = {
@@ -255,5 +255,16 @@ describe("segmentTranscript", () => {
 
   it("хоосон хуудас хэсэггүй", () => {
     expect(segmentTranscript([{ page: 1, unreadable: 0, text: "   \n " }])).toEqual([]);
+  });
+});
+
+describe("зүйлийн «Тайлбар»", () => {
+  const note = "Тайлбар: Энэ зүйлийн 1 дэх хэсэгт заасан үйлдлийн улмаас бага хэмжээний хохирол учруулсан бол гэмт хэрэгт тооцохгүй.";
+  const a: LawArticleData = { ...IH232, id: "L11634-17.1", lawCode: "L11634", number: "17.1", paragraphs: [{ num: "1", text: "Бусдын эд хөрөнгийг хулгайлсан бол шийтгэнэ.", notes: [] }, { num: "", text: note, notes: [] }] };
+  const check = (quote: string | undefined) => verifyLawRefs([{ articleId: a.id, paragraph: "Тайлбар", ...(quote ? { quote } : {}) }], new Map([[a.id, a]]), { lawRefs: 0 });
+  it("дугааргүй ч ишлэл нь яг таарвал зөвшөөрнө", () => {
+    expect(check("бага хэмжээний хохирол учруулсан бол гэмт хэрэгт тооцохгүй")[0]!.paragraphs).toEqual([{ num: "", text: note, notes: [] }]);
+    expect(check("их хэмжээний хохирол учруулсан бол")).toEqual([]);
+    expect(check(undefined)).toEqual([]);
   });
 });

@@ -91,7 +91,7 @@ export const WORK_ANSWERS: Record<string, string> = {
   penalty: "Тийм",
   penaltyRate: "0,1",
 };
-export const SAMPLES: Record<DraftType, Record<string, string>> = { loan: FULL_ANSWERS, rental: RENTAL_ANSWERS, vehicle: VEHICLE_ANSWERS, work: WORK_ANSWERS };
+export const SAMPLES: Record<DraftType, Record<string, string>> = { loan: FULL_ANSWERS, rental: RENTAL_ANSWERS, vehicle: VEHICLE_ANSWERS, work: WORK_ANSWERS, free: { doc: "Шүүхэд өгөх нэхэмжлэл" } };
 
 export const parse = (answers: Record<string, string>, situation = "", type: DraftType = "loan") => draftInputZ.safeParse({ v: 1, type, answers, situation });
 export const make = (answers: Record<string, string>, situation = "", type: DraftType = "loan"): DraftInput => draftInputZ.parse({ v: 1, type, answers, situation });

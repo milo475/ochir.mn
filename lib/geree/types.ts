@@ -51,6 +51,9 @@ export type CheckStatus = (typeof CHECK_STATUSES)[number];
 
 export const LAW_CODES = ["IH", "HT", "HEHT", "ZG406", "DT", "HHT", "IHSH"] as const;
 export type LawCode = (typeof LAW_CODES)[number];
+/** Бүх хуулийн сан (lib/laws): legalinfo.mn-ийн дугаараар, «L11634» */
+export type LibraryCode = `L${number}`;
+export type AnyLawCode = LawCode | LibraryCode;
 
 export interface LawParagraph {
   /** "232.4", "3.1.1" эсвэл дугааргүй бол "" */
@@ -63,7 +66,13 @@ export interface LawParagraph {
 export interface LawArticleData {
   /** `${lawCode}-${number}`, жишээ "IH-232" */
   id: string;
-  lawCode: LawCode;
+  lawCode: AnyLawCode;
+  /** Бүх хуулийн сангийн зүйлд хуулийн нэр (LAW_SOURCES-д байхгүй тул) */
+  lawTitle?: string;
+  /** Энэ хуулийн шинэ найруулга мөрдөгдөж эхлэх өдөр, 2027-01-01 */
+  lawNextAt?: string;
+  /** Шинэ найруулга нь мөрдөгдөж эхлээгүй тул хассан хэсгүүд (хуучин үг нь хуудсанд байхгүй), эхлэх өдөртэй нь */
+  pending?: { num: string; from: string }[];
   /** "232", "5/1" эсвэл нэмэгдсэн зүйл "42¹" */
   number: string;
   title: string;

@@ -28,6 +28,7 @@ export const DOOR_CHOICES: Record<ChoiceDoor, readonly Choice[]> = {
     { type: "rental", label: "Байр түрээс" },
     { type: "vehicle", label: "Машин зарах, авах" },
     { type: "work", label: "Ажил, засвар" },
+    { type: "free", label: "Өөр гэрээ, бичиг" },
   ],
   "/margaan": [
     { type: "purchase", label: "Байр, машин авсан" },

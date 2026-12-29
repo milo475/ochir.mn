@@ -48,6 +48,13 @@ const SCALE: Record<string, number> = { мянга: 1e3, мянган: 1e3, са
 const SCALED = /(\d+(?:[.,]\d+)?)\s*(мянган|мянга|сая|тэрбум)(?!\p{L})/giu;
 const scaled = (m: string, n: string, unit: string) => String(Math.round(Number(n.replace(",", ".")) * SCALE[unit.toLowerCase()]!));
 
+/** Хуулийн текстэд тоо нөхцөлтэй ч байдаг: «сард хоёроос доошгүй удаа», «гурваас илүү» */
+const CASE = "(?:[аэоө]{2}с|ын|ийн|ийг|ыг|д|т|той|тай|тэй|төй)";
+const INFLECTED: [RegExp, number][] = (
+  [["нэг", 1], ["хоёр", 2], ["гурв", 3], ["гурав", 3], ["дөрв", 4], ["дөрөв", 4], ["тав", 5], ["зургаа", 6], ["зургаан", 6], ["долоо", 7], ["долоон", 7], ["найм", 8], ["ес", 9], ["арв", 10], ["арав", 10], ["хори", 20], ["хорь", 20], ["хорин", 20], ["гуч", 30], ["гучин", 30], ["дөч", 40], ["тави", 50], ["тавин", 50], ["жар", 60], ["жаран", 60]] as const
+).map(([w, n]) => [new RegExp(`(?<!\\p{L})${w}${CASE}(?!\\p{L})`, "iu"), n]);
+export const inflectedIn = (text: string): string[] => INFLECTED.filter(([re]) => re.test(text)).map(([, n]) => String(n));
+
 /** Бичвэр дэх бүх тоо: цифрээр, «5 сая», үсгээр («арван») */
 export function amountsIn(raw: string): Set<string> {
   // Гэрээний дүнгүүд тасрахгүй зайтай («300 000») — ердийн зайтай ижил уншина
@@ -63,7 +70,7 @@ const within = (text: string, allowed: Set<string>) => [...amountsIn(text)].ever
 const ownNumbers = (input: DraftInput): Set<string> => amountsIn(input.situation);
 
 /** Хариулт, өөрийн үг хоёрын бүх тоо */
-const saidNumbers = (input: DraftInput): Set<string> => {
+export const saidNumbers = (input: DraftInput): Set<string> => {
   const said = `${answerLines(input)}\n${input.situation}`;
   // «2027-03-15» → 3, 15 (эхний тэггүй)
   return new Set([...amountsIn(said), ...numbersIn(said)].flatMap((n) => [n, n.replace(/^0+(?=\d)/, "")]));

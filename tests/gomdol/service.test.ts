@@ -34,7 +34,7 @@ async function setup(o: { ai?: GomdolAi; enabled?: boolean; configured?: boolean
   for (const id of gomdolRequiredIds()) {
     if (id === o.skip) continue;
     const a = o.article?.id === id ? o.article : lawArticle(id);
-    byLaw.set(a.lawCode, [...(byLaw.get(a.lawCode) ?? []), a]);
+    byLaw.set(a.lawCode as LawCode, [...(byLaw.get(a.lawCode as LawCode) ?? []), a]);
   }
   for (const [code, list] of byLaw) await laws.replaceLaw(code, { title: code, url: "u", syncedAt: now }, list);
   const wire = fakeWire();

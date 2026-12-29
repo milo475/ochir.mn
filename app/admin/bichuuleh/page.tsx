@@ -9,7 +9,7 @@ import { DraftWizard } from "@/components/bichuuleh/DraftWizard";
 import { draftConfig } from "@/lib/bichuuleh/config";
 import { getDraftDeps } from "@/lib/bichuuleh/deps";
 import { contractDef } from "@/lib/bichuuleh/registry";
-import { draftLibrary, draftOpen } from "@/lib/bichuuleh/service";
+import { draftLibrary, draftOpen, freeOpen } from "@/lib/bichuuleh/service";
 import type { DraftStatus } from "@/lib/bichuuleh/types";
 import { usdMntRate } from "@/lib/geree/usage";
 import { orderNo } from "@/lib/order-no";
@@ -43,7 +43,7 @@ export default async function DraftAdminPage() {
   const c = draftConfig();
   const d = getDraftDeps();
   const rate = usdMntRate();
-  const [open, lib, rows] = await Promise.all([draftOpen(d), draftLibrary(d, true), d.store.listRecent(100)]);
+  const [open, lib, rows, free] = await Promise.all([draftOpen(d), draftLibrary(d, true), d.store.listRecent(100), freeOpen(d)]);
 
   return (
     <div className="container-page min-h-dvh space-y-8 py-8">
@@ -75,7 +75,7 @@ export default async function DraftAdminPage() {
           <Link href="/admin/geree" className="link">
             Гэрээ шалгалт
           </Link>{" "}
-          хуудаснаас шинэчилнэ)
+          хуудаснаас шинэчилнэ) · «Өөр гэрээ, бичиг»: {free ? "нээлттэй" : "бүх хуулийн сан дүүртэл хаалттай"}
         </p>
       </section>
 
@@ -83,7 +83,7 @@ export default async function DraftAdminPage() {
         <h2 className="text-base font-bold">Туршилт (төлбөргүй, жинхэнэ AI)</h2>
         <p className="mt-1 text-sm text-muted">Хаалттай үед ч ажиллана. Anthropic-ийн зардал гарна.</p>
         <div className="mt-4 max-w-2xl">
-          <DraftWizard mode="test" />
+          <DraftWizard mode="test" free={free} />
         </div>
       </section>
 

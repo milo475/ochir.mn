@@ -7,7 +7,8 @@ import type { VerifiedLawRef } from "@/lib/geree/types";
  *  - AI зөвхөн хүний өөрийн үгээс нэмэлт нөхцөл, тайлбар бэлдэнэ; код, хоёр дахь AI шалгана (verify.ts).
  *  - Нэр, регистр, хаяг, утас, данс (Details) зөвхөн хөтөчид — сервер, AI-д очихгүй.
  */
-export const DRAFT_TYPES = ["loan", "rental", "vehicle", "work"] as const;
+/** `free` — дурын сэдвийн гэрээ, нэхэмжлэл, гомдол, итгэмжлэл…: бичвэрийг AI бичиж, код, хоёр дахь AI шалгана (lib/bichuuleh/free) */
+export const DRAFT_TYPES = ["loan", "rental", "vehicle", "work", "free"] as const;
 export type DraftType = (typeof DRAFT_TYPES)[number];
 
 export type DraftQuestionKind = "date" | "money" | "percent" | "count" | "choice" | "yesno";
@@ -144,6 +145,29 @@ export interface AiClause {
   /** Хүний бичсэнээс яг үг — аль хүсэлтийг тусгасныг харуулна */
   basis: string;
 }
+export type FreeForm = "contract" | "letter" | "deed";
+/** Нэг догол мөр буюу заалт. Хүний үг (`basis`) эсвэл хуулийн ишлэл хоёрын нэг нь заавал бий (free/verify.ts) */
+export interface FreeItem {
+  id: string;
+  text: string;
+  basis: string;
+  law: { quote: string; paragraph: string; ref: VerifiedLawRef }[];
+}
+export interface FreeDoc {
+  form: FreeForm;
+  title: string;
+  /** «… тухай»; байхгүй бол "" */
+  subject: string;
+  /** Хэнд хаягласан; мэдэгдэхгүй бол "" — зураас гарна */
+  addressee: string;
+  /** a — бичүүлж байгаа хүн; b — нөгөө тал, байхгүй бол "" */
+  roles: { a: string; b: string };
+  /** Гэрээнд гарын үсэг зурах бусад хүний үүрэг («Батлан даагч») */
+  signers: string[];
+  sections: { heading: string; items: FreeItem[] }[];
+  attachments: string[];
+}
+
 export interface AiCaution {
   text: string;
   law: VerifiedLawRef | null;
@@ -159,6 +183,8 @@ export interface DraftResult {
   dropped: { clauses: number; cautions: number; explanation: number; reviewed: number };
   /** Кодын анхааруулгын эшлэл: дугаар → хуулийн сангаас авсан бүтэн текст */
   laws?: Record<string, VerifiedLawRef>;
+  /** Зөвхөн `free` төрөлд: бичгийн бүтэн бичвэр */
+  doc?: FreeDoc;
   /** AI ажилласны дараа хүн нөхцөлөө өөрөө зассан */
   stale: boolean;
 }

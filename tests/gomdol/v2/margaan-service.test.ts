@@ -27,7 +27,7 @@ async function setup(o: { contractAi?: Partial<GereeAi>; now?: Date; ai?: Gomdol
   const byLaw = new Map<LawCode, LawArticleData[]>();
   for (const id of [...gomdolRequiredIds("signed"), ...PROCEDURE_ARTICLES]) {
     const a = lawArticle(id);
-    byLaw.set(a.lawCode, [...(byLaw.get(a.lawCode) ?? []), a]);
+    byLaw.set(a.lawCode as LawCode, [...(byLaw.get(a.lawCode as LawCode) ?? []), a]);
   }
   for (const [code, list] of byLaw) await laws.replaceLaw(code, { title: code, url: "u", syncedAt: now }, list);
   const transcribe = vi.fn(fakeAi().transcribe);

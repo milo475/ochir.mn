@@ -167,8 +167,8 @@ export function memoryStore(clock: () => Date = () => new Date()): GereeStore {
     async lawSources() {
       return [...sources.values()].map(copy);
     },
-    async articleTitles() {
-      return [...articles.values()].map(({ id, lawCode, title }) => ({ id, lawCode, title }));
+    async articleTitles(codes) {
+      return [...articles.values()].filter((a) => (codes as string[]).includes(a.lawCode)).map(({ id, lawCode, title }) => ({ id, lawCode, title }));
     },
     async articles(ids) {
       return ids.map((id) => articles.get(id)).filter((a): a is LawArticleData => !!a).map(copy);

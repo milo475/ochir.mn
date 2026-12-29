@@ -8,6 +8,9 @@ import { parseMoney } from "@/lib/gomdol/v2/money";
 /** Хүн одоо мэдэхгүй бол: гэрээнд гараар бөглөх зураас үлдэнэ */
 export const BLANK = "Хоосон үлдээх";
 export const SITUATION_MAX = 2000;
+/** Дурын сэдвийн бичигт бүх зүйл хүний өөрийн үгээс гарна */
+export const FREE_SITUATION = [60, 6000] as const;
+export const situationMax = (type: DraftType): number => (type === "free" ? FREE_SITUATION[1] : SITUATION_MAX);
 const MAX_MONEY = 100_000_000_000;
 
 export const visibleDraftQuestions = (type: DraftType, a: Answers): DraftQuestion[] => {
@@ -74,10 +77,12 @@ export function answerError(q: DraftQuestion, raw: string | undefined): string |
 
 /** Регистр (УБ90010112), утас, данс (9–12 орон), и-мэйл — серверт, AI-д явуулах ёсгүй */
 const PRIVATE = [/(?<![\p{L}\p{N}])[А-ЯЁӨҮ]{2}\s?\d{8}(?!\d)/iu, /(?<!\d)[5-9]\d{3}[\s-]?\d{4}(?![\d\s]*(?:төг|₮))(?!\d)/iu, /(?<!\d)\d{9,12}(?!\d)(?!\s*(?:төг|₮))/iu, /\S+@\S+\.\S+/u];
-export const situationError = (s: string): string | null =>
-  s.length > SITUATION_MAX
-    ? `Тайлбараа ${SITUATION_MAX} тэмдэгтэд багтаагаарай.`
-    : PRIVATE.some((r) => r.test(s))
+export const situationError = (s: string, type: DraftType): string | null =>
+  s.length > situationMax(type)
+    ? `Тайлбараа ${situationMax(type)} тэмдэгтэд багтаагаарай.`
+    : type === "free" && s.trim().length < FREE_SITUATION[0]
+      ? "Юу болсон, юу хүсэж байгаагаа арай дэлгэрэнгүй бичээрэй. Бичгийг зөвхөн таны хэлснээр бичнэ."
+      : PRIVATE.some((r) => r.test(s))
       ? "Энд регистр, утас, данс, и-мэйлгүйгээр бичээрэй. Нэр, хаяг, утас, дансаа гэрээ бэлэн болсны дараа өөрийн төхөөрөмж дээр бөглөнө."
       : null;
 
@@ -105,7 +110,7 @@ export const draftInputZ = z
       fail(cross.id, cross.message);
       return z.NEVER;
     }
-    const s = situationError(v.situation);
+    const s = situationError(v.situation, v.type);
     if (s) {
       fail("situation", s);
       return z.NEVER;

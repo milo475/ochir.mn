@@ -5,8 +5,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { trackStart, trackSubmitted, useFormSteps } from "@/components/stats/track";
 import { PayNote } from "../PayNote";
 import { buildContract } from "@/lib/bichuuleh/build";
-import { BLANK, SITUATION_MAX, answerError, draftInputError, draftInputZ, normalizeDraftAnswer, situationError, visibleDraftQuestions } from "@/lib/bichuuleh/input";
-import { CONTRACTS, contractDef } from "@/lib/bichuuleh/registry";
+import { freeKind } from "@/lib/bichuuleh/free/kinds";
+import { BLANK, answerError, draftInputError, draftInputZ, normalizeDraftAnswer, situationError, situationMax, visibleDraftQuestions } from "@/lib/bichuuleh/input";
+import { ALL_TYPES, contractDef } from "@/lib/bichuuleh/registry";
 import { group, percent } from "@/lib/bichuuleh/text";
 import { startDraft, withDraftType, type WizardState as State } from "@/lib/bichuuleh/start";
 import type { DraftInput, DraftQuestion, DraftType } from "@/lib/bichuuleh/types";
@@ -19,8 +20,7 @@ import { saveDraft, wizardKey } from "./storage";
  */
 type Step = { key: "type" } | { key: "q"; q: DraftQuestion } | { key: "situation" } | { key: "review" };
 
-const only = CONTRACTS.length === 1 ? CONTRACTS[0]!.type : null;
-const EMPTY: State = { type: only, answers: {}, situation: "" };
+const EMPTY: State = { type: null, answers: {}, situation: "" };
 
 const display = (q: DraftQuestion, raw: string | undefined): string => {
   const v = raw ? normalizeDraftAnswer(q, raw) : null;
@@ -50,9 +50,9 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
 
 type Props =
   /** `preset` — нүүрнээс сонгосон төрөл (?type=) */
-  | { mode: "create"; priceMnt: number; preset?: DraftType | null; /** Багцад нь бичиг үлдсэн */ inPass?: boolean }
+  | { mode: "create"; priceMnt: number; preset?: DraftType | null; /** Дурын сэдвийн бичиг нээлттэй эсэх (хуулийн сан бүрэн) */ free: boolean; /** Багцад нь бичиг үлдсэн */ inPass?: boolean }
   /** Админы төлбөргүй туршилт */
-  | { mode: "test" }
+  | { mode: "test"; free: boolean }
   | { mode: "revise"; token: string; type: DraftType; initial: DraftInput | null; redraftAvailable: boolean; onDone: () => void; onCancel?: () => void };
 
 export function DraftWizard(p: Props) {
@@ -105,7 +105,7 @@ export function DraftWizard(p: Props) {
 
   const steps = useMemo<Step[]>(
     () => [
-      ...(only || revise ? [] : [{ key: "type" } as const]),
+      ...(revise ? [] : [{ key: "type" } as const]),
       ...(s.type ? visibleDraftQuestions(s.type, s.answers).map((q) => ({ key: "q", q }) as const) : []),
       { key: "situation" },
       { key: "review" },
@@ -116,12 +116,14 @@ export function DraftWizard(p: Props) {
   const step = steps[idx]!;
   const stat = useFormSteps("bichuuleh", stepId(step), idx, hydrated && p.mode === "create", resumed);
   const def = s.type ? contractDef(s.type) : null;
+  /** Бүх зүйл нь өөрийн үгээр бичсэн хэсгээс гардаг төрөл */
+  const kind = s.type === "free" ? freeKind(s.answers.doc) : null;
   const parsed = useMemo(
     () => (step.key === "review" && s.type ? draftInputZ.safeParse({ v: 1, type: s.type, answers: s.answers, situation: s.situation }) : null),
     [step.key, s],
   );
   const plan = useMemo(() => (parsed?.success ? buildContract(parsed.data) : null), [parsed]);
-  const situationChanged = !!revise?.initial && s.situation.trim() !== revise.initial.situation;
+  const situationChanged = !!revise?.initial && (s.situation.trim() !== revise.initial.situation || (!!kind && s.answers.doc !== revise.initial.answers.doc));
   /** Дахин найруулах эрхгүй бол өөрийн үгээр бичсэн хэсгийг өөрчлөх боломжгүй */
   const situationLocked = editing && !revise!.redraftAvailable;
 
@@ -135,9 +137,9 @@ export function DraftWizard(p: Props) {
     requestAnimationFrame(() => heading.current?.focus());
   };
   const stepError = (st: Step): string | null => {
-    if (st.key === "type") return s.type ? null : "Гэрээнийхээ төрлийг сонгоорой.";
+    if (st.key === "type") return s.type ? null : "Төрлөө сонгоорой.";
     if (st.key === "q") return answerError(st.q, s.answers[st.q.id]);
-    return st.key === "situation" ? situationError(s.situation) : null;
+    return st.key === "situation" ? situationError(s.situation, s.type!) : null;
   };
   const next = () => {
     const e = stepError(step);
@@ -205,13 +207,17 @@ export function DraftWizard(p: Props) {
 
   const title =
     step.key === "type"
-      ? "Ямар гэрээ хэрэгтэй вэ?"
+      ? "Ямар гэрээ, бичиг хэрэгтэй вэ?"
       : step.key === "q"
         ? step.q.label
         : step.key === "situation"
-          ? "Өөр юу тохирсон бэ?"
+          ? kind
+            ? "Юу болсон, юу хэрэгтэйг өөрийн үгээр бичээрэй"
+            : "Өөр юу тохирсон бэ?"
           : editing
-            ? "Гэрээний нөхцөлөө засах"
+            ? kind
+              ? "Бичгээ засах"
+              : "Гэрээний нөхцөлөө засах"
             : "Шалгаад илгээх";
 
   return (
@@ -266,7 +272,7 @@ export function DraftWizard(p: Props) {
 
         {step.key === "type" && (
           <div className="grid gap-2 sm:grid-cols-2">
-            {CONTRACTS.map((c) => (
+            {ALL_TYPES.filter((c) => c.type !== "free" || (p.mode !== "revise" && p.free)).map((c) => (
               <button
                 key={c.type}
                 type="button"
@@ -289,16 +295,27 @@ export function DraftWizard(p: Props) {
 
         {step.key === "situation" && def && (
           <div className="space-y-3">
-            <p className="text-[14px] leading-relaxed text-muted">
-              Дээрх асуултад ороогүй тохиролцоогоо энгийн үгээр бичээрэй. AI гэрээний хэлээр найруулж нэмнэ. Байхгүй бол алгасаарай.
-            </p>
+            {kind ? (
+              <div className="text-[14px] leading-relaxed text-muted">
+                <p>Энгийн үгээр, болсон дарааллаар нь бичээрэй. AI үүнийг хуулийн хэлээр найруулж, хуулийн үндэслэлийг нь олж нэмнэ. Доорхыг хэлбэл бичиг илүү бүрэн гарна:</p>
+                <ul className="mt-2 list-disc space-y-1 pl-5">
+                  {kind.tell.map((x) => (
+                    <li key={x}>{x}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : (
+              <p className="text-[14px] leading-relaxed text-muted">
+                Дээрх асуултад ороогүй тохиролцоогоо энгийн үгээр бичээрэй. AI гэрээний хэлээр найруулж нэмнэ. Байхгүй бол алгасаарай.
+              </p>
+            )}
             <textarea
-              className="field min-h-[150px] py-3"
-              aria-label="Нэмэлт тохиролцоо"
+              className={`field py-3 ${kind ? "min-h-[240px]" : "min-h-[150px]"}`}
+              aria-label={kind ? "Юу болсон, юу хэрэгтэй" : "Нэмэлт тохиролцоо"}
               value={s.situation}
               disabled={situationLocked}
-              maxLength={SITUATION_MAX}
-              placeholder={`Жишээ: ${def.situationExamples.join(" ")}`}
+              maxLength={situationMax(def.type)}
+              placeholder={kind ? undefined : `Жишээ: ${def.situationExamples.join(" ")}`}
               onChange={(e) => {
                 setError(null);
                 setS((x) => ({ ...x, situation: e.target.value }));
@@ -307,7 +324,7 @@ export function DraftWizard(p: Props) {
             {situationLocked ? (
               <p className="text-[14px] text-muted">AI-аар дахин найруулуулах үнэгүй боломжоо ашигласан тул энэ хэсгийг өөрчлөх боломжгүй.</p>
             ) : (
-              <p className="text-[14px] leading-relaxed text-muted">Нэр, регистр, утас, хаяг, дансны дугааргүйгээр бичээрэй. Энд бичсэн зүйл AI-д очно. Хүнийг «{def.roles.a}», «{def.roles.b}» эсвэл «миний ах» гэх мэтээр нэрлээрэй.</p>
+              <p className="text-[14px] leading-relaxed text-muted">Нэр, регистр, утас, хаяг, дансны дугааргүйгээр бичээрэй. Энд бичсэн зүйл AI-д очно. {kind ? "Байгууллагын нэрийг бичиж болно. Хүнийг «миний ах», «байрны эзэн» гэх мэтээр нэрлээрэй." : `Хүнийг «${def.roles.a}», «${def.roles.b}» эсвэл «миний ах» гэх мэтээр нэрлээрэй.`}</p>
             )}
           </div>
         )}
@@ -317,7 +334,7 @@ export function DraftWizard(p: Props) {
             <dl className="divide-y divide-line rounded-xl border border-line">
               {steps.map((st, n) => {
                 if (st.key !== "q" && st.key !== "situation") return null;
-                const [name, value] = st.key === "q" ? [st.q.short, display(st.q, s.answers[st.q.id])] : ["Нэмэлт тохиролцоо", s.situation.trim() || "Байхгүй"];
+                const [name, value] = st.key === "q" ? [st.q.short, display(st.q, s.answers[st.q.id])] : [kind ? "Таны бичсэн" : "Нэмэлт тохиролцоо", s.situation.trim() || "Байхгүй"];
                 return (
                   <div key={name} className="flex items-start justify-between gap-3 p-4">
                     <div className="min-w-0">
@@ -336,7 +353,18 @@ export function DraftWizard(p: Props) {
                 {draftInputError(parsed.error)}
               </p>
             )}
-            {plan && !editing && (
+            {kind && !editing && (
+              <section className="rounded-xl border border-line bg-bg p-4 text-[15px]">
+                <h3 className="font-semibold text-ink">Юу авах вэ</h3>
+                <ul className="mt-2 list-disc space-y-1 pl-5">
+                  <li>Гарын үсэг зурахад бэлэн бичиг, PDF</li>
+                  <li>Хуулийн үндэслэл: ишилсэн заалт бүр legalinfo.mn дээрх албан текстээрээ</li>
+                  <li>Анхаарах зүйл, тодруулах асуулт</li>
+                </ul>
+                <p className="mt-2 text-[14px] text-muted">Таны хэлээгүй зүйлийг бичигт нэмэхгүй. Дутуу тоо, огнооны оронд зураас үлдээж, танаас асууна.</p>
+              </section>
+            )}
+            {plan && !kind && !editing && (
               <section className="rounded-xl border border-line bg-bg p-4 text-[15px]">
                 <h3 className="font-semibold text-ink">Таны гэрээнд орох зүйл</h3>
                 <ul className="mt-2 list-disc space-y-1 pl-5">
@@ -359,14 +387,14 @@ export function DraftWizard(p: Props) {
         {step.key === "review" && editing && !situationChanged && revise!.redraftAvailable && (
           <label className="flex items-start gap-3 text-[15px] leading-relaxed">
             <input type="checkbox" className="mt-1 h-5 w-5 shrink-0 accent-ink" checked={redraft} onChange={(e) => setRedraft(e.target.checked)} />
-            <span>AI-аар нэмэлт нөхцөл, тайлбарыг дахин бичүүлэх. Нэг удаа үнэгүй, хэдэн минут болно.</span>
+            <span>{kind ? "AI-аар бичгийг дахин бичүүлэх. Нэг удаа үнэгүй, хэдэн минут болно." : "AI-аар нэмэлт нөхцөл, тайлбарыг дахин бичүүлэх. Нэг удаа үнэгүй, хэдэн минут болно."}</span>
           </label>
         )}
-        {step.key === "review" && editing && !situationChanged && !redraft && s.situation.trim() !== "" && (
+        {step.key === "review" && editing && !kind && !situationChanged && !redraft && s.situation.trim() !== "" && (
           <p className="text-[14px] leading-relaxed text-muted">Ингэж засахад AI-ийн өмнө бичсэн нэмэлт тайлбар, анхааруулга хасагдана. Үндсэн тайлбар шинэ нөхцөлөөр тань гарна.</p>
         )}
         {step.key === "review" && editing && situationChanged && (
-          <p className="text-[15px] leading-relaxed">Нэмэлт тохиролцоогоо өөрчилсөн тул AI дахин найруулна. Энэ боломж нэг удаа үнэгүй.</p>
+          <p className="text-[15px] leading-relaxed">{kind ? "Өөрчилсөн" : "Нэмэлт тохиролцоогоо өөрчилсөн"} тул AI дахин найруулна. Энэ боломж нэг удаа үнэгүй.</p>
         )}
 
         {step.key === "review" && p.mode === "create" && (
@@ -380,7 +408,7 @@ export function DraftWizard(p: Props) {
               <Link href="/privacy#geree-bichuuleh" className="link" target="_blank">
                 нууцлалын бодлогыг
               </Link>{" "}
-              зөвшөөрч байна. Гэрээг гарын үсэг зурахаасаа өмнө өөрөө уншиж, шалгана.
+              зөвшөөрч байна. {kind ? "Бичгийг" : "Гэрээг"} гарын үсэг зурахаасаа өмнө өөрөө уншиж, шалгана.
             </span>
           </label>
         )}
@@ -416,7 +444,7 @@ export function DraftWizard(p: Props) {
           ) : (
             (step.key !== "type" || s.type) && (
               <button type="submit" className="btn-primary min-w-[8rem]">
-                {step.key === "situation" && !s.situation.trim() ? "Алгасах" : "Цааш"}
+                {step.key === "situation" && !kind && !s.situation.trim() ? "Алгасах" : "Цааш"}
               </button>
             )
           )}

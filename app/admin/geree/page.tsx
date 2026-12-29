@@ -17,6 +17,7 @@ import { AiCostCell, AiCostNote } from "../AiCost";
 import { OrderActions } from "../OrderActions";
 import { syncLawsNow } from "./actions";
 import { CasesStatus } from "./CasesStatus";
+import { LibraryStatus } from "./LibraryStatus";
 import { LawyerStatus } from "./LawyerStatus";
 import { ChatStatus } from "./ChatStatus";
 import { ClauseStatus } from "./ClauseStatus";
@@ -116,6 +117,8 @@ export default async function GereeAdminPage() {
       <ClauseStatus />
 
       <ChatStatus />
+
+      <LibraryStatus />
 
       <LawyerStatus />
 

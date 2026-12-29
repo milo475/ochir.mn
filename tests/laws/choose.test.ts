@@ -1,0 +1,43 @@
+import { describe, expect, it, vi } from "vitest";
+import type { LawArticleData } from "@/lib/geree/types";
+import { chooseArticles, moreLaws, withBasics, withMore, withinSize, type LawChooser } from "@/lib/laws/choose";
+import type { Library } from "@/lib/laws/library";
+
+const a = (id: string, size = 10): LawArticleData => ({ id, lawCode: "L1", number: "1", title: "Т", paragraphs: [], text: "х".repeat(size), sourceUrl: "u" });
+const usage = { inputTokens: 1, outputTokens: 1 };
+const library = (): Library => ({
+  laws: async () => [{ code: "IH", title: "Иргэний хууль" }, { code: "L1", title: "Хууль" }],
+  titles: async (codes) => codes.map((c) => ({ id: `${c}-1`, lawCode: c as "L1", title: "Т" })),
+  articles: async (ids) => ids.filter((i) => i !== "L9-1").map((i) => a(i)),
+});
+const chooser = (o: Partial<LawChooser> = {}): LawChooser => ({ laws: async () => ({ codes: ["L1", "ЗОХИОМОЛ"], usage }), articles: async () => ({ ids: ["L1-1", "L1-999"], usage }), ...o });
+
+describe("хуулийн зүйл сонгох", () => {
+  it("урт зүйл дараагийн зүйлсийг шахаж гаргахгүй", () => {
+    expect(withinSize([a("1"), a("2", 1000), a("3")], { count: 5, chars: 100 }).map((x) => x.id)).toEqual(["1", "3"]);
+    expect(withinSize([a("1", 1000)], { count: 5, chars: 100 })).toHaveLength(1);
+    expect(withinSize([a("1"), a("2"), a("3")], { count: 2, chars: 100 })).toHaveLength(2);
+  });
+  it("зохиомол дугаар орохгүй, үргэлж хэрэгтэй нь гол зүйлсийн дараа, байхгүйг алгасна", async () => {
+    const r = await chooseArticles({ chooser: chooser(), library: library(), matter: "x", always: ["IH-5", "L9-1"] });
+    expect(r.articles.map((x) => x.id)).toEqual(["L1-1", "IH-5"]);
+    expect(r.usage).toMatchObject({ inputTokens: 2, outputTokens: 2 });
+  });
+  it("тохирох хууль алга бол хоёр дахь асуулт явахгүй", async () => {
+    const articles = vi.fn();
+    const r = await chooseArticles({ chooser: chooser({ laws: async () => ({ codes: [], usage }), articles }), library: library(), matter: "x" });
+    expect(r.articles).toEqual([]);
+    expect(articles).not.toHaveBeenCalled();
+  });
+  it("гэмт хэрэг, зөрчлийн зүйлтэй хамт нэгжийн үнэ, хохирлын хэмжээг өгнө", () => {
+    expect(withBasics(["L11634-17.1", "L11634-8.1"])).toEqual(["L11634-17.1", "L11634-2.5", "L11634-5.3", "L11634-8.1"]);
+    expect(withBasics(["L12695-14.7"])).toEqual(["L12695-14.7", "L12695-3.4"]);
+    expect(withBasics(["L11634-8.1", "IH-232"])).toEqual(["L11634-8.1", "IH-232"]);
+  });
+  it("«Бусад» төрөлд сонголт алдвал үйлчилгээ зогсохгүй", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const more = moreLaws(chooser({ laws: () => Promise.reject(new Error("503")) }), library);
+    expect((await more("x")).articles).toEqual([]);
+    expect(withMore([a("1")], [a("1"), a("2")]).map((x) => x.id)).toEqual(["1", "2"]);
+  });
+});

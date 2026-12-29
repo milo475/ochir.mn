@@ -1,4 +1,4 @@
-import { CONTRACTS } from "@/lib/bichuuleh/registry";
+import { ALL_TYPES } from "@/lib/bichuuleh/registry";
 import { DRAFT_TYPES } from "@/lib/bichuuleh/types";
 import { CONTRACT_TYPE_LABEL, CONTRACT_TYPES } from "@/lib/geree/types";
 import { COMPLAINT_TYPE_LABEL, DOOR_TYPES, type Door } from "@/lib/gomdol/types";
@@ -38,14 +38,14 @@ export const FORM_STEPS: Record<StatService, FormStep[]> = {
   margaan: complaint("signed"),
   gomdol: complaint("none"),
   bichuuleh: [
-    { id: "type", label: "Ямар гэрээ хэрэгтэй вэ?" },
-    ...questions(CONTRACTS.flatMap((c) => c.questions)),
-    { id: "situation", label: "Өөр юу тохирсон бэ?" },
+    { id: "type", label: "Ямар гэрээ, бичиг хэрэгтэй вэ?" },
+    ...questions(ALL_TYPES.flatMap((c) => c.questions)),
+    { id: "situation", label: "Өөр юу тохирсон бэ? / Юу болсон, юу хэрэгтэй" },
     { id: "review", label: "Шалгаад илгээх" },
   ],
 };
 
-const DRAFT_LABEL = Object.fromEntries(CONTRACTS.map((c) => [c.type, c.label]));
+const DRAFT_LABEL = Object.fromEntries(ALL_TYPES.map((c) => [c.type, c.label]));
 const pick = <T extends string>(types: readonly T[], label: Record<string, string>) => new Map<string, string>(types.map((t) => [t, label[t] ?? t]));
 
 /** Үйлчилгээ бүрийн сонгож болох төрөл → нэр */

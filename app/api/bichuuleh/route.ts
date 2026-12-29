@@ -1,7 +1,7 @@
 import { currentAccount } from "@/lib/account/deps";
 import { getDraftDeps } from "@/lib/bichuuleh/deps";
 import { draftInputError, draftInputZ } from "@/lib/bichuuleh/input";
-import { createDraft, draftOpen } from "@/lib/bichuuleh/service";
+import { createDraft, draftOpen, freeOpen } from "@/lib/bichuuleh/service";
 import { CLOSED, errorResponse, json, readJson } from "./http";
 
 export const runtime = "nodejs";
@@ -25,6 +25,7 @@ export async function POST(req: Request) {
     if ((body as { consent?: unknown }).consent !== true) return json({ error: "Нөхцөлийг зөвшөөрч тэмдэглэнэ үү" }, 400);
     const p = draftInputZ.safeParse(body);
     if (!p.success) return json({ error: draftInputError(p.error) }, 400);
+    if (p.data.type === "free" && !(await freeOpen(d))) return json({ error: "Энэ төрлийн бичиг одоогоор бэлтгэгдэж байна. Удахгүй нээгдэнэ." }, 503);
     const { id, token, priceMnt } = await createDraft(d, { accountId: (await currentAccount(req.headers))?.id, input: p.data });
     if (created.size > 5000) created.clear();
     created.set(ip, [...recent, now]);

@@ -1,4 +1,4 @@
-import { lawTitle } from "@/lib/geree/laws/sources";
+import { titleOfLaw } from "@/lib/geree/laws/sources";
 import { ordinalSuffix } from "@/lib/geree/mn";
 import { normalizeForMatch, verifyLawRefs, withSubParagraphs } from "@/lib/geree/verify";
 import type { LawArticleData, Segment, VerifiedLawRef } from "@/lib/geree/types";
@@ -47,7 +47,7 @@ const capFirst = (s: string) => (/^[а-яёөү]/u.test(s) ? s[0]!.toUpperCase()
 function lawRef(a: LawArticleData, nums: string[]): VerifiedLawRef | null {
   const paragraphs = a.paragraphs.filter((p) => nums.includes(p.num));
   if (!paragraphs.length) return null;
-  return { articleId: a.id, lawTitle: lawTitle(a.lawCode), articleNumber: a.number, articleTitle: a.title, paragraphs, sourceUrl: a.sourceUrl };
+  return { articleId: a.id, lawTitle: titleOfLaw(a), articleNumber: a.number, articleTitle: a.title, paragraphs, sourceUrl: a.sourceUrl };
 }
 
 /** «62.1», «62.1.1» … — зүйлийн дугаараас эхэлсэн хэсгүүд (¹ ч бай) */

@@ -230,7 +230,7 @@ describe("дэлгэц, PDF ижил", () => {
   it("ижил текст, хавсралт шинэ хуудаснаас, захаас хэтрэхгүй", async () => {
     const fonts: Fonts = {};
     for (const s of ["regular", "bold", "italic"] as const) fonts[s] = new TrueTypeFont(await load(s));
-    const files = { loan: "Zeeliin-geree", rental: "Suuts-hulsluh-geree", vehicle: "Mashin-hudaldah-geree", work: "Ajil-guitsetgeh-geree" };
+    const files = { loan: "Zeeliin-geree", rental: "Suuts-hulsluh-geree", vehicle: "Mashin-hudaldah-geree", work: "Ajil-guitsetgeh-geree", free: "Bichig" };
     const added = (["rental", "vehicle", "work"] as const).map((t) => make(SAMPLES[t], "", t));
     for (const i of [full, min, make({ ...FULL_ANSWERS, months: "60" }), ...added]) {
       const m = buildContract(i, extra, DETAILS);

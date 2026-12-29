@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { isEmptyContext, type CheckContext } from "@/lib/geree/context";
 import { CONTRACT_TYPE_LABEL, type ContractType, type LawArticleData, type Segment, type VerifiedFinding } from "@/lib/geree/types";
-import { lawTitle } from "@/lib/geree/laws/sources";
+import { titleOfLaw } from "@/lib/geree/laws/sources";
 
 /**
  * AI-ийн заавар, гаралтын хэлбэр (structured outputs — JSON schema), zod шалгалт.
@@ -25,7 +25,7 @@ const arr = (items: unknown, description?: string) => (description ? { type: "ar
 
 export const lawRefSchema = obj({
   articleId: str('Exact id of a provided article, e.g. "IH-232".'),
-  paragraph: str('Paragraph number exactly as written in the article, e.g. "232.6".'),
+  paragraph: str('Paragraph number exactly as written in the article, e.g. "232.6"; "Тайлбар" for the unnumbered explanatory note of an article.'),
   quote: str("Words copied exactly from that paragraph that support the statement (at least 3 words)."),
 });
 
@@ -202,11 +202,15 @@ export function segmentLines(segments: Segment[]): string {
 
 const attr = (s: string) => s.replace(/[&"<>]/g, (c) => ({ "&": "&amp;", '"': "&quot;", "<": "&lt;", ">": "&gt;" })[c]!);
 
+/** Удахгүй шинэ найруулгаар мөрдөгдөх тул хассан хэсгүүд: AI дүнг нь таамаглахгүй, эсвэл «ийм заалт алга» гэж хэлэхгүйн тулд */
+const pendingAttr = (a: LawArticleData) =>
+  a.pending?.length ? ` withheld="${attr(a.pending.map((p) => p.num).join(", "))}: these paragraphs exist, but their wording is about to change and the wording in force today is not available here. Do not guess what they say"` : "";
+
 export function articleBlocks(articles: LawArticleData[]): string {
   return articles
     .map((a) => {
       const body = a.paragraphs.map((p) => (p.num ? `${p.num}. ${p.text}` : p.text)).join("\n");
-      return `<article id="${attr(a.id)}" law="${attr(lawTitle(a.lawCode))}" title="${attr(a.title)}">\n${body}\n</article>`;
+      return `<article id="${attr(a.id)}" law="${attr(titleOfLaw(a))}" title="${attr(a.title)}"${pendingAttr(a)}>\n${body}\n</article>`;
     })
     .join("\n\n");
 }

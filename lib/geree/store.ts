@@ -138,7 +138,7 @@ export interface GereeStore {
   replaceLaw(code: LawCode, meta: { title: string; url: string; syncedAt: Date }, articles: LawArticleData[]): Promise<void>;
   lawSources(): Promise<LawSourceRecord[]>;
   articles(ids: string[]): Promise<LawArticleData[]>;
-  /** Бүх зүйлийн дугаар, гарчиг (AI чат хамаатайг нь сонгоно) */
-  articleTitles(): Promise<ArticleTitle[]>;
+  /** Тухайн хуулиудын бүх зүйлийн дугаар, гарчиг (AI чат хамаатайг нь сонгоно) */
+  articleTitles(codes: LawCode[]): Promise<ArticleTitle[]>;
   recordLawError(code: LawCode, error: string, at: Date): Promise<void>;
 }

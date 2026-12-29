@@ -1,11 +1,12 @@
-import { fitArticles, OFF_TOPIC, talkAnswer, verifyAnswer, type ChatAi, type Past } from "@/lib/chat/ai";
+import { fitArticles, MAX_LAWS, OFF_TOPIC, talkAnswer, verifyAnswer, type ChatAi, type Past } from "@/lib/chat/ai";
 import { FREE_DAILY, TALK_ACCOUNT, TALK_DAILY, TALK_GUEST } from "@/lib/chat/config";
 import type { ChatStore } from "@/lib/chat/store";
 import { HISTORY, type ChatAnswer, type ChatTurn } from "@/lib/chat/types";
 import { spentOf } from "@/lib/geree/ai";
-import type { ArticleTitle } from "@/lib/geree/store";
 import { newCheckId } from "@/lib/geree/token";
 import type { LawArticleData, Usage } from "@/lib/geree/types";
+import { withBasics } from "@/lib/laws/choose";
+import type { Library } from "@/lib/laws/library";
 import { addUsage, ZERO_USAGE } from "@/lib/geree/usage";
 import { hasPass, takePass } from "@/lib/pass/service";
 import type { PassStore } from "@/lib/pass/store";
@@ -16,9 +17,8 @@ import { maskIds } from "@/lib/zaalt/clause";
 export interface ChatDeps {
   ai: ChatAi;
   store: ChatStore;
-  titles(): Promise<ArticleTitle[]>;
-  /** Хүчинтэй заалтуудаар, өгсөн дарааллаар */
-  articles(ids: string[]): Promise<LawArticleData[]>;
+  /** Мөрдөгдөж байгаа бүх хууль */
+  library: Library;
   passes: PassStore;
   stats: StatsStore;
   dailyCap: number;
@@ -29,7 +29,7 @@ export type Asked =
   | { ok: true; turn: ChatTurn; /** Үлдсэн хуулийн асуулт; энгийн яриа тооцогдохгүй тул null */ left: number | null; /** Эрхээс тооцсон (өдрийн үнэгүй хэсгээс биш) */ paid: boolean; /** Хадгалсан яриа; бүртгэлгүй, эсвэл хадгалж чадаагүй бол null */ thread: string | null }
   | { ok: false; /** person — хуулийн асуултын хувийн хязгаар; talk — бүх мессежийн */ reason: "person" | "talk" | "full" | "failed" | "gone" };
 
-/** Хоёр дуудлагад нийт; хуудас үүнээс удаан хүлээхгүй */
+/** Гурван дуудлагад нийт; хуудас үүнээс удаан хүлээхгүй */
 const TIMEOUT_MS = 90_000;
 const HISTORY_CHARS = 2000;
 const TITLE_CHARS = 80;
@@ -71,17 +71,24 @@ export async function askChat(d: ChatDeps, i: Ask): Promise<Asked> {
   const signal = AbortSignal.timeout(TIMEOUT_MS);
   try {
     const history = recent(saved ? saved.map(toPast) : i.history);
-    const titles = await d.titles();
-    if (!titles.length) throw new Error("LawLibraryEmpty");
-    const picked = await d.ai.pick({ question, history, titles, signal });
-    usage = addUsage(usage, picked.usage);
-    const known = new Set(titles.map((t) => t.id));
-    const ids = [...new Set(picked.data.articleIds)].filter((id) => known.has(id));
-    const articles = picked.data.topic === "legal" && ids.length ? fitArticles(await d.articles(ids)) : [];
+    const laws = await d.library.laws();
+    if (!laws.length) throw new Error("LawLibraryEmpty");
+    const about = await d.ai.laws({ question, history, laws, signal });
+    usage = addUsage(usage, about.usage);
+    const { topic } = about.data;
+    const chosen = topic === "legal" ? laws.filter((l) => about.data.lawCodes.includes(l.code)).slice(0, MAX_LAWS) : [];
+    let articles: LawArticleData[] = [];
+    if (chosen.length) {
+      const titles = await d.library.titles(chosen.map((l) => l.code));
+      const picked = await d.ai.pick({ question: about.data.question.trim() || question, laws: chosen, titles, signal });
+      usage = addUsage(usage, picked.usage);
+      const known = new Set(titles.map((t) => t.id));
+      articles = fitArticles(await d.library.articles(withBasics([...new Set(picked.data.articleIds)].filter((id) => known.has(id)))));
+    }
     const said = [question, ...history.map((h) => h.question)].join("\n");
-    if (picked.data.topic === "other") answer = OFF_TOPIC;
+    if (topic === "other") answer = OFF_TOPIC;
     else if (!articles.length) {
-      const noLaw = picked.data.topic === "legal";
+      const noLaw = topic === "legal";
       const r = await d.ai.talk({ question, history, noLaw, signal });
       usage = addUsage(usage, r.usage);
       answer = talkAnswer(r.data.reply, noLaw, said);
@@ -102,7 +109,7 @@ export async function askChat(d: ChatDeps, i: Ask): Promise<Asked> {
       const r = await d.ai.answer({ question, history, articles, signal });
       usage = addUsage(usage, r.usage);
       // Зөвхөн тоо: яагаад «хууль алга» гэснийг ойлгоход, асуултын агуулгагүй
-      d.log(`[chat] articles=${articles.length} covered=${r.data.covered} refs=${r.data.lawRefs.length}`);
+      d.log(`[chat] laws=${chosen.length} articles=${articles.length} covered=${r.data.covered} refs=${r.data.lawRefs.length}`);
       answer = verifyAnswer(r.data, articles, said);
     }
     if (!answer) throw new Error("ChatNothingLeft");

@@ -6,7 +6,7 @@ import { PassHint } from "@/components/pass/PassHint";
 import { tg } from "@/data/prices";
 import { draftConfig } from "@/lib/bichuuleh/config";
 import { getDraftDeps } from "@/lib/bichuuleh/deps";
-import { draftOpen } from "@/lib/bichuuleh/service";
+import { draftOpen, freeOpen } from "@/lib/bichuuleh/service";
 import { passOffer } from "@/lib/pass/offer";
 import { draftTypeParam, type TypeQuery } from "@/lib/home/type-param";
 
@@ -38,23 +38,25 @@ export default async function DraftFormPage({ searchParams }: { searchParams: Ty
       </div>
     );
   }
-  const type = draftTypeParam((await searchParams).type);
+  const free = await freeOpen(d);
+  const asked = draftTypeParam((await searchParams).type);
+  const type = asked === "free" && !free ? null : asked;
   const offer = await passOffer();
   return (
     <div className="mx-auto max-w-3xl space-y-8">
       <InAppHint type={type} />
       <FormIntro
-        title="Гэрээ бичүүлэх"
-        lead="Асуултад нэг нэгээр нь хариулаарай. Хуулийн үндэслэлтэй, гарын үсэг зурахад бэлэн гэрээ, энгийн тайлбарын хамт авна."
+        title={free ? "Гэрээ, бичиг бичүүлэх" : "Гэрээ бичүүлэх"}
+        lead={free ? "Асуултад нэг нэгээр нь хариулаарай. Хуулийн үндэслэлтэй, гарын үсэг зурахад бэлэн гэрээ, нэхэмжлэл, гомдол, итгэмжлэл зэрэг бичгийг энгийн тайлбарын хамт авна." : "Асуултад нэг нэгээр нь хариулаарай. Хуулийн үндэслэлтэй, гарын үсэг зурахад бэлэн гэрээ, энгийн тайлбарын хамт авна."}
         price={tg(d.priceMnt)}
-        time="Асуултад 5 орчим минут, бичихэд 1–3 минут"
+        time={free ? "Асуултад 5 орчим минут, бичихэд 1–15 минут" : "Асуултад 5 орчим минут, бичихэд 1–3 минут"}
         get="Гэрээ, хавсралт (PDF), тайлбар"
         wrong={{ q: "Бэлэн гэрээ байгаа юу?", href: "/geree", label: "Гэрээ шалгуулах" }}
         more="/services/geree-bichuuleh"
       />
       <PassHint offer={offer} />
       <div className="card p-5 sm:p-8">
-        <DraftWizard mode="create" priceMnt={d.priceMnt} preset={type} inPass={offer.left > 0} />
+        <DraftWizard mode="create" priceMnt={d.priceMnt} preset={type} free={free} inPass={offer.left > 0} />
       </div>
     </div>
   );

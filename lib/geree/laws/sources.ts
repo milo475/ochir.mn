@@ -1,4 +1,4 @@
-import type { LawCode } from "@/lib/geree/types";
+import type { LawArticleData, LawCode } from "@/lib/geree/types";
 
 /**
  * Хуулийн сангийн эх сурвалж — зөвхөн legalinfo.mn (албан ёсны «Эрх зүйн
@@ -49,6 +49,9 @@ export const LAW_SOURCES: LawSource[] = [
 export function lawSource(code: LawCode): LawSource | undefined {
   return LAW_SOURCES.find((s) => s.code === code);
 }
+
+/** Зүйлийн хуулийн нэр: бүх хуулийн сангийнх (lib/laws) нэрээ өөртөө авч явна */
+export const titleOfLaw = (a: Pick<LawArticleData, "lawCode" | "lawTitle">): string => a.lawTitle ?? lawTitle(a.lawCode as LawCode);
 
 export function lawTitle(code: LawCode): string {
   return lawSource(code)?.title ?? code;

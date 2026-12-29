@@ -1,4 +1,4 @@
-import { lawTitle } from "@/lib/geree/laws/sources";
+import { titleOfLaw } from "@/lib/geree/laws/sources";
 import type {
   LawArticleData,
   LawRef,
@@ -137,7 +137,11 @@ export function verifyLawRefs(refs: LawRef[], articles: Map<string, LawArticleDa
   const seen = new Set<string>();
   for (const ref of refs) {
     const a = articles.get(ref.articleId);
-    const para = ref.paragraph ? a?.paragraphs.find((p) => p.num === ref.paragraph) : undefined;
+    // Зүйлийн «Тайлбар:» дугааргүй атлаа нэр томьёо, хэмжээ, чөлөөлөх нөхцөлийг тогтоодог (Эрүүгийн, Зөрчлийн хууль)
+    const comment = !!ref.paragraph && !!ref.quote && /^тайлбар/i.test(ref.paragraph);
+    const para = ref.paragraph
+      ? a?.paragraphs.find((p) => (comment ? !p.num && /^тайлбар/i.test(p.text) && containsAtWordBoundary(normalizeForMatch(p.text), normalizeForMatch(ref.quote!)) : p.num === ref.paragraph))
+      : undefined;
     let ok = !!a && (!ref.paragraph || !!para);
     if (ok && ref.quote) {
       const target = normalizeForMatch(para ? para.text : a!.paragraphs.map((p) => p.text).join(" "));
@@ -148,12 +152,12 @@ export function verifyLawRefs(refs: LawRef[], articles: Map<string, LawArticleDa
       dropped.lawRefs += 1;
       continue;
     }
-    const key = `${a.id}|${para?.num ?? ""}`;
+    const key = `${a.id}|${comment ? "Тайлбар" : (para?.num ?? "")}`;
     if (seen.has(key)) continue;
     seen.add(key);
     out.push({
       articleId: a.id,
-      lawTitle: lawTitle(a.lawCode),
+      lawTitle: titleOfLaw(a),
       articleNumber: a.number,
       articleTitle: a.title,
       paragraphs: para ? [para] : a.paragraphs,

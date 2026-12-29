@@ -42,6 +42,7 @@ import {
   type VerifiedReport,
 } from "@/lib/geree/types";
 import { addUsage, ZERO_USAGE as ZERO } from "@/lib/geree/usage";
+import { withMore, type MoreLaws } from "@/lib/laws/choose";
 import { LAW_WORDS, segmentTranscript, verifyReport } from "@/lib/geree/verify";
 import type { WirePaymentIntent, WirePort } from "@/lib/geree/wire";
 import { orderNo } from "@/lib/order-no";
@@ -66,6 +67,8 @@ export interface GereeDeps {
   pricing: Pricing;
   checklists: Record<ContractType, string[]>;
   relevant: Record<ContractType, string[]>;
+  /** «Бусад» төрлийн гэрээнд: бүх хуулиас сонгох, id-аар авах */
+  more?: { choose: MoreLaws; articles: GereeStore["articles"] };
   /** AI, Wire түлхүүр (эсвэл локал fake) бэлэн эсэх */
   configured: boolean;
   /** Хуулийн санг автоматаар шинэчлэх (production: fetchLegalinfo). Байхгүй бол алгасна. */
@@ -565,8 +568,19 @@ export async function runJob(d: GereeDeps, id: string): Promise<void> {
     const stored = await d.store.articles(wanted);
     if (stored.length < wanted.length) throw jobError("LawLibraryIncomplete");
     // Хүчингүй болсон, хараахан мөрдөгдөөгүй хэсгийг AI-д, тайланд хуулийн заалт гэж өгөхгүй
-    const articles = inForce(stored, d.now());
+    let articles = inForce(stored, d.now());
     let draft = saved;
+    if (c.type === "other" && d.more) {
+      if (draft) {
+        // Өмнөх оролдлогын ишилсэн зүйлсийг нягтлагчид дахин өгнө
+        const cited = [...draft.findings, ...draft.missing].flatMap((x) => x.law.map((l) => l.articleId));
+        articles = withMore(articles, await d.more.articles([...new Set(cited)]));
+      } else {
+        const m = await d.more.choose(`Contract to check:\n${segments.map((s) => s.text).join("\n")}`, signal);
+        usage = addUsage(usage, m.usage);
+        articles = withMore(articles, m.articles);
+      }
+    }
     if (!draft) {
       const a = await d.ai.analyze({ type: c.type, segments, articles, checklist: d.checklists[c.type], context: c.context ?? undefined, signal });
       usage = addUsage(usage, a.usage);

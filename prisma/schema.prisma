@@ -115,6 +115,23 @@ model LawArticle {
   @@index([lawCode])
 }
 
+/// legalinfo.mn-ийн «Монгол Улсын хууль» жагсаалт (lib/laws). Зүйлүүд нь LawArticle-д lawCode = "L<id>"-ээр.
+/// Огноо нь TEXT (2026-07-03): өдөр л чухал, цагийн бүс холихгүй.
+model Law {
+  id              String    @id
+  title           String
+  enactedAt       String
+  effectiveAt     String?
+  startsElsewhere Boolean   @default(false)
+  listed          Boolean   @default(true)
+  seenAt          DateTime
+  syncedAt        DateTime?
+  articleCount    Int       @default(0)
+  chars           Int       @default(0)
+  error           String?
+  errorAt         DateTime?
+}
+
 /// Гомдол бичих (2026-12-15) — status/type нь TEXT (lib/gomdol/types.ts-ээр шалгана).
 /// input (хэрэглэгчийн бичсэн), result (гомдол) 30 хоногийн дараа устна; нэр, утас хадгалахгүй.
 model Complaint {

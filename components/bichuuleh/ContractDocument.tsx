@@ -1,4 +1,4 @@
-import type { ClauseModel, ContractModel } from "@/lib/bichuuleh/build";
+import { headingOf, type ClauseModel, type ContractModel } from "@/lib/bichuuleh/build";
 
 function Sign({ role, name }: { role: string; name: string }) {
   return (
@@ -10,11 +10,14 @@ function Sign({ role, name }: { role: string; name: string }) {
   );
 }
 
-const Clause = ({ c }: { c: ClauseModel }) => (
+const Clause = ({ c }: { c: ClauseModel }) =>
+  c.no ? (
   <p className="doc-numbered">
     <span>{c.no}.</span>
     <span>{c.text}</span>
   </p>
+) : (
+  <p>{c.text}</p>
 );
 
 /** Гарын үсэгтэй нэг хуудсанд хамт байх сүүлийн заалтын тоо (PDF-д ижил) */
@@ -26,18 +29,29 @@ export function ContractDocument({ m }: { m: ContractModel }) {
   return (
     <div className="doc-wrap doc-contract">
       <article className="doc-sheet" aria-label={m.title}>
+        {m.head && (
+          <div className="doc-letterhead">
+            {m.head.to && <p className="doc-to">{m.head.to}</p>}
+            <dl>
+              {m.head.parties.map(([k, v]) => (
+                <div key={k} className="doc-kv">
+                  <dt>{k}:</dt>
+                  <dd>{v}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        )}
         <h2 className="doc-title">{m.title}</h2>
         <p className="doc-split">
           <span>{m.place}</span>
           <span>{m.date}</span>
         </p>
         <div className="doc-body">
-          <p>{m.preamble}</p>
-          {m.sections.map((s) => (
-            <section key={s.no} className="doc-section">
-              <h3>
-                {s.no}. {s.heading.toUpperCase()}
-              </h3>
+          {m.preamble && <p>{m.preamble}</p>}
+          {m.sections.map((s, i) => (
+            <section key={i} className="doc-section">
+              {s.heading && <h3>{headingOf(s)}</h3>}
               {(s === last ? s.clauses.slice(0, -CLOSING) : s.clauses).map((c) => (
                 <Clause key={c.key} c={c} />
               ))}
