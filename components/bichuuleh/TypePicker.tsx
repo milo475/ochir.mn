@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CONTRACT_OPTIONS, PAPER_OPTIONS, guessDoc, matches, type FreeOption } from "@/lib/bichuuleh/free/options";
+import { CONTRACT_GROUPS, CONTRACT_OPTIONS, PAPER_OPTIONS, guessDoc, matches, type FreeOption } from "@/lib/bichuuleh/free/options";
 import { NAME_MAX, cleanName, nameError } from "@/lib/bichuuleh/input";
 import { CONTRACTS } from "@/lib/bichuuleh/registry";
 import type { DraftType } from "@/lib/bichuuleh/types";
@@ -123,8 +123,30 @@ export function TypePicker({ free, type, doc, name, onPick }: { free: boolean; t
             {ready(CONTRACTS)}
           </div>
           <div className="space-y-3">
-            <h3 className={H3}>Бусад гэрээ</h3>
-            {others(CONTRACT_OPTIONS)}
+            <h3 className={H3}>Бусад гэрээ, сэдвээр</h3>
+            <div className="divide-y divide-line rounded-xl border border-line">
+              {CONTRACT_GROUPS.map((g) => (
+                <details key={g.title} className="group" open={type === "free" && g.options.some((o) => o.label === name) ? true : undefined}>
+                  <summary className="flex min-h-[56px] cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
+                    <span className="min-w-0">
+                      <span className="block text-[16px] font-semibold text-ink">{g.title}</span>
+                      <span className="mt-0.5 block text-[13px] text-muted group-open:hidden">
+                        {g.options.length} төрөл:{" "}
+                        {g.options
+                          .slice(0, 2)
+                          .map((o) => o.label)
+                          .join(", ")}
+                        …
+                      </span>
+                    </span>
+                    <span aria-hidden className="shrink-0 text-[20px] leading-none text-muted transition-transform group-open:rotate-45">
+                      +
+                    </span>
+                  </summary>
+                  <div className="px-4 pb-4">{others(g.options)}</div>
+                </details>
+              ))}
+            </div>
           </div>
           <div className="space-y-3">
             <h3 className={H3}>Нэхэмжлэл, гомдол, бусад бичиг</h3>

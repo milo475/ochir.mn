@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { TypePicker } from "@/components/bichuuleh/TypePicker";
 import { FREE_KINDS } from "@/lib/bichuuleh/free/kinds";
-import { CONTRACT_OPTIONS, PAPER_OPTIONS, guessDoc, matches } from "@/lib/bichuuleh/free/options";
+import { CONTRACT_GROUPS, CONTRACT_OPTIONS, PAPER_OPTIONS, guessDoc, matches } from "@/lib/bichuuleh/free/options";
 import { freeMatter, freeReviewTask, freeTask } from "@/lib/bichuuleh/free/prompts";
 import { draftInputZ, nameError } from "@/lib/bichuuleh/input";
 import { CONTRACTS } from "@/lib/bichuuleh/registry";
@@ -31,6 +31,11 @@ describe("түгээмэл бичгийн жагсаалт", () => {
     ["байрны гэрээ", "Байр, газар худалдах гэрээ"],
     ["газрын гэрээ", "Байр, газар худалдах гэрээ"],
     ["itgemjlel", "Итгэмжлэл"],
+    ["batlan daalt", "Батлан даалтын гэрээ"],
+    ["хүүхэд асрагч", "Гэрийн үйлчлэгч, хүүхэд асрагчийн гэрээ"],
+    ["барилгын гэрээ", "Барилга, засварын гэрээ"],
+    ["вэб сайт", "Веб, программ хийлгэх гэрээ"],
+    ["франчайз", "Франчайзын гэрээ"],
   ])("хайлт: «%s»", (q, label) => expect(find(q)).toContain(label));
 
   it("хамаагүй үгэнд юу ч олохгүй, хоосонд бүгдийг гаргахгүй", () => {
@@ -46,6 +51,10 @@ describe("өөрөө бичсэн нэрнээс төрлийг таах", () =>
     ["malchin hulsluh geree", "Гэрээ"],
     ["Гэрээ цуцлах шаардлага", "Шаардах бичиг"],
     ["Нэхэмжлэлд өгөх хариу тайлбар", "Хариу тайлбар"],
+    ["Шаардах эрх шилжүүлэх гэрээ", "Гэрээ"],
+    ["Хариуцлагын гэрээ хийх", "Гэрээ"],
+    ["Барилгын хяналтын гэрээ", "Гэрээ"],
+    ["Нэхэмжлэлд хариу өгөх", "Хариу тайлбар"],
     ["Хүүхдийн тэтгэлгийн нэхэмжлэл", "Шүүхэд өгөх нэхэмжлэл"],
     ["Давж заалдах гомдол", "Шүүхийн шийдвэрт гаргах гомдол"],
     ["Цагдаад өгөх гомдол", "Гомдол"],
@@ -76,6 +85,12 @@ describe("эхний алхам", () => {
   it("бэлэн загвар, бусад гэрээ, бичиг, өөрөө бичих талбар", () => {
     for (const x of [...CONTRACTS, ...CONTRACT_OPTIONS, ...PAPER_OPTIONS]) expect(html(true)).toContain(x.label);
     expect(html(true)).toContain('id="draft-name"');
+  });
+  it("бүлэг бүр хаалттай эхэлнэ; сонгосон гэрээний бүлэг нээлттэй", () => {
+    expect(html(true).match(/<details/g)).toHaveLength(CONTRACT_GROUPS.length);
+    expect(html(true)).not.toMatch(/<details[^>]* open/);
+    const back = renderToStaticMarkup(createElement(TypePicker, { free: true, type: "free", doc: "Гэрээ", name: "Эвлэрлийн гэрээ", onPick: () => undefined }));
+    expect(back.match(/<details[^>]* open/g)).toHaveLength(1);
   });
   it("хуулийн сан дутуу бол зөвхөн бэлэн загвар", () => {
     expect(html(false)).toContain(CONTRACTS[0]!.label);
