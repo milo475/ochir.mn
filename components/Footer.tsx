@@ -6,7 +6,7 @@ import { InstagramIcon, MessengerIcon } from "./SocialIcons";
 import { isActive, mainNav, serviceLinks } from "@/lib/nav";
 import { instagramDmUrl, instagramHandle, messengerUrl, phone, phoneHref, SITE_NAME } from "@/lib/site";
 
-export function Footer({ drafting, chat }: { drafting: boolean; chat: boolean }) {
+export function Footer({ drafting, chat, pack = false }: { drafting: boolean; chat: boolean; pack?: boolean }) {
   const pathname = usePathname();
   const services = serviceLinks(drafting);
   // Чатын бичих хэсэг дэлгэцийн доод талд тогтдог тул тэнд хөл гаргахгүй
@@ -29,7 +29,7 @@ export function Footer({ drafting, chat }: { drafting: boolean; chat: boolean })
         <div>
           <p className="text-sm font-semibold text-surface">Цэс</p>
           <ul className="mt-3 space-y-2 text-sm text-surface/85">
-            {mainNav(drafting, chat)
+            {mainNav(drafting, chat, pack)
               .filter((n) => !services.some((l) => l.href === n.href))
               .map((n) => (
                 <li key={n.href}>

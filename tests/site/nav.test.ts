@@ -1,3 +1,5 @@
+import { tg } from "@/data/prices";
+import { PLANS } from "@/lib/pass/plans";
 import { describe, expect, it } from "vitest";
 import { isActive, mainNav, serviceLinks } from "@/lib/nav";
 import sitemap from "@/app/sitemap";
@@ -19,6 +21,10 @@ describe("цэс — зөвхөн хувь хүнд (12/19)", () => {
   it("AI чат нээлттэй үед л цэсэнд", () => {
     expect(mainNav(true, true).map((n) => n.href)).toContain("/chat");
     expect(mainNav(true).map((n) => n.href)).not.toContain("/chat");
+  });
+  it("«Багц» зарж байгаа үед л, хамгийн бага үнэтэйгээ", () => {
+    expect(mainNav(true, true).map((n) => n.label)).not.toContain("Багц");
+    expect(mainNav(true, true, true).find((n) => n.label === "Багц")).toEqual({ href: "/#bagts", label: "Багц", hint: `Бичиг, AI чат хамтдаа: ${tg(PLANS.week.priceMnt)}-өөс` });
   });
 
   it("үйлчилгээ бүр хэзээ хэрэгтэйг нэг мөрөөр хэлнэ (утасны цэс)", () => {

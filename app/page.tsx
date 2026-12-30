@@ -285,6 +285,39 @@ export default async function HomePage() {
             </li>
           ))}
         </ul>
+        {/* Багцын үнэ нүүрэнд ил: үйлчилгээний үнийн яг доор (эзний хүсэлт 2026-12-30) */}
+        {passOpen() && (
+          <section id="bagts" aria-labelledby="bagts-h" className="on-dark mt-5 scroll-mt-20 rounded bg-ink p-5 text-surface md:mt-6 lg:p-8">
+            <h2 id="bagts-h" className="text-[24px] font-semibold leading-tight tracking-[-0.012em] text-surface lg:text-[27px]">
+              Багц: бичиг, AI чат хамтдаа
+            </h2>
+            <p className="mt-2 max-w-3xl text-[15px] leading-relaxed text-surface/80">
+              Хэд хэдэн бичиг, олон хуулийн асуулттай бол тохиромжтой. Нэг бичиг гэдэг нь {docsAre(drafting)}, алийг нь ч сонгож болно.
+            </p>
+            <ul className="mt-5 grid sm:grid-cols-3 sm:gap-4">
+              {PLAN_IDS.map((id) => (
+                <li key={id} className="flex items-center justify-between gap-4 border-t border-surface/20 py-4 sm:flex-col sm:items-stretch sm:rounded sm:border sm:p-5">
+                  <div>
+                    <h3 className="text-[16px] font-semibold text-surface">{PLANS[id].label}</h3>
+                    <p className="mt-0.5 whitespace-nowrap font-display text-[29px] font-semibold leading-tight text-accent lg:text-[34px]">{tg(PLANS[id].priceMnt)}</p>
+                    <p className="mt-1 text-[14px] leading-snug text-surface/85 sm:text-[15px]">
+                      {PLANS[id].docs} бичиг, {PLANS[id].quota} хуулийн асуулт
+                    </p>
+                  </div>
+                  <Link href={`/chat?erh=${id}`} className="btn-primary shrink-0 sm:mt-auto sm:w-full" aria-label={`${PLANS[id].label} багц авах`}>
+                    Авах
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-2 max-w-3xl text-[14px] leading-relaxed text-surface/75 sm:mt-4">
+              Нэг удаа төлнө, автоматаар сунгагдахгүй. Багц Google-ээр нэвтэрсэн бүртгэлд тань хадгалагдана. Нэг л бичиг хэрэгтэй бол тусад нь, бүртгэлгүйгээр авч болно.{" "}
+              <Link href="/terms#erh" className="whitespace-nowrap font-semibold text-surface underline decoration-accent decoration-2 underline-offset-4">
+                Багцын нөхцөл
+              </Link>
+            </p>
+          </section>
+        )}
         <ul className="mt-6 grid gap-x-8 gap-y-2 text-[15px] leading-snug md:mt-8 md:grid-cols-3">
           {ASSURANCES.map((x) => (
             <li key={x} className="flex gap-2.5">
@@ -342,39 +375,6 @@ export default async function HomePage() {
       </section>
 
       {library && <LawLibrary facts={library} chat={chat} />}
-
-      {passOpen() && (
-        <section id="bagts" aria-labelledby="bagts-h" className="container-page mt-16 scroll-mt-20 sm:mt-24">
-          <h2 id="bagts-h" className={H2}>
-            Багц: бичиг, AI чат хамтдаа
-          </h2>
-          <p className="mt-2 max-w-3xl text-[16px] leading-relaxed text-text">
-            Хэд хэдэн бичиг, олон хуулийн асуулттай бол тохиромжтой. Нэг бичиг гэдэг нь {docsAre(drafting)}, алийг нь ч сонгож болно.
-          </p>
-          <ul className="mt-6 grid gap-4 sm:grid-cols-3">
-            {PLAN_IDS.map((id) => (
-              <li key={id} className="card flex flex-col p-5">
-                <h3 className="text-[17px] font-bold">{PLANS[id].label}</h3>
-                <p className="mt-1 text-2xl font-bold text-ink">{tg(PLANS[id].priceMnt)}</p>
-                <p className="mb-4 mt-2 text-[15px] leading-relaxed">
-                  {PLANS[id].docs} бичиг
-                  <br />
-                  {PLANS[id].quota} хуулийн асуулт
-                </p>
-                <Link href={`/chat?erh=${id}`} className="btn-ghost mt-auto w-full" aria-label={`${PLANS[id].label} багц авах`}>
-                  Авах
-                </Link>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-4 max-w-3xl text-[14px] leading-relaxed text-muted">
-            Нэг удаа төлнө, автоматаар сунгагдахгүй. Багц Google-ээр нэвтэрсэн бүртгэлд тань хадгалагдана. Нэг л бичиг хэрэгтэй бол тусад нь, бүртгэлгүйгээр авч болно.{" "}
-            <Link href="/terms#erh" className="link">
-              Багцын нөхцөл
-            </Link>
-          </p>
-        </section>
-      )}
 
       <section aria-labelledby="fee-h" className="container-page mt-16 sm:mt-24">
         <p className="text-[15px] font-semibold text-accent-strong">Үнэгүй тооцоолуур</p>

@@ -1,4 +1,6 @@
 /** Header, footer, гар утасны цэсийн нийтлэг навигац */
+import { tg } from "@/data/prices";
+import { PLAN_IDS, PLANS } from "@/lib/pass/plans";
 
 export interface NavLink {
   href: string;
@@ -18,11 +20,12 @@ const services = (drafting: boolean): NavLink[] => [
   { href: "/services/gomdol", label: "Гомдол бичих", hint: "Асуудал гарсны дараа" },
 ];
 
-/** `chat` — «AI чат» нээлттэй эсэх (CHAT_ENABLED) */
-export const mainNav = (drafting: boolean, chat = false): NavLink[] => [
+/** `chat` — «AI чат» нээлттэй эсэх (CHAT_ENABLED). `pack` — багц зарж байгаа эсэх (passOpen) */
+export const mainNav = (drafting: boolean, chat = false, pack = false): NavLink[] => [
   { href: "/", label: "Нүүр" },
   ...services(drafting),
   ...(chat ? [{ href: "/chat", label: "AI чат", hint: "Хуулийн асуултдаа үнэгүй хариу авах" }] : []),
+  ...(pack ? [{ href: "/#bagts", label: "Багц", hint: `Бичиг, AI чат хамтдаа: ${tg(Math.min(...PLAN_IDS.map((id) => PLANS[id].priceMnt)))}-өөс` }] : []),
   { href: "/minii-bichig", label: "Миний бичгүүд" },
   { href: "/faq", label: "Асуулт" },
 ];

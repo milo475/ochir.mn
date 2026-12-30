@@ -6,6 +6,7 @@ import { Footer } from "@/components/Footer";
 import { Hit } from "@/components/stats/Hit";
 import { accountConfig } from "@/lib/account/config";
 import { readCookie, SESSION_COOKIE } from "@/lib/account/session";
+import { passOpen } from "@/lib/pass/config";
 import { chatConfig } from "@/lib/chat/config";
 import { draftConfig } from "@/lib/bichuuleh/config";
 import { SITE_NAME, SITE_URL, siteDescription } from "@/lib/site";
@@ -73,6 +74,7 @@ export const viewport: Viewport = {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const { enabled } = draftConfig();
   const { enabled: chat } = chatConfig();
+  const pack = passOpen();
   // Зөвхөн товчны нэр: баазаас шалгахгүй. Хугацаа нь дууссан бол «Миний бичгүүд» хуудас дахин нэвтрэхийг санал болгоно
   const login = accountConfig().open ? (readCookie(await headers(), SESSION_COOKIE) ? "in" : "out") : undefined;
   return (
@@ -84,9 +86,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         >
           Үндсэн агуулга руу шилжих
         </a>
-        <Header drafting={enabled} chat={chat} login={login} />
+        <Header drafting={enabled} chat={chat} pack={pack} login={login} />
         <main id="main" className="w-full min-w-0 flex-1">{children}</main>
-        <Footer drafting={enabled} chat={chat} />
+        <Footer drafting={enabled} chat={chat} pack={pack} />
         <Hit />
       </body>
     </html>

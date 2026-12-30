@@ -11,9 +11,9 @@ import { BRAND, LOGO_SRC, SITE_NAME } from "@/lib/site";
  * Бүртгэл заавал биш тул утсан дээр «Нэвтрэх» толгойд биш, цэсийн доод талд тайлбартайгаа байна: толгойд товч болж байхад
  * хүмүүс заавал бүртгүүлэх юм шиг ойлгож байсан (2026-12-30).
  */
-export function Header({ drafting, chat, login }: { drafting: boolean; chat: boolean; login?: "in" | "out" }) {
+export function Header({ drafting, chat, pack = false, login }: { drafting: boolean; chat: boolean; pack?: boolean; login?: "in" | "out" }) {
   const pathname = usePathname();
-  const nav = mainNav(drafting, chat);
+  const nav = mainNav(drafting, chat, pack);
   const [open, setOpen] = useState(false);
 
   useEffect(() => setOpen(false), [pathname]);
@@ -30,6 +30,13 @@ export function Header({ drafting, chat, login }: { drafting: boolean; chat: boo
     window.addEventListener("keydown", close);
     return () => window.removeEventListener("keydown", close);
   }, [open]);
+
+  /** Нүүрэн дээр байхдаа «/#…» дарахад: цэс хаагдсаны дараа өөрөө гүйлгэнэ (хаяг нь өөрчлөгдөхгүй бол Next гүйлгэдэггүй) */
+  const go = (href: string) => {
+    setOpen(false);
+    const id = href.split("#")[1];
+    if (id && pathname === "/") setTimeout(() => document.getElementById(id)?.scrollIntoView(), 60);
+  };
 
   if (pathname?.startsWith("/admin") || pathname === "/huulch") return null;
 
@@ -62,6 +69,7 @@ export function Header({ drafting, chat, login }: { drafting: boolean; chat: boo
                 <Link
                   key={n.href}
                   href={n.href}
+                  onClick={() => go(n.href)}
                   aria-current={on ? "page" : undefined}
                   className={`whitespace-nowrap border-b-2 py-1 transition-colors hover:text-surface ${on ? "border-accent text-surface" : "border-transparent text-surface/85"}`}
                 >
@@ -98,7 +106,7 @@ export function Header({ drafting, chat, login }: { drafting: boolean; chat: boo
                 className={`block border-b border-line py-3.5 text-[19px] font-semibold ${
                   isActive(pathname, n.href) ? "text-ink underline decoration-accent decoration-2 underline-offset-8" : "text-text"
                 }`}
-                onClick={() => setOpen(false)}
+                onClick={() => go(n.href)}
               >
                 {n.label}
                 {n.hint && <span className="mt-0.5 block text-[14px] font-normal text-muted">{n.hint}</span>}
