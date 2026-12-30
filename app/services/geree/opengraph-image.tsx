@@ -1,6 +1,6 @@
 import { OG_SIZE, renderOg } from "@/lib/og";
 
-export const alt = "Эрх — Гэрээ шалгах";
+export const alt = "Vexo — Гэрээ шалгах";
 export const size = OG_SIZE;
 export const contentType = "image/png";
 

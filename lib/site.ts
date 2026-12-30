@@ -1,8 +1,8 @@
-export const SITE_NAME = "Эрх";
-/** 2026-12-28 хүртэлх нэр: нөхцөл, FAQ, хайлтын системд хуучин хэрэглэгч таньж байхын тулд */
+export const SITE_NAME = "Vexo";
+/** 2026-12-28 хүртэлх нэр (12/28–12/30-нд «Эрх» байсан): нөхцөл, FAQ, хайлтын системд хуучин хэрэглэгч таньж байхын тулд */
 export const OLD_NAME = "Ochir Service";
 /** Толгой, админ, хуваалцах зурагт харагдах нэр */
-export const BRAND = "ЭРХ";
+export const BRAND = "VEXO";
 /** Лого 128px: толгой, админ, хуваалцах зураг. Эх зураг: docs/brand/logo-ekh-zurag.webp */
 export const LOGO_SRC = "/brand/erh-128.png";
 // canonical, og:url, sitemap энэ хаягаар. Домэйн: ochirservice.com (12/12, Cloudflare → Railway; Railway-д

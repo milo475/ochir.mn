@@ -84,7 +84,7 @@ export function ReportView({
         <article className="doc-sheet doc-report" aria-labelledby="rep-title">
           <div className="doc-head">
             <div>
-              <p className="font-bold">Эрх · Гэрээ шалгах</p>
+              <p className="font-bold">Vexo · Гэрээ шалгах</p>
               <p>AI шинжилгээ · ochirservice.com</p>
               {date && <p className="doc-date">{dateMn(date)}</p>}
             </div>

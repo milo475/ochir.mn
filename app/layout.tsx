@@ -38,8 +38,8 @@ export function generateMetadata(): Metadata {
   return {
     metadataBase: new URL(SITE_URL),
     title: {
-      default: enabled ? "Эрх — Гэрээ шалгах, гэрээ бичүүлэх, гомдол бичих" : "Эрх — Гэрээ шалгах, гомдол бичих",
-      template: "%s | Эрх",
+      default: enabled ? "Vexo — Гэрээ шалгах, гэрээ бичүүлэх, гомдол бичих" : "Vexo — Гэрээ шалгах, гомдол бичих",
+      template: "%s | Vexo",
     },
     description,
     applicationName: SITE_NAME,
@@ -49,7 +49,7 @@ export function generateMetadata(): Metadata {
       locale: "mn_MN",
       siteName: SITE_NAME,
       url: "/",
-      title: enabled ? "Гэрээ бичиж, шалгаж, гомдол бичиж өгье | Эрх" : "Гэрээг тань шалгаж, гомдол бичиж өгье | Эрх",
+      title: enabled ? "Гэрээ бичиж, шалгаж, гомдол бичиж өгье | Vexo" : "Гэрээг тань шалгаж, гомдол бичиж өгье | Vexo",
       description,
     },
     twitter: { card: "summary_large_image" },

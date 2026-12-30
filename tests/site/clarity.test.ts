@@ -127,13 +127,13 @@ describe("асуудлын төрлийн жагсаалт", () => {
   });
 });
 
-describe("брэндийн нэр (2026-12-28: OCHIR SERVICE → ЭРХ)", () => {
-  it.each([["толгой", createElement(Header, { drafting: false, chat: true })], ["админы лого", createElement(Logo)]] as const)("%s: ЭРХ", (_n, el) => {
-    expect(text(html(el))).toContain("ЭРХ");
+describe("брэндийн нэр (2026-12-28: OCHIR SERVICE → ЭРХ; 2026-12-30: → VEXO)", () => {
+  it.each([["толгой", createElement(Header, { drafting: false, chat: true })], ["админы лого", createElement(Logo)]] as const)("%s: VEXO", (_n, el) => {
+    expect(text(html(el))).toContain("VEXO");
   });
 
   it("толгойн холбоосыг дэлгэц уншигч нэрээр нь уншина", () => {
-    expect(html(createElement(Header, { drafting: false, chat: true }))).toContain('aria-label="Эрх, нүүр хуудас"');
+    expect(html(createElement(Header, { drafting: false, chat: true }))).toContain('aria-label="Vexo, нүүр хуудас"');
   });
 
   it("нэвтрэх товч хуудас бүрийн толгойд; нэвтрэлт хаалттай бол байхгүй", () => {

@@ -24,7 +24,7 @@ export const metadata: Metadata = {
   title,
   description,
   alternates: { canonical: "/chat" },
-  openGraph: { title: `${title} | Эрх`, description, url: "/chat" },
+  openGraph: { title: `${title} | Vexo`, description, url: "/chat" },
 };
 
 const MAX_THREADS = 100;

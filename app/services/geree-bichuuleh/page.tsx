@@ -26,7 +26,7 @@ export function generateMetadata(): Metadata {
     title,
     description,
     alternates: { canonical: "/services/geree-bichuuleh" },
-    openGraph: { title: `${title} | Эрх`, description, url: "/services/geree-bichuuleh", images: [{ url: "/services/geree-bichuuleh/og", width: 1200, height: 630, alt: "Эрх — Гэрээ бичүүлэх" }] },
+    openGraph: { title: `${title} | Vexo`, description, url: "/services/geree-bichuuleh", images: [{ url: "/services/geree-bichuuleh/og", width: 1200, height: 630, alt: "Vexo — Гэрээ бичүүлэх" }] },
   };
 }
 

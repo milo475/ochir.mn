@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 const UPDATED = { before: "2026-12-28", launched: "2026-12-28" };
 
 const description = (launched: boolean) =>
-  `«Эрх» таны мэдээллийг хэрхэн цуглуулж, ашиглаж, хамгаалдаг — Гэрээ шалгах, ${launched ? "Гэрээ бичүүлэх, " : ""}Гомдол бичих, Facebook/Instagram чат, мэдээллээ хэрхэн устгуулах тухай.`;
+  `«Vexo» таны мэдээллийг хэрхэн цуглуулж, ашиглаж, хамгаалдаг — Гэрээ шалгах, ${launched ? "Гэрээ бичүүлэх, " : ""}Гомдол бичих, Facebook/Instagram чат, мэдээллээ хэрхэн устгуулах тухай.`;
 
 export function generateMetadata(): Metadata {
   const text = description(draftConfig().launched);
@@ -21,7 +21,7 @@ export function generateMetadata(): Metadata {
     title: "Нууцлалын бодлого",
     description: text,
     alternates: { canonical: "/privacy" },
-    openGraph: { title: "Нууцлалын бодлого | Эрх", description: text, url: "/privacy" },
+    openGraph: { title: "Нууцлалын бодлого | Vexo", description: text, url: "/privacy" },
   };
 }
 
@@ -36,7 +36,7 @@ export default function PrivacyPage() {
   return (
     <LegalPage href="/privacy" title="Нууцлалын бодлого" updated={launched ? UPDATED.launched : UPDATED.before}>
       <p>
-        «Эрх» (өмнөх нэр Ochir Service, цаашид &quot;бид&quot;) нь ochirservice.com сайтаар хувь хүнд Гэрээ шалгах, {launched && "Гэрээ бичүүлэх, "}Гомдол бичих AI үйлчилгээ үзүүлдэг. Энэ бодлого нь энэ
+        «Vexo» (өмнөх нэр Ochir Service, цаашид &quot;бид&quot;) нь ochirservice.com сайтаар хувь хүнд Гэрээ шалгах, {launched && "Гэрээ бичүүлэх, "}Гомдол бичих AI үйлчилгээ үзүүлдэг. Энэ бодлого нь энэ
         сайт болон манай Facebook/Instagram чатыг ашиглахад таны ямар мэдээллийг хэрхэн цуглуулж, ашиглаж, хамгаалдгийг тайлбарлана. Хүргэлт,
         Хүргэлтийн апп, давтан хүргэлтийн (Ochir систем) нууцлалын бодлого тусдаа —{" "}
         <a href="#hurgelt-app" className="link">
@@ -316,7 +316,7 @@ export default function PrivacyPage() {
 
       <H2>{no(11)}. Холбоо барих</H2>
       <p>
-        Эрх · Улаанбаатар · Утас: <PhoneLink /> · Messenger: <MessengerLink /> · Instagram: <InstagramLink />
+        Vexo · Улаанбаатар · Утас: <PhoneLink /> · Messenger: <MessengerLink /> · Instagram: <InstagramLink />
       </p>
       <p>Энэ бодлого өөрчлөгдвөл энэ хуудсанд шинэчилсэн огноотой нийтэлнэ.</p>
     </LegalPage>

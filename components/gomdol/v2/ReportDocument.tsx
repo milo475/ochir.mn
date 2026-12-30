@@ -49,7 +49,7 @@ export function ReportDocument({ m, id }: { m: ReportModel; id?: string }) {
       <article id={id} className="doc-sheet doc-report" aria-label={`${m.title} — ${m.subtitle}`}>
         <div className="doc-head">
           <div className="doc-sender">
-            <p className="font-bold">Эрх · Хувь хүнд</p>
+            <p className="font-bold">Vexo · Хувь хүнд</p>
             <p>AI шинжилгээ · ochirservice.com</p>
             <p className="doc-date">{m.date}</p>
           </div>

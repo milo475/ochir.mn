@@ -20,7 +20,7 @@ export const metadata: Metadata = {
   title,
   description,
   alternates: { canonical: "/services/gomdol" },
-  openGraph: { title: `${title} | Эрх`, description, url: "/services/gomdol" },
+  openGraph: { title: `${title} | Vexo`, description, url: "/services/gomdol" },
 };
 
 const STEPS = [
