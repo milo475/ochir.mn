@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
+import { Inter, Source_Serif_4 } from "next/font/google";
 import { headers } from "next/headers";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
@@ -15,6 +15,14 @@ const inter = Inter({
   subsets: ["latin", "cyrillic"],
   display: "swap",
   variable: "--font-inter",
+});
+
+/** Гарчгийн үсэг. Ү, Ө нь cyrillic-ext хэсэгт байдаг тул хамт урьдчилан ачаална */
+const display = Source_Serif_4({
+  subsets: ["cyrillic", "cyrillic-ext"],
+  weight: "600",
+  display: "swap",
+  variable: "--font-display",
 });
 
 /**
@@ -47,17 +55,17 @@ export function generateMetadata(): Metadata {
     alternates: { canonical: "/" },
     icons: {
       icon: [
-        { url: "/brand/logo-icon-32.png", sizes: "32x32", type: "image/png" },
-        { url: "/brand/logo-icon-192.png", sizes: "192x192", type: "image/png" },
+        { url: "/brand/erh-icon-32.png", sizes: "32x32", type: "image/png" },
+        { url: "/brand/erh-icon-192.png", sizes: "192x192", type: "image/png" },
       ],
-      apple: [{ url: "/brand/logo-apple-180.png", sizes: "180x180", type: "image/png" }],
+      apple: [{ url: "/brand/erh-apple-180.png", sizes: "180x180", type: "image/png" }],
     },
     manifest: "/manifest.webmanifest",
   };
 }
 
 export const viewport: Viewport = {
-  themeColor: "#fffffe",
+  themeColor: "#0f1f3d",
   width: "device-width",
   initialScale: 1,
 };
@@ -68,8 +76,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // Зөвхөн товчны нэр: баазаас шалгахгүй. Хугацаа нь дууссан бол «Миний бичгүүд» хуудас дахин нэвтрэхийг санал болгоно
   const login = accountConfig().open ? (readCookie(await headers(), SESSION_COOKIE) ? "in" : "out") : undefined;
   return (
-    <html lang="mn" className={inter.variable} data-scroll-behavior="smooth">
-      <body className="min-h-dvh font-sans">
+    <html lang="mn" className={`${inter.variable} ${display.variable}`} data-scroll-behavior="smooth">
+      <body className="flex min-h-dvh flex-col font-sans">
         <a
           href="#main"
           className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-accent focus:px-4 focus:py-2 focus:text-accent-ink"
@@ -77,7 +85,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           Үндсэн агуулга руу шилжих
         </a>
         <Header drafting={enabled} chat={chat} login={login} />
-        <main id="main">{children}</main>
+        <main id="main" className="w-full min-w-0 flex-1">{children}</main>
         <Footer drafting={enabled} chat={chat} />
         <Hit />
       </body>

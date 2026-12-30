@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { FinePrint } from "@/components/geree/landing/FinePrint";
 import { ClauseFix } from "@/components/home/ClauseFix";
 import { DocSamples } from "@/components/home/DocSamples";
 import { FeeCalculator } from "@/components/home/FeeCalculator";
@@ -12,6 +11,7 @@ import { tg } from "@/data/prices";
 import { passOpen } from "@/lib/pass/config";
 import { docsAre, PLAN_IDS, PLANS } from "@/lib/pass/plans";
 import { draftConfig } from "@/lib/bichuuleh/config";
+import { CONTRACT_OPTIONS } from "@/lib/bichuuleh/free/options";
 import { gereeConfig } from "@/lib/geree/config";
 import { tierLabels } from "@/lib/geree/price";
 import { gomdolConfig } from "@/lib/gomdol/config";
@@ -26,8 +26,8 @@ import { OLD_NAME, SITE_NAME, SITE_URL, phone, phoneHref } from "@/lib/site";
 export const dynamic = "force-dynamic";
 
 /**
- * Нүүр (2026-12-23): анх орсон хүн эхлээд сайт юу хийдгийг (гарчиг), дараа нь өөрт тохирохыг («Танд юу
- * тохиолдов?»), хэрхэн явагдах, юу авахаа харна. Байдлуудыг цэсний үйлчилгээний нэрээр бүлэглэсэн —
+ * Нүүр (2026-12-23, байрлал 2026-12-30): анх орсон хүн эхлээд сайт юу хийдгийг (гарчиг), гурван үйлчилгээ, үнийг
+ * (самбар), дараа нь өөрт тохирохыг («Танд юу тохиолдов?»), хэрхэн явагдах, юу авахаа харна. Байдлуудыг цэсний үйлчилгээний нэрээр бүлэглэсэн —
  * цэс, нүүр хоёрт нэг зүйл хоёр өөр нэртэй байхгүй.
  * GEREE_V2=0 (яаралтай буцаалт) үед ч нүүр нээлттэй. «Гэрээ бичүүлэх» хаалттай (`drafting` false) үед энд огт гарахгүй.
  */
@@ -42,7 +42,14 @@ interface Door {
   priceNote?: string;
   /** Захиалахаас өмнө үнэгүй туршиж үзэх */
   free?: { href: string; label: string };
-  cta: string;
+}
+interface Group {
+  id?: string;
+  service: string;
+  when: string;
+  /** Эхний дэлгэцийн самбарт: юу хийж өгөх, хамгийн бага үнэ, хаашаа очих */
+  panel: { text: string; price: string; href: string };
+  doors: Door[];
 }
 
 const steps = (drafting: boolean) => [
@@ -66,45 +73,57 @@ const ASSURANCES = [
   "Бичиг тань 30 хоногийн дараа устна",
 ];
 
-const HERO_BTN = "min-h-[64px] w-full flex-col !gap-0.5 py-2.5 text-center";
-const H2 = "text-[28px] font-bold leading-tight tracking-tight sm:text-4xl";
+const H2 = "text-[30px] font-semibold leading-[1.14] tracking-[-0.012em] text-balance sm:text-[40px]";
 
-function DoorCard({ d }: { d: Door }) {
-  const choices = DOOR_CHOICES[d.href];
+function Arrow({ className = "" }: { className?: string }) {
   return (
-    <li className="card flex min-w-0 flex-col p-5 sm:p-6">
-      <h4 className="text-[22px] font-bold leading-tight tracking-tight text-ink">{d.name}</h4>
-      <p className="mt-2 flex-1 text-[15px] leading-relaxed">{d.does}</p>
-      <ul aria-label="Төрлөө сонгох" className={`mt-4 grid gap-2 ${choices.length % 3 ? "grid-cols-2" : "grid-cols-3"}`}>
-        {choices.map((x) => (
-          <li key={x.type} className="min-w-0">
+    <svg viewBox="0 0 24 24" className={`h-5 w-5 shrink-0 ${className}`} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M5 12h14M13 6l6 6-6 6" />
+    </svg>
+  );
+}
+
+/** Жагсаалтын мөрийн толгой: нэр, үйлчилгээ, үнэ. Бүхэлдээ холбоос */
+function RowLink({ href, name, service, price, priceNote }: { href: string; name: string; service: string; price: string; priceNote?: string }) {
+  return (
+    <Link href={href} className="group grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1.5 sm:grid-cols-[1fr_auto_auto] sm:gap-x-6">
+      <span className="min-w-0">
+        <h3 className="text-[19px] font-semibold leading-snug group-hover:underline group-hover:underline-offset-4 sm:text-[20px]">{name}</h3>{" "}
+        <span className="mt-0.5 block text-[15px] text-muted">{service}</span>
+      </span>{" "}
+      <span className="col-start-1 text-[17px] font-semibold text-ink sm:col-start-2 sm:text-right">
+        {price}
+        {priceNote && <span className="ml-2 text-[14px] font-normal text-muted sm:ml-0 sm:block">{priceNote}</span>}
+      </span>
+      <Arrow className="col-start-2 row-span-2 row-start-1 text-ink transition-transform group-hover:translate-x-1 sm:col-start-3 sm:row-span-1" />
+    </Link>
+  );
+}
+
+function DoorRow({ d, service }: { d: Door; service: string }) {
+  return (
+    <li className="border-t border-line py-6 sm:py-7">
+      <RowLink href={d.href} name={d.name} service={service} price={d.price} priceNote={d.priceNote} />
+      <p className="mt-3 max-w-2xl text-[15px] leading-relaxed">
+        {d.does} <span className="font-semibold text-ink">Та авна:</span> {d.get.join(", ")}.
+      </p>
+      <ul aria-label="Төрлөө сонгох" className="mt-4 flex flex-wrap gap-2">
+        {DOOR_CHOICES[d.href].map((x) => (
+          <li key={x.type}>
             <Link
               href={`${d.href}?type=${x.type}`}
               aria-label={`${x.label}: ${d.name}`}
-              className="flex h-full min-h-[108px] flex-col items-center gap-2 rounded-lg border border-line px-1 pb-2.5 pt-3 text-center text-[13px] font-semibold leading-tight text-ink transition-colors hover:border-ink hover:bg-bg"
+              className="flex min-h-[44px] items-center gap-2 rounded border border-line bg-surface px-3 text-[14px] font-semibold leading-tight text-ink transition-colors hover:border-ink hover:bg-bg"
             >
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent-soft text-accent-strong">
-                <TypeIcon type={x.type} className="h-[22px] w-[22px]" />
-              </span>
+              <TypeIcon type={x.type} className="h-[19px] w-[19px] shrink-0 text-accent-strong" />
               {x.label}
             </Link>
           </li>
         ))}
       </ul>
-      <p className="mt-3 text-[14px] leading-snug text-muted lg:min-h-[2.75em]">{d.note ?? `Бас: ${restOf(d.href).join(" · ")}`}</p>
-      <p className="mt-4 text-[15px] leading-snug">
-        <span className="font-semibold text-ink">Та авна: </span>
-        {d.get.join(", ")}
-      </p>
-      <p className="mt-4 flex flex-wrap items-baseline gap-x-2 text-2xl font-bold text-ink">
-        {d.price}
-        {d.priceNote && <span className="text-[14px] font-normal leading-none text-muted">{d.priceNote}</span>}
-      </p>
-      <Link href={d.href} className="btn-primary mt-4 w-full">
-        {d.cta}
-      </Link>
+      <p className="mt-3 max-w-2xl text-[14px] leading-relaxed text-muted">{d.note ?? `Бас: ${restOf(d.href).join(" · ")}`}</p>
       {d.free && (
-        <Link href={d.free.href} className="link mt-2 inline-flex min-h-[44px] items-center justify-center text-center text-[15px]">
+        <Link href={d.free.href} className="link mt-1 inline-flex min-h-[44px] items-center text-[15px]">
           {d.free.label}
         </Link>
       )}
@@ -131,10 +150,16 @@ export default async function HomePage() {
   };
   // Бүгд нэг хэрэгт гардаг бичгүүд — нэрсийг доорх «Та юу авах вэ?» хэсэг тайлбарлана
   const three = ["тайлан", "шаардлага", "нэхэмжлэл"];
-  const groups: { id?: string; service: string; when: string; doors: Door[] }[] = [
+  const complaintMin = `${tg(Math.min(c.priceMnt, c.signedPriceMnt))}-өөс`;
+  const groups: Group[] = [
     {
       service: "Гэрээ шалгах",
       when: "Гарын үсэг зурахаас өмнө",
+      panel: {
+        text: "Гэрээнийхээ зургийг оруулаарай. Эрсдэлтэй заалт, дутуу зүйлийг олж, яаж засуулахыг хэлж өгнө.",
+        price: `${tg(Math.min(pricing.baseMnt, pricing.largeMnt))}-өөс`,
+        href: "/geree",
+      },
       doors: [
         {
           href: "/geree",
@@ -143,7 +168,6 @@ export default async function HomePage() {
           get: ["тайлан", "гэрээг засуулах санал"],
           price: tg(pricing.baseMnt),
           priceNote: `${tierLabels(pricing).large} бол ${tg(pricing.largeMnt)}`,
-          cta: "Гэрээгээ шалгуулах",
           ...(clause ? { free: { href: "/zaalt", label: "Эхлээд нэг заалтаа үнэгүй шалгуулах" } } : {}),
         },
       ],
@@ -153,6 +177,11 @@ export default async function HomePage() {
           {
             service: "Гэрээ бичүүлэх",
             when: "Бэлэн гэрээ байхгүй үед",
+            panel: {
+              text: `Юу тохирсноо асуултад хариулж хэлээрэй. ${CONTRACT_OPTIONS.length} төрлийн гэрээнээс сонгоно, эсвэл нэрийг нь өөрөө бичнэ.`,
+              price: tg(draftMnt),
+              href: "/geree-bichuuleh",
+            },
             doors: [
               {
                 href: "/geree-bichuuleh" as const,
@@ -161,7 +190,6 @@ export default async function HomePage() {
                 note: "Нэхэмжлэл, гомдол, өргөдөл, итгэмжлэл зэрэг өөр бичгийг ч өөрийн үгээр хэлээд бичүүлж болно",
                 get: ["гэрээ", "хавсралт", "энгийн тайлбар"],
                 price: tg(draftMnt),
-                cta: "Гэрээгээ бичүүлэх",
               },
             ],
           },
@@ -171,6 +199,11 @@ export default async function HomePage() {
       id: "gomdol-bichih",
       service: "Гомдол бичих",
       when: "Асуудал гарсны дараа",
+      panel: {
+        text: "Юу болсныг хэлээрэй. Шаардлага, нэхэмжлэлийг хуулийн үндэслэлтэй нь бэлдэж өгнө.",
+        price: complaintMin,
+        href: "#gomdol-bichih",
+      },
       doors: [
         {
           href: "/margaan",
@@ -178,7 +211,6 @@ export default async function HomePage() {
           does: "Гэрээгээ оруулаад асуултад хариулаарай. Гэрээний заалтыг тань иш татсан бичиг бэлдэж өгнө.",
           get: three,
           price: tg(c.signedPriceMnt),
-          cta: "Гэрээгээ оруулж эхлэх",
         },
         {
           href: "/gomdol",
@@ -186,7 +218,6 @@ export default async function HomePage() {
           does: "Юу болсныг асуултад хариулж хэлээрэй. Бичгээр хийсэн гэрээ байхгүй ч зүгээр.",
           get: three,
           price: tg(c.priceMnt),
-          cta: "Асуултад хариулж эхлэх",
         },
       ],
     },
@@ -194,93 +225,121 @@ export default async function HomePage() {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
-      <section className="overflow-hidden">
-        <div className="container-page grid gap-x-12 gap-y-8 pt-6 sm:pt-14 lg:grid-cols-[1.1fr_1fr] lg:items-center">
-          <div>
-            <h1 className={`font-bold leading-[1.08] tracking-tight ${drafting ? "text-[clamp(25px,8.1vw,35px)] sm:text-[42px] xl:text-[46px]" : "text-[clamp(27px,8.8vw,38px)] sm:text-5xl xl:text-[52px]"}`}>
-              <span className="block">{drafting ? "Гэрээ бичиж, шалгаж," : "Гэрээг тань шалгаж,"}</span> <span className="block">гомдол бичиж өгье.</span>
+      <section className="on-dark overflow-hidden bg-ink text-surface">
+        <div className="container-page relative pb-[60px] pt-7 md:pb-[200px] md:pt-16">
+          <div className="relative z-10">
+            <h1 className="max-w-[640px] text-[clamp(31px,9.6vw,42px)] font-semibold leading-[1.13] tracking-[-0.012em] text-balance lg:text-[52px] xl:text-[64px]">
+              {drafting ? "Гэрээ бичиж, шалгаж, гомдол бичиж өгье." : "Гэрээг тань шалгаж, гомдол бичиж өгье."}
             </h1>
-            <p className="mt-3 max-w-xl text-[16px] leading-relaxed text-text sm:mt-5 sm:text-lg">
+            <p className="mt-4 max-w-[500px] text-[17px] leading-relaxed text-surface/80 md:mt-6 md:max-lg:max-w-[360px] lg:text-[19px]">
               Зургаа оруулах эсвэл асуултад хариулахад AI хуулийн үндэслэлтэй бичгийг бэлдэж өгнө.
             </p>
-            {/* Утсанд товчнууд зургийн өмнө — жижиг дэлгэцэд ч бүгд эхний дэлгэцэд багтана */}
-            <div className={`mt-4 grid max-w-md gap-3 sm:mt-7 md:max-lg:max-w-none ${drafting ? "md:max-lg:grid-cols-3" : "md:max-lg:grid-cols-2"}`}>
-              <Link href="/geree" className={`btn-primary ${HERO_BTN}`}>
-                <span className="block text-[17px] font-bold leading-tight">Гэрээ шалгуулах</span>{" "}
-                <span className="block text-[13px] font-medium leading-snug">Гарын үсэг зурахаас өмнө · {tg(Math.min(pricing.baseMnt, pricing.largeMnt))}-өөс</span>
+            <div className="mt-6 flex flex-col gap-3 md:mt-9 md:max-w-[310px] xl:max-w-none xl:flex-row">
+              <Link href="/geree" className="btn-primary min-h-[54px] px-6 text-[16px]">
+                Гэрээ шалгуулах <Arrow />
               </Link>
-              {drafting && (
-                <Link href="/geree-bichuuleh" className={`btn-ghost ${HERO_BTN}`}>
-                  <span className="block text-[17px] font-bold leading-tight">Гэрээ бичүүлэх</span>{" "}
-                  <span className="block text-[13px] font-medium leading-snug">Бэлэн гэрээ байхгүй үед · {tg(draftMnt)}</span>
+              {chat ? (
+                <Link href="/chat" className="btn min-h-[54px] whitespace-nowrap border border-surface/45 !px-4 sm:!px-6 text-[16px] hover:border-surface hover:bg-surface/10">
+                  Хуулийн асуулт үнэгүй асуух
                 </Link>
-              )}
-              <a href="#gomdol-bichih" className={`btn-dark ${HERO_BTN}`}>
-                <span className="block text-[17px] font-bold leading-tight">Гомдол бичүүлэх</span>{" "}
-                <span className="block text-[13px] font-medium leading-snug">Асуудал гарсны дараа · {tg(Math.min(c.priceMnt, c.signedPriceMnt))}-өөс</span>
-              </a>
-            </div>
-            <ul className="mt-4 space-y-1.5 text-[15px] leading-snug text-ink sm:mt-6">
-              {ASSURANCES.map((x) => (
-                <li key={x} className="flex gap-2.5">
-                  <svg viewBox="0 0 20 20" className="mt-px h-[18px] w-[18px] shrink-0 text-accent-strong" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="m4 10.5 4 4 8-9" />
-                  </svg>
-                  {x}
-                </li>
-              ))}
-            </ul>
-            <p className="mt-1 flex flex-wrap items-center gap-x-6 text-[15px] text-ink sm:mt-3">
-              <span>
-                Асуух зүйл байвал:{" "}
-                <a href={phoneHref} className="link inline-flex min-h-[44px] items-center whitespace-nowrap px-1">
-                  {phone}
+              ) : (
+                <a href="#gomdol-bichih" className="btn min-h-[54px] whitespace-nowrap border border-surface/45 !px-4 sm:!px-6 text-[16px] hover:border-surface hover:bg-surface/10">
+                  Гомдол бичүүлэх
                 </a>
-              </span>
-              <a href="#jishee" className="link hidden min-h-[44px] items-center sm:inline-flex">
-                Жишээ бичиг үзэх
-              </a>
-            </p>
-            <p className="text-[14px] leading-snug text-muted">Бүртгүүлэх шаардлагагүй. AI-ийн бэлдсэн загвар, хуулийн зөвлөгөө биш.</p>
+              )}
+            </div>
           </div>
-          <FinePrint crop />
+          {/* Шударга ёсны хөшөө: логоны дүрс, дэвсгэргүй (public/brand/justice-*.webp) */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/brand/justice-1024.webp"
+            srcSet="/brand/justice-640.webp 640w, /brand/justice-1024.webp 1024w"
+            sizes="(min-width: 1280px) 580px, (min-width: 768px) 46vw, 320px"
+            width={1024}
+            height={1024}
+            alt=""
+            fetchPriority="high"
+            className="pointer-events-none mx-auto -mb-[60px] mt-6 h-auto w-[min(320px,86%)] [mask-image:linear-gradient(#000_62%,transparent_96%)] md:absolute md:bottom-0 md:right-6 md:m-0 md:w-[46%] lg:w-[50%] xl:w-[580px]"
+          />
         </div>
       </section>
 
-      {library && <LawLibrary facts={library} chat={chat} />}
-
-      <section id="songolt" aria-labelledby="songolt-h" className="container-page mt-10 scroll-mt-20 sm:mt-16">
-        <h2 id="songolt-h" className={H2}>
-          Танд юу тохиолдов?
-        </h2>
-        <p className="mt-2 text-[16px] text-text">Өөрт тохирохоо сонгоорой, шууд эхэлнэ.</p>
-        <div className={`mt-6 grid gap-8 lg:gap-x-4 ${drafting ? "lg:grid-cols-2" : "lg:grid-cols-3"}`}>
+      <section aria-label="Үйлчилгээ, үнэ" className="container-page relative z-10 -mt-[60px] md:-mt-[118px]">
+        <ul className={`grid rounded bg-surface shadow-[0_24px_60px_-28px_rgb(var(--ink-rgb)/0.45)] max-md:border max-md:border-line ${groups.length === 3 ? "md:grid-cols-3" : "md:grid-cols-2"}`}>
           {groups.map((g) => (
-            <div key={g.service} id={g.id} data-service={g.service} className={`scroll-mt-20 flex flex-col ${g.doors.length > 1 ? "lg:col-span-2" : ""}`}>
-              <h3 className="flex flex-wrap items-baseline gap-x-2.5 border-t-2 border-ink pt-3 text-[17px] font-bold">
-                {g.service}
-                <span className="text-[15px] font-semibold text-accent-strong">{g.when}</span>
-              </h3>
-              <ul className={`mt-4 grid flex-1 gap-4 ${g.doors.length > 1 ? "sm:grid-cols-2" : ""}`}>
+            <li key={g.service} data-panel={g.service} className="group relative flex flex-col border-line p-5 max-md:[&+li]:border-t md:p-6 md:[&+li]:border-l lg:p-8">
+              <h2 className="text-[24px] font-semibold leading-tight tracking-[-0.012em] lg:text-[27px]">{g.service}</h2>
+              <p className="mt-1 text-[15px] font-medium text-accent-strong">{g.when}</p>
+              <p className="mt-3 flex-1 text-[15px] leading-relaxed">{g.panel.text}</p>
+              <p className="mt-4 flex items-center justify-between gap-2 border-t border-line pt-4 font-semibold text-ink md:mt-6 md:max-lg:text-[15px]">
+                <span className="whitespace-nowrap">{g.panel.price}</span>
+                {/* Холбоос картыг бүхэлд нь хамарна */}
+                <Link href={g.panel.href} className="inline-flex items-center gap-2 after:absolute after:inset-0">
+                  <span className="sr-only">{g.service}: </span>
+                  Эхлэх
+                  <Arrow className="transition-transform group-hover:translate-x-1" />
+                </Link>
+              </p>
+            </li>
+          ))}
+        </ul>
+        <ul className="mt-6 grid gap-x-8 gap-y-2 text-[15px] leading-snug md:mt-8 md:grid-cols-3">
+          {ASSURANCES.map((x) => (
+            <li key={x} className="flex gap-2.5">
+              <svg viewBox="0 0 20 20" className="mt-px h-[18px] w-[18px] shrink-0 text-accent-strong" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="m4 10.5 4 4 8-9" />
+              </svg>
+              {x}
+            </li>
+          ))}
+        </ul>
+        <div className="mt-3 flex flex-wrap items-center gap-x-6 text-[15px] md:mt-4">
+          <p>
+            Асуух зүйл байвал:{" "}
+            <a href={phoneHref} className="link inline-flex min-h-[44px] items-center whitespace-nowrap px-1">
+              {phone}
+            </a>
+          </p>
+          <a href="#jishee" className="link inline-flex min-h-[44px] items-center">
+            Жишээ бичиг үзэх
+          </a>
+          <p className="text-[14px] leading-snug text-muted">Бүртгүүлэх шаардлагагүй. AI-ийн бэлдсэн загвар, хуулийн зөвлөгөө биш.</p>
+        </div>
+      </section>
+
+      <section id="songolt" aria-labelledby="songolt-h" className="container-page mt-16 grid scroll-mt-20 gap-x-16 gap-y-6 sm:mt-24 lg:grid-cols-[300px_1fr] xl:grid-cols-[340px_1fr]">
+        <div className="lg:sticky lg:top-24 lg:self-start">
+          <h2 id="songolt-h" className={H2}>
+            Танд юу тохиолдов?
+          </h2>
+          <p className="mt-3 text-[16px] text-muted">Өөрт тохирохоо сонгоорой, шууд эхэлнэ.</p>
+        </div>
+        <div className="min-w-0">
+          {groups.map((g) => (
+            <div key={g.service} id={g.id} data-service={g.service} className="scroll-mt-20">
+              <ul>
                 {g.doors.map((d) => (
-                  <DoorCard key={d.href} d={d} />
+                  <DoorRow key={d.href} d={d} service={`${g.service} · ${g.when.toLocaleLowerCase("mn")}`} />
                 ))}
               </ul>
             </div>
           ))}
-        </div>
-        <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-4">
-          <DoorChooser drafting={drafting} />
           {chat && (
-            <Link href="/chat" className="link inline-block py-2 text-[15px]">
-              Хуулийн асуултаа AI чатаас үнэгүй асуух
-            </Link>
+            <div className="border-t border-line py-6 sm:py-7">
+              <RowLink href="/chat" name="Зүгээр л хуулийн асуулт байна" service="AI чат" price="Үнэгүй" />
+            </div>
           )}
-          <Link href="/minii-bichig" className="link inline-block py-2 text-[15px]">
-            Өмнө захиалсан бичгээ нээх
-          </Link>
+          <div className="border-t border-line" />
+          <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-4">
+            <DoorChooser drafting={drafting} />
+            <Link href="/minii-bichig" className="link inline-block py-2 text-[15px]">
+              Өмнө захиалсан бичгээ нээх
+            </Link>
+          </div>
         </div>
       </section>
+
+      {library && <LawLibrary facts={library} chat={chat} />}
 
       {passOpen() && (
         <section id="bagts" aria-labelledby="bagts-h" className="container-page mt-16 scroll-mt-20 sm:mt-24">
@@ -342,7 +401,7 @@ export default async function HomePage() {
         </ol>
       </section>
 
-      <section aria-labelledby="fix-h" className="mt-16 border-y border-line bg-surface py-14 sm:mt-24 sm:py-20">
+      <section aria-labelledby="fix-h" className="mt-16 bg-bg py-14 sm:mt-24 sm:py-20">
         <div className="container-page">
           <h2 id="fix-h" className={H2}>
             Гэрээний нэг заалт ингэж засагдана
@@ -366,7 +425,7 @@ export default async function HomePage() {
         <DocSamples drafting={drafting} />
       </section>
 
-      <section aria-labelledby="laws-h" className="mt-16 bg-ink py-14 text-surface sm:mt-24 sm:py-20">
+      <section aria-labelledby="laws-h" className="on-dark mt-16 bg-ink py-14 text-surface sm:mt-24 sm:py-20">
         <div className="container-page">
           <h2 id="laws-h" className={`${H2} text-surface`}>
             Ямар хуульд үндэслэдэг вэ?

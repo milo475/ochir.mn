@@ -18,7 +18,7 @@ const DEFAULT_STEPS = ["Байдлаа сонгоно", "Төлбөр", "Тай�
 /** «→» тэмдэгт фонтын файлд байхгүй тул SVG-ээр зурна */
 const Arrow = () => (
   <svg width="26" height="26" viewBox="0 0 24 24">
-    <path d="M4 12h14M13 6l6 6-6 6" fill="none" stroke="#FF6B2C" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M4 12h14M13 6l6 6-6 6" fill="none" stroke="#D2AB55" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
   </svg>
 );
 
@@ -43,22 +43,22 @@ export async function renderOg({ title, subtitle, tag, steps = DEFAULT_STEPS }: 
           flexDirection: "column",
           justifyContent: "space-between",
           padding: 72,
-          background: "#EFF0F3",
-          color: "#0D0D0D",
+          background: "#0F1F3D",
+          color: "#FFFFFF",
           fontFamily: "Inter, InterCyr, InterCyrExt",
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={logo} width={64} height={64} alt="" style={{ borderRadius: 14 }} />
-          <span style={{ fontSize: 40, fontWeight: 800, color: "#0D0D0D", letterSpacing: 5 }}>{BRAND}</span>
+          <span style={{ fontSize: 40, fontWeight: 800, color: "#FFFFFF", letterSpacing: 5 }}>{BRAND}</span>
           {tag && (
             <span
               style={{
                 marginLeft: 16,
                 fontSize: 24,
-                color: "#0D0D0D",
-                border: "2px solid #0D0D0D",
+                color: "#FFFFFF",
+                border: "2px solid #D2AB55",
                 borderRadius: 999,
                 padding: "6px 20px",
               }}
@@ -73,12 +73,12 @@ export async function renderOg({ title, subtitle, tag, steps = DEFAULT_STEPS }: 
               <span key={l}>{l}</span>
             ))}
           </div>
-          <div style={{ marginTop: 24, fontSize: 30, color: "#2A2A2A", maxWidth: 940, lineHeight: 1.35 }}>{subtitle}</div>
+          <div style={{ marginTop: 24, fontSize: 30, color: "#D5DCED", maxWidth: 940, lineHeight: 1.35 }}>{subtitle}</div>
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 18, fontSize: 26, color: "#6B6B6B" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 18, fontSize: 26, color: "#B4BFD6" }}>
           {steps.flatMap((st, i) => [
             ...(i ? [<Arrow key={`a${i}`} />] : []),
-            <span key={st} style={{ color: "#0D0D0D" }}>
+            <span key={st} style={{ color: "#FFFFFF" }}>
               {st}
             </span>,
           ])}

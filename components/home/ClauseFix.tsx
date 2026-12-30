@@ -10,7 +10,7 @@ function Marked({ text, part, className }: { text: string; part: string; classNa
   return (
     <>
       {text.slice(0, at)}
-      <mark className={`rounded px-0.5 ${className}`}>{part}</mark>
+      <mark className={`whitespace-nowrap rounded px-1 ${className}`}>{part}</mark>
       {text.slice(at + part.length)}
     </>
   );
@@ -18,14 +18,14 @@ function Marked({ text, part, className }: { text: string; part: string; classNa
 
 function Panel({ step, title, tone, children, foot }: { step: number; title: string; tone: string; children: ReactNode; foot: ReactNode }) {
   return (
-    <li className={`flex min-w-0 flex-col rounded-xl border-2 p-4 sm:p-6 ${tone}`}>
+    <li className={`flex min-w-0 flex-col rounded-xl border p-4 sm:p-6 ${tone}`}>
       <h3 className="flex items-center gap-3 text-[17px] font-bold leading-snug">
         <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-ink text-[14px] text-surface">
           {step}
         </span>
         {title}
       </h3>
-      <p className="mt-3 flex-1 font-serif text-[17px] sm:mt-4 sm:text-[18px] leading-relaxed text-ink">{children}</p>
+      <p className="mt-3 flex-1 font-display text-[19px] font-semibold leading-[1.45] sm:mt-4 sm:text-[21px] text-ink">{children}</p>
       <div className="mt-4 border-t border-line pt-3 text-[15px] sm:mt-5 sm:pt-4 leading-snug">{foot}</div>
     </li>
   );
@@ -58,7 +58,7 @@ export function ClauseFix() {
             </a>
           }
         >
-          <Marked text={rule.text} part="0,5 хувиас хэтрэхгүй" className="bg-accent-soft text-ink" />
+          <Marked text={rule.text} part="0,5 хувиас хэтрэхгүй" className="bg-accent/30 text-ink" />
         </Panel>
         <Panel step={3} title="Ингэж засуулахыг санал болгоно" tone="border-ink bg-surface" foot={loss(lateFee(LEGAL_PERCENT), "text-ink")}>
           <Marked text={f.suggestedText!} part="0,5 хувиар" className="bg-accent text-accent-ink" />

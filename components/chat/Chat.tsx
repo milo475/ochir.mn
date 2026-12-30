@@ -305,7 +305,7 @@ export function Chat({
           )}
         </div>
 
-        <div className="sticky bottom-0 bg-bg pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">
+        <div className="sticky bottom-0 bg-surface pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">
           <div className="mx-auto w-full max-w-3xl space-y-2 px-4 sm:px-6">
             {paying && (
               <p className="rounded-lg border border-line bg-surface px-3 py-2 text-[15px] text-ink" role="status">
@@ -377,7 +377,7 @@ export function Chat({
                       void submit();
                     }}
                   />
-                  <button type="submit" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-accent text-accent-ink transition-colors hover:bg-[#f25f20] disabled:cursor-not-allowed disabled:opacity-50" aria-label="Илгээх" disabled={busy || !text.trim()}>
+                  <button type="submit" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-accent text-accent-ink transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50" aria-label="Илгээх" disabled={busy || !text.trim()}>
                     <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                       <path d="M10 16V4M4.5 9.5 10 4l5.5 5.5" />
                     </svg>

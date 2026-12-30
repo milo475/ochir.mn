@@ -7,7 +7,7 @@ import { Header } from "@/components/Header";
 import { Logo } from "@/components/Logo";
 import { LOGO_SRC } from "@/lib/site";
 
-/** Лого (2026-12-23): эзний өгсөн шударга ёсны хөшөө, улбар шар дэвсгэртэй */
+/** Лого (2026-12-23): эзний өгсөн шударга ёсны хөшөө. 2026-12-30-аас хар хөх дэвсгэртэй */
 const read = (p: string) => readFileSync(p, "utf8");
 const png = (src: string) => {
   const b = readFileSync(`public${src}`);

@@ -17,6 +17,7 @@ const config: Config = {
         line: token("line"),
         accent: token("accent"),
         "accent-ink": token("accent-ink"),
+        "accent-hover": token("accent-hover"),
         "accent-strong": token("accent-strong"),
         "accent-soft": "rgb(var(--accent-rgb) / 0.15)",
         tertiary: token("tertiary"),
@@ -24,8 +25,11 @@ const config: Config = {
       },
       fontFamily: {
         sans: ["var(--font-inter)", "system-ui", "sans-serif"],
+        display: ["var(--font-display)", "Georgia", "serif"],
       },
       maxWidth: { page: "72rem" },
+      // Хуулийн сайтад тохирсон шулуувтар булан — бүх карт, товч, талбарт
+      borderRadius: { lg: "4px", xl: "6px", "2xl": "8px" },
     },
   },
   plugins: [],

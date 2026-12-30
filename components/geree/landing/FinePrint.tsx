@@ -4,7 +4,7 @@
  * нэг заалт нь томруулдаг шилэн дор томорч, тэмдэглэгдсэн. (Зохиомол гэрээ, хүмүүс.)
  * Шил нь тэмдэглэсэн мөрийн дотор байрлана — дэлгэцийн өргөн өөрчлөгдөж мөр
  * хугарсан ч төв нь яг тэр мөр дээр байна.
- * «Жишээ гэрээ» шошго, дүгнэлт нь хуудасны гадна, дээр нь — утсанд зургийг тайрсан ч (`crop`) тасрахгүй.
+ * «Жишээ гэрээ» шошго, дүгнэлт нь хуудасны гадна, дээр нь. («Гэрээ шалгах» танилцуулгад)
  * Тоонууд нь late-fee.ts-ээс.
  */
 import { tg } from "@/data/prices";
@@ -63,8 +63,7 @@ function Lens() {
   );
 }
 
-/** `crop` — нүүр: утас, таблетад томруулсан заалт орчмын хэсэг л харагдана (lg-ээс бүтэн хуудас) */
-export function FinePrint({ crop = false }: { crop?: boolean }) {
+export function FinePrint() {
   return (
     <figure className="mx-auto w-full max-w-[440px] lg:max-w-[500px]">
       <figcaption>
@@ -79,14 +78,8 @@ export function FinePrint({ crop = false }: { crop?: boolean }) {
           </span>
         </span>
       </figcaption>
-      <div
-        className={
-          crop
-            ? "mt-1 h-[286px] overflow-hidden [mask-image:linear-gradient(to_bottom,transparent,#000_5%,#000_94%,transparent)] sm:h-[306px] lg:mt-4 lg:h-auto lg:overflow-visible lg:[mask-image:none]"
-            : "mt-4"
-        }
-      >
-        <div className={`relative pb-16 pr-4 sm:pr-8 ${crop ? "-mt-[84px] sm:-mt-[70px] lg:mt-0" : ""}`}>
+      <div className="mt-4">
+        <div className="relative pb-16 pr-4 sm:pr-8">
           <div className="rotate-[-1.5deg] rounded-md border border-line bg-surface px-6 pb-7 pt-6 shadow-[0_1px_0_rgb(var(--line-rgb)),0_18px_40px_-24px_rgb(var(--ink-rgb)/0.35)]">
             <div aria-hidden="true" className="font-serif text-ink">
               <p className="text-center text-[11px] font-bold tracking-wide">ОРОН СУУЦ ТҮРЭЭСЛЭХ ГЭРЭЭ</p>

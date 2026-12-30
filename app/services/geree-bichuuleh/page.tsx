@@ -101,7 +101,7 @@ export default function DraftServicePage() {
               <div className="mx-auto max-w-[520px] rotate-[-1deg]">
                 <ContractDocument m={{ ...sample, attachments: [] }} />
               </div>
-              <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-bg to-transparent" />
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-surface to-transparent" />
             </div>
           </div>
         </div>

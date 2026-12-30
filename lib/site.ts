@@ -4,7 +4,7 @@ export const OLD_NAME = "Ochir Service";
 /** Толгой, админ, хуваалцах зурагт харагдах нэр */
 export const BRAND = "ЭРХ";
 /** Лого 128px: толгой, админ, хуваалцах зураг. Эх зураг: docs/brand/logo-ekh-zurag.webp */
-export const LOGO_SRC = "/brand/logo-128.png";
+export const LOGO_SRC = "/brand/erh-128.png";
 // canonical, og:url, sitemap энэ хаягаар. Домэйн: ochirservice.com (12/12, Cloudflare → Railway; Railway-д
 // NEXT_PUBLIC_SITE_URL нь build-ийн үед уншигдана). ochir.mn нь Ochir-ийнх БИШ — тийш холбохгүй.
 // www болон хуучин Railway хаягийг proxy.ts энэ домэйн руу шилжүүлнэ.
