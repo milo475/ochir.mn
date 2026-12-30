@@ -1,7 +1,8 @@
 import { ordinalSuffix } from "@/lib/geree/mn";
 import type { VerifiedLawRef } from "@/lib/geree/types";
 import { citationLead, dateDots, lawGenitive, letterModel, renderLetter, type LetterModel } from "@/lib/gomdol/letter";
-import { COMPLAINT_TYPE_LABEL, type ComplaintResult } from "@/lib/gomdol/types";
+import { type ComplaintResult } from "@/lib/gomdol/types";
+import { complaintLabel } from "@/lib/gomdol/v2/options";
 import { fullQuote } from "@/lib/gomdol/quote";
 import { COURTS_SOURCE, SIMPLIFIED_NOTE } from "@/lib/gomdol/v2/courts";
 import { FEE_SOURCE } from "@/lib/gomdol/v2/fee";
@@ -326,7 +327,7 @@ export function reportModel(r: ComplaintResultV2, input: ComplaintInputV2, date:
   if (r.missingInfo.length) warn.push({ kind: "p", text: "Илгээхийн өмнө нөхөх, шалгах:" }, { kind: "list", items: r.missingInfo.map(nb) });
   return {
     title: "ТАЙЛАН",
-    subtitle: `${COMPLAINT_TYPE_LABEL[input.type]} — ${input.party.name}`,
+    subtitle: `${complaintLabel(input.type, input)} — ${input.party.name}`,
     date: dateDots(date),
     chapters: (
       [

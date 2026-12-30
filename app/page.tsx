@@ -13,8 +13,10 @@ import { docsAre, PLAN_IDS, PLANS } from "@/lib/pass/plans";
 import { draftConfig } from "@/lib/bichuuleh/config";
 import { CONTRACT_OPTIONS } from "@/lib/bichuuleh/free/options";
 import { gereeConfig } from "@/lib/geree/config";
+import { CHECK_OPTIONS } from "@/lib/geree/options";
 import { tierLabels } from "@/lib/geree/price";
 import { gomdolConfig } from "@/lib/gomdol/config";
+import { PROBLEM_OPTIONS } from "@/lib/gomdol/v2/options";
 import { keepNote } from "@/lib/account/config";
 import { chatConfig } from "@/lib/chat/config";
 import { clauseConfig } from "@/lib/zaalt/config";
@@ -121,7 +123,7 @@ function DoorRow({ d, service }: { d: Door; service: string }) {
           </li>
         ))}
       </ul>
-      <p className="mt-3 max-w-2xl text-[14px] leading-relaxed text-muted">{d.note ?? `Бас: ${restOf(d.href).join(" · ")}`}</p>
+      <p className="mt-3 max-w-2xl text-[14px] leading-relaxed text-muted">{d.note ?? `Бас: ${restOf(d.href).join(" · ")}. ${d.href === "/geree" ? "Өөр ямар ч гэрээг" : "Өөр ямар ч асуудлыг"} жагсаалтаас сонгож, эсвэл өөрөө бичиж болно`}</p>
       {d.free && (
         <Link href={d.free.href} className="link mt-1 inline-flex min-h-[44px] items-center text-[15px]">
           {d.free.label}
@@ -156,7 +158,7 @@ export default async function HomePage() {
       service: "Гэрээ шалгах",
       when: "Гарын үсэг зурахаас өмнө",
       panel: {
-        text: "Гэрээнийхээ зургийг оруулаарай. Эрсдэлтэй заалт, дутуу зүйлийг олж, яаж засуулахыг хэлж өгнө.",
+        text: `Ямар ч гэрээний зургийг оруулаарай: ${CHECK_OPTIONS.length} төрлөөс сонгоно, эсвэл нэрийг нь өөрөө бичнэ. Эрсдэлтэй заалт, дутуу зүйлийг олж, яаж засуулахыг хэлнэ.`,
         price: `${tg(Math.min(pricing.baseMnt, pricing.largeMnt))}-өөс`,
         href: "/geree",
       },
@@ -200,7 +202,7 @@ export default async function HomePage() {
       service: "Гомдол бичих",
       when: "Асуудал гарсны дараа",
       panel: {
-        text: "Юу болсныг хэлээрэй. Шаардлага, нэхэмжлэлийг хуулийн үндэслэлтэй нь бэлдэж өгнө.",
+        text: `Юу болсныг хэлээрэй: ${PROBLEM_OPTIONS.length} төрлийн асуудлаас сонгоно, эсвэл өөрөө бичнэ. Шаардлага, нэхэмжлэлийг хуулийн үндэслэлтэй нь бэлдэж өгнө.`,
         price: complaintMin,
         href: "#gomdol-bichih",
       },

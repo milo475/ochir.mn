@@ -67,7 +67,10 @@ describe("?type= — нүүрнээс сонгосон төрөл", () => {
   it("гэрээ шалгах маягт сонгосон төрөлтэй нээгдэнэ", () => {
     const form = (initialType: "loan" | null) =>
       renderToStaticMarkup(createElement(UploadForm, { pricing: DEFAULT_PRICING, ask: true, initialType }));
-    expect(form("loan")).toMatch(/<input[^>]*value="loan"[^>]*checked|<input[^>]*checked[^>]*value="loan"/);
-    expect(form(null)).not.toMatch(/checked=""[^>]*name="type"|name="type"[^>]*checked/);
+    expect(form("loan")).toContain("Гэрээний төрлөө солих");
+    expect(form("loan")).not.toContain("check-name");
+    expect(form("loan")).toContain("Зээлдэгч");
+    expect(form(null)).toContain("check-name");
+    expect(form(null)).not.toContain('aria-pressed="true"');
   });
 });

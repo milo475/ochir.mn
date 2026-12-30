@@ -6,12 +6,13 @@ import { trackStart, trackSubmitted, useFormSteps } from "@/components/stats/tra
 import { PayNote } from "../PayNote";
 import { buildContract } from "@/lib/bichuuleh/build";
 import { freeKind } from "@/lib/bichuuleh/free/kinds";
-import { BLANK, NAME_MAX, answerError, cleanName, draftInputError, draftInputZ, nameError, normalizeDraftAnswer, situationError, situationMax, visibleDraftQuestions } from "@/lib/bichuuleh/input";
+import { BLANK, answerError, draftInputError, draftInputZ, normalizeDraftAnswer, situationError, situationMax, visibleDraftQuestions } from "@/lib/bichuuleh/input";
 import { contractDef } from "@/lib/bichuuleh/registry";
 import { group, percent } from "@/lib/bichuuleh/text";
 import { startDraft, withDraftType, type WizardState as State } from "@/lib/bichuuleh/start";
 import type { DraftInput, DraftQuestion, DraftType } from "@/lib/bichuuleh/types";
 import { clearWizard, readWizard, saveWizard } from "@/lib/gomdol/v2/local";
+import { NAME_MAX, cleanName, nameError } from "@/lib/pick";
 import { TypePicker, type Picked } from "./TypePicker";
 import { saveDraft, wizardKey } from "./storage";
 
@@ -51,7 +52,7 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
 
 type Props =
   /** `preset` — нүүрнээс сонгосон төрөл (?type=) */
-  | { mode: "create"; priceMnt: number; preset?: DraftType | null; /** Дурын сэдвийн бичиг нээлттэй эсэх (хуулийн сан бүрэн) */ free: boolean; /** Багцад нь бичиг үлдсэн */ inPass?: boolean }
+  | { mode: "create"; priceMnt: number; preset?: DraftType | null; /** «Өөр гэрээ, бичиг»-ийн төрөл, нэр (гомдлын маягтаас дагуулсан) */ paper?: { doc: string; name: string } | null; /** Дурын сэдвийн бичиг нээлттэй эсэх (хуулийн сан бүрэн) */ free: boolean; /** Багцад нь бичиг үлдсэн */ inPass?: boolean }
   /** Админы төлбөргүй туршилт */
   | { mode: "test"; free: boolean }
   | { mode: "revise"; token: string; type: DraftType; initial: DraftInput | null; redraftAvailable: boolean; onDone: () => void; onCancel?: () => void };
@@ -86,7 +87,7 @@ export function DraftWizard(p: Props) {
     const draft = d && { step: d.step, state: { ...EMPTY, ...d.state, ...(revise ? { type: revise.type } : {}) } };
     // Хаягт нь байгаа үед л: буцах товчоор ирэхэд хуучин ?type= дараа нь сольсон төрлийг дарахгүй
     const preset = p.mode === "create" && new URLSearchParams(window.location.search).has("type") ? (p.preset ?? null) : null;
-    const at = revise ? draft && { ...draft, restored: true } : startDraft({ draft, preset, base });
+    const at = revise ? draft && { ...draft, restored: true } : startDraft({ draft, preset, base, paper: p.mode === "create" ? p.paper : null });
     if (at) {
       setS(at.state);
       setI(at.step);

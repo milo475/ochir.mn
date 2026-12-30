@@ -26,7 +26,7 @@ import {
 import { inForce } from "@/lib/geree/laws/in-force";
 import { articlesForBasis } from "@/lib/geree/laws/selection";
 import { PROBLEM, transcriptProblem, type Problem } from "@/lib/geree/transcript";
-import { isEmptyContext, type CheckContext } from "@/lib/geree/context";
+import { checkLabel, isEmptyContext, type CheckContext } from "@/lib/geree/context";
 import { lawLibraryStatus, maybeAutoSync } from "@/lib/geree/laws/sync";
 import { pdfPageCount } from "@/lib/geree/pdf";
 import { priceForPages, type Pricing } from "@/lib/geree/price";
@@ -42,7 +42,7 @@ import {
   type VerifiedReport,
 } from "@/lib/geree/types";
 import { addUsage, ZERO_USAGE as ZERO } from "@/lib/geree/usage";
-import { withMore, type MoreLaws } from "@/lib/laws/choose";
+import { notNeeded, withMore, type MoreLaws } from "@/lib/laws/choose";
 import { LAW_WORDS, segmentTranscript, verifyReport } from "@/lib/geree/verify";
 import type { WirePaymentIntent, WirePort } from "@/lib/geree/wire";
 import { orderNo } from "@/lib/order-no";
@@ -154,7 +154,7 @@ function toView(c: CheckRecord): CheckView {
     id: c.id,
     orderNo: orderNo(c.id),
     type: c.type,
-    typeLabel: CONTRACT_TYPE_LABEL[c.type],
+    typeLabel: checkLabel(deleted ? { type: c.type, context: null } : c),
     status: c.status,
     pageCount: c.pageCount,
     priceMnt: c.priceMnt,
@@ -570,13 +570,13 @@ export async function runJob(d: GereeDeps, id: string): Promise<void> {
     // Хүчингүй болсон, хараахан мөрдөгдөөгүй хэсгийг AI-д, тайланд хуулийн заалт гэж өгөхгүй
     let articles = inForce(stored, d.now());
     let draft = saved;
-    if (c.type === "other" && d.more) {
+    if (d.more) {
       if (draft) {
         // Өмнөх оролдлогын ишилсэн зүйлсийг нягтлагчид дахин өгнө
         const cited = [...draft.findings, ...draft.missing].flatMap((x) => x.law.map((l) => l.articleId));
         articles = withMore(articles, await d.more.articles([...new Set(cited)]));
       } else {
-        const m = await d.more.choose(`Contract to check:\n${segments.map((s) => s.text).join("\n")}`, signal);
+        const m = await d.more.choose(`Contract to check: ${checkLabel(c)}\n${segments.map((s) => s.text).join("\n")}`, { main: c.type === "other", skip: notNeeded(c.type, articles), signal });
         usage = addUsage(usage, m.usage);
         articles = withMore(articles, m.articles);
       }

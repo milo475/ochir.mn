@@ -139,9 +139,11 @@ describe("брэндийн нэр (2026-12-28: OCHIR SERVICE → ЭРХ)", () =>
   it("нэвтрэх товч хуудас бүрийн толгойд; нэвтрэлт хаалттай бол байхгүй", () => {
     const header = (login?: "in" | "out") => html(createElement(Header, { drafting: false, chat: true, login }));
     expect(header("out")).toMatch(/href="\/minii-bichig#nevtreh"[^>]*>.*?Нэвтрэх/);
-    expect(header("in")).toContain("Бүртгэл");
+    // Утсан дээр толгойд харагдахгүй: заавал бүртгүүлэх юм шиг ойлгогддог байсан. Цэсийн доод талд байна
+    expect(header("out")).toMatch(/<a[^>]*hidden lg:inline-flex[^>]*href="\/minii-bichig#nevtreh"/);
+    expect(header("in")).toContain("Миний бүртгэл");
     expect(header("in")).not.toContain("Нэвтрэх");
-    expect(header()).not.toMatch(/Нэвтрэх|Бүртгэл/);
+    expect(header()).not.toMatch(/Нэвтрэх|бүртгэл/);
   });
 });
 

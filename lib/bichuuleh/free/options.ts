@@ -1,15 +1,13 @@
 import { FREE_KINDS } from "@/lib/bichuuleh/free/kinds";
+import { loose, type PickOption } from "@/lib/pick";
 
 /**
  * Маягтын эхний алхам: түгээмэл гэрээ, бичгийн жагсаалт, хайлт, өөрөө бичсэн нэрнээс төрлийг нь таах.
  * Жагсаалтад байхгүй бичгийг хүн өөрийн үгээр нэрлэнэ.
  */
-export interface FreeOption {
-  label: string;
+export interface FreeOption extends PickOption {
   /** FREE_KINDS-ийн нэр */
   doc: string;
-  /** Хайлтад: өөрөөр хэлдэг үгс */
-  also?: string;
 }
 
 const contract = (label: string, also?: string): FreeOption => ({ label, doc: "Гэрээ", ...(also ? { also } : {}) });
@@ -137,32 +135,6 @@ export const CONTRACT_GROUPS: readonly { title: string; options: readonly FreeOp
 export const CONTRACT_OPTIONS: readonly FreeOption[] = CONTRACT_GROUPS.flatMap((g) => g.options);
 /** «Бусад бичиг»-ийг жагсаахгүй: түүнийг хүн өөрөө нэрлэнэ */
 export const PAPER_OPTIONS: readonly FreeOption[] = FREE_KINDS.filter((k) => k.label !== "Гэрээ" && k.label !== "Бусад бичиг").map((k) => ({ label: k.label, doc: k.label }));
-
-const LATIN: Record<string, string> = {
-  а: "a", б: "b", в: "u", г: "g", д: "d", е: "e", ё: "yu", ж: "j", з: "z", и: "i", й: "i", к: "k", л: "l", м: "m", н: "n", о: "u", ө: "u", п: "p", р: "r",
-  с: "s", т: "t", у: "u", ү: "u", ф: "f", х: "h", ц: "ts", ч: "ch", ш: "sh", щ: "sh", ъ: "", ь: "", ы: "i", э: "e", ю: "yu", я: "ya",
-};
-/** Кирилл, латин бичвэрийг нэг хэлбэрт: «түрээслэх», «tureesleh» ижил болно */
-export const loose = (s: string): string =>
-  [...s.toLocaleLowerCase("mn")]
-    .map((c) => LATIN[c] ?? c)
-    .join("")
-    .replace(/kh/g, "h")
-    .replace(/[ov]/g, "u")
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
-
-const COMMON = new Set(["гэрээ", "гэрээний", "гэрээг", "бичиг", "бичих", "бичүүлэх", "хийх", "хэрэгтэй", "байна"].map(loose));
-/** Залгавар өөр байсан ч олно: «байрны» → «байр» */
-const stem = (w: string) => (w.length > 4 ? w.slice(0, 4) : w);
-
-/** Хүний бичсэн бүх утга бүхий үг нь агуулагдсан сонголтууд. Зөвхөн «гэрээ» гэвэл бүгд */
-export function matches(query: string, text: string): boolean {
-  const words = loose(query).split(" ").filter(Boolean);
-  const real = words.filter((w) => !COMMON.has(w));
-  const at = ` ${loose(text)}`;
-  return words.length > 0 && (real.length ? real : words).every((w) => at.includes(` ${stem(w)}`));
-}
 
 /** «Шаардах эрх шилжүүлэх гэрээ», «хариуцлагын гэрээ хийх»: гэрээгээр төгссөн нэр бол гэрээ */
 const CONTRACT_END = new RegExp(`(?:^| )(?:${["гэрээ", "хэлцэл", "тохиролцоо"].map(loose).join("|")})(?: (?:${["хийх", "бичих", "бичүүлэх", "байгуулах", "хэрэгтэй", "байна"].map(loose).join("|")}))*$`);

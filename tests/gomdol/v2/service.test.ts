@@ -5,6 +5,7 @@ import { fakeWire } from "@/lib/geree/wire";
 import { fakeGomdolAi } from "@/lib/gomdol/ai";
 import { PROCEDURE_ARTICLES, gomdolRequiredIds } from "@/lib/gomdol/selection";
 import { GomdolError, createComplaint, jobsIdle, revise, viewByToken, type GomdolDeps } from "@/lib/gomdol/service";
+import type { MoreLaws } from "@/lib/laws/choose";
 import { memoryGomdolStore } from "@/lib/gomdol/store-memory";
 import type { ComplaintInput } from "@/lib/gomdol/types";
 import { complaintInputV2Z } from "@/lib/gomdol/v2/input";
@@ -73,6 +74,20 @@ describe("гомдол v2 — үйлчилгээ", () => {
     expect(r.procedure.map((p) => p.key)).toEqual(["where", "contents", "refuse", "simple"]);
     expect(r.followUps).toEqual(["Хэзээ худалдаж авсан бэ?"]);
     expect(v.revisionAvailable).toBe(true);
+  });
+
+  it.each(["shop", "other"] as const)("%s: бүх хуулиас нэмж хайна, асуудлын нэр хуудсанд гарна", async (type) => {
+    const d = await setup();
+    const extra: LawArticleData = { ...lawArticle("IH-1"), id: "L77-5" };
+    const more = vi.fn<MoreLaws>(async () => ({ articles: [extra], usage: { inputTokens: 1, outputTokens: 1 } }));
+    const write = vi.spyOn(d.ai, "writeV2");
+    const input = complaintInputV2Z.parse({ ...v2, type, name: "Угаалгын машин ус гоожсон", evidence: [], answers: { ...v2.answers, date: "2026-12-01" } });
+    const { token } = await createComplaint({ ...d, more }, { input, test: true });
+    await jobsIdle();
+    expect(await viewByToken(d, token)).toMatchObject({ status: "DONE", typeLabel: "Угаалгын машин ус гоожсон" });
+    expect(more.mock.calls[0]![0]).toContain("Угаалгын машин ус гоожсон");
+    expect(more.mock.calls[0]![1]?.main).toBe(type === "other");
+    expect(write.mock.calls[0]![0].articles.map((x) => x.id)).toContain("L77-5");
   });
 
   it("нэмэлт асуултын хариугаар нэг удаа дахин бичнэ; 2 дахь удаа болохгүй", async () => {

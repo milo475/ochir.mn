@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { LawArticleData } from "@/lib/geree/types";
-import { changingSoon, chooseArticles, moreLaws, trimCompetence, withBasics, withMore, withinSize, type LawChooser } from "@/lib/laws/choose";
+import { changingSoon, chooseArticles, moreLaws, notNeeded, trimCompetence, withBasics, withMore, withinSize, type LawChooser } from "@/lib/laws/choose";
 import type { Library } from "@/lib/laws/library";
 
 const a = (id: string, size = 10): LawArticleData => ({ id, lawCode: "L1", number: "1", title: "Т", paragraphs: [], text: "х".repeat(size), sourceUrl: "u" });
@@ -54,7 +54,22 @@ describe("хуулийн зүйл сонгох", () => {
     const x = (title: string, num: string, from?: string) => ({ title, num, from });
     expect(changingSoon([x("А хууль", "5.2", "2027-01-01"), x("А хууль", "5.3", "2027-01-01"), x("А хууль", "5.2", "2027-01-01"), x("Б хууль", "1.1")])).toBe("А хууль, 5.2, 5.3 (2027-01-01-ээс); Б хууль, 1.1");
   });
-  it("«Бусад» төрөлд сонголт алдвал үйлчилгээ зогсохгүй", async () => {
+  it("бүх төрөлд нэмнэ: «Бусад»-д сайн загвараар, бусдад хямд загвараар цөөн зүйл; байгаа зүйл багтаамж эзлэхгүй", async () => {
+    const big = chooser();
+    const quick = chooser({ articles: async () => ({ ids: ["L1-1", "IH-1"], usage }) });
+    const [b, q] = [vi.spyOn(big, "laws"), vi.spyOn(quick, "laws")];
+    const more = moreLaws(big, library, quick);
+    expect((await more("x", { main: true })).articles.map((x) => x.id)).toEqual(["L1-1"]);
+    expect(q).not.toHaveBeenCalled();
+    const all: LawChooser["laws"] = async () => ({ codes: ["IH", "L1"], usage });
+    q.mockImplementation(all);
+    expect((await more("x", { skip: notNeeded("loan", [a("IH-1")]) })).articles.map((x) => x.id)).toEqual(["L1-1"]);
+    expect((await more("x", { skip: notNeeded("loan", []) })).articles.map((x) => x.id)).toEqual(["L1-1", "IH-1"]);
+    // Хөдөлмөрийн маргаанд Иргэний хуулийн хугацаа холилдохгүй
+    expect((await more("x", { skip: notNeeded("employment", []) })).articles.map((x) => x.id)).toEqual(["L1-1"]);
+    expect(b).toHaveBeenCalledTimes(1);
+  });
+  it("сонголт алдвал үйлчилгээ зогсохгүй", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const more = moreLaws(chooser({ laws: () => Promise.reject(new Error("503")) }), library);
     expect((await more("x")).articles).toEqual([]);

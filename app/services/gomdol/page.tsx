@@ -8,12 +8,13 @@ import { SAMPLE_V2_COURT, SAMPLE_V2_INPUT, SAMPLE_V2_ME, SAMPLE_V2_RESULT } from
 import { ClaimDocument } from "@/components/gomdol/v2/ClaimDocument";
 import { tg } from "@/data/prices";
 import { gomdolConfig } from "@/lib/gomdol/config";
-import { COMPLAINT_TYPE_HINT, COMPLAINT_TYPE_LABEL, DOOR_TYPES } from "@/lib/gomdol/types";
+import { problemGroups } from "@/lib/gomdol/v2/options";
+import { draftConfig } from "@/lib/bichuuleh/config";
 import { claimModel } from "@/lib/gomdol/v2/docs";
 
 const title = "Гомдол бичих";
 const description =
-  "Дэлгүүр, ажил олгогч, засвар, түрээс, зээл, даатгал, утас, интернэтийн компанитай маргаанд асуултад хариулахад AI тайлан, шаардлага, шүүхийн нэхэмжлэл бэлдэнэ: хуулийн зүйл заалт нь legalinfo.mn-ийн албан ёсны тексттэй.";
+  "Дэлгүүр, ажил олгогч, засвар, түрээс, зээл, даатгал, хөрш, хувь хүн, байгууллагатай гарсан ямар ч маргаанд асуултад хариулахад AI тайлан, шаардлага, шүүхийн нэхэмжлэл бэлдэнэ: хуулийн зүйл заалт нь legalinfo.mn-ийн албан ёсны тексттэй.";
 
 export const metadata: Metadata = {
   title,
@@ -52,8 +53,9 @@ const NOT_DO = [
   "Бичгийг таны нэрийн өмнөөс илгээхгүй, шүүх, комисст өгөхгүй, шүүхэд төлөөлөхгүй; үр дүнг баталгаажуулахгүй.",
   "Шүүхийн нэрийг өөрөө бөглөхгүй — харьяалах шүүхүүдийг жагсааж, та тодруулж сонгоно.",
   "Зураг, баримт уншихгүй — мэдээллийг та асуултад хариулж өгнө.",
-  "Эрүүгийн, захиргааны, гэр бүлийн хэрэгт зориулаагүй.",
 ];
+/** Эдгээрт шаардлага, иргэний нэхэмжлэл биш, өөр бичиг хэрэгтэй */
+const OTHER_PAPERS = "Цагдаа, төрийн байгууллага, гэр бүл, шүүхийн шийдвэртэй холбоотой асуудалд энэ гурван бичиг тохирохгүй.";
 
 export default function GomdolServicePage() {
   const { priceMnt, signedPriceMnt, margaanEnabled } = gomdolConfig();
@@ -122,16 +124,30 @@ export default function GomdolServicePage() {
 
       <section aria-labelledby="types-h" className="container-page mt-16 sm:mt-24">
         <h2 id="types-h" className="text-[28px] font-bold leading-tight tracking-tight sm:text-4xl">
-          Хэнд гомдол гаргах вэ?
+          Ямар асуудлаар бичүүлж болох вэ?
         </h2>
-        <ul className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {DOOR_TYPES.none.filter((t) => t !== "other").map((t) => (
-            <li key={t} className="card p-4">
-              <p className="font-bold text-ink">{COMPLAINT_TYPE_LABEL[t]}</p>
-              <p className="mt-1 text-[14px] leading-relaxed text-muted">{COMPLAINT_TYPE_HINT[t]}</p>
+        <p className="mt-3 max-w-2xl text-[16px] leading-relaxed text-text">Хүн, компани, байгууллагатай гарсан ямар ч маргаан. Жагсаалтад байхгүй бол өөрийн үгээр бичээрэй.</p>
+        <ul className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {problemGroups("none").map((g) => (
+            <li key={g.title} className="card p-4">
+              <p className="font-bold text-ink">{g.title}</p>
+              <p className="mt-1 text-[14px] leading-relaxed text-muted">{g.options.map((o) => o.label).join(" · ")}</p>
             </li>
           ))}
         </ul>
+        <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-text">
+          {OTHER_PAPERS}
+          {draftConfig().enabled && (
+            <>
+              {" "}
+              Тэдгээрийг{" "}
+              <Link href="/geree-bichuuleh" className="link">
+                «Гэрээ, бичиг бичүүлэх»
+              </Link>{" "}
+              хэсэгт бичүүлээрэй.
+            </>
+          )}
+        </p>
         {margaanEnabled && (
           <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-text">
             Орон сууц, машин, газар худалдан авсан эсвэл бичгээр гэрээ байгуулсан бол гэрээгээ оруулж эхлээрэй —{" "}

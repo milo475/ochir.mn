@@ -40,13 +40,17 @@ export async function POST(req: Request) {
   };
   const amount = field("amount").replace(/төгрөг|₮|[\s  ,.]/giu, "");
   const ctx = checkContextZ.safeParse({
+    kind: field("kind"),
     party: field("party"),
     partyKind: ["org", "person"].includes(field("partyKind")) ? field("partyKind") : "",
     side: field("side"),
     amountMnt: /^\d{1,13}$/.test(amount) ? Number(amount) : null,
     worry: field("worry"),
   });
-  if (!ctx.success) return json({ error: "Асуултын хариу хэт урт байна — товчлоод дахин илгээнэ үү" }, 400);
+  if (!ctx.success) {
+    const kind = ctx.error.issues.find((i) => i.path[0] === "kind" && i.code === "custom");
+    return json({ error: kind?.message ?? "Асуултын хариу хэт урт байна — товчлоод дахин илгээнэ үү" }, 400);
+  }
   const up = await parseUpload(form);
   if (!up.ok) return json({ error: up.error }, up.status);
 

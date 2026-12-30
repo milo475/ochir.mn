@@ -1,7 +1,7 @@
 import "server-only";
 import { notifyText } from "@/lib/notify";
 import { SITE_URL } from "@/lib/site";
-import { lawChooser, moreLaws } from "@/lib/laws/choose";
+import { PICK_MODEL, lawChooser, moreLaws } from "@/lib/laws/choose";
 import { getLibrary } from "@/lib/laws/deps";
 import { anthropicAi, anthropicClient, fakeAi, jsonCaller, type GereeAi } from "@/lib/geree/ai";
 import { gereeConfig } from "@/lib/geree/config";
@@ -78,7 +78,7 @@ export function getDeps(): GereeDeps {
     checklists: CHECKLISTS,
     relevant: RELEVANT_ARTICLES,
     ...(c.ai !== "fake" && c.anthropicKey
-      ? { more: { choose: moreLaws(lawChooser(jsonCaller(anthropicClient(c.anthropicKey), c.model)), getLibrary), articles: (ids: string[]) => getLibrary().articles(ids) } }
+      ? { more: { choose: moreLaws(lawChooser(jsonCaller(anthropicClient(c.anthropicKey), c.model)), getLibrary, lawChooser(jsonCaller(anthropicClient(c.anthropicKey), PICK_MODEL))), articles: (ids: string[]) => getLibrary().articles(ids) } }
       : {}),
     configured: (c.ai === "fake" || !!c.anthropicKey) && (c.wire === "fake" || !!c.wireKey),
     fetchHtml: c.store === "memory" ? undefined : fetchLegalinfo,

@@ -3,6 +3,7 @@ import { numbersIn } from "@/lib/gomdol/verify";
 import { COMPLAINT_TYPES, DEMANDS, DEMANDS_FOR, DOOR_TYPES, DOORS, type ComplaintType, type Demand } from "@/lib/gomdol/types";
 import { UB_DISTRICTS } from "@/lib/gomdol/v2/courts";
 import { parseMoney } from "@/lib/gomdol/v2/money";
+import { cleanName, nameError } from "@/lib/pick";
 import { CONTRACT_QUESTIONS, LIMITS_V2, QUESTIONS, UNKNOWN, YES_NO, evidenceFor, visibleQuestions, type Question } from "@/lib/gomdol/v2/questions";
 
 /**
@@ -49,6 +50,8 @@ export const complaintInputV2Z = z
     v: z.literal(2),
     type: z.enum(COMPLAINT_TYPES),
     door: z.enum(DOORS).default("none"),
+    /** Асуудлын нэр: жагсаалтаас сонгосон эсвэл өөрийнх нь бичсэн */
+    name: z.string().max(1000).default("").transform(cleanName),
     party: z.object({
       name: text(200).pipe(z.string().min(2)),
       kind: z.enum(["org", "person"]),
@@ -68,6 +71,8 @@ export const complaintInputV2Z = z
     followUps: z.array(z.object({ q: text(300).pipe(z.string().min(1)), a: text(1000) })).max(5).default([]),
   })
   .superRefine((v, ctx) => {
+    const bad = nameError(v.name);
+    if (bad) ctx.addIssue({ code: "custom", path: ["name"], message: bad });
     if (!DOOR_TYPES[v.door].includes(v.type)) {
       ctx.addIssue({ code: "custom", path: ["type"], message: "door" });
       return;
@@ -88,17 +93,17 @@ export const complaintInputV2Z = z
     if (ids.includes("other") && !v.demandOther) ctx.addIssue({ code: "custom", path: ["demandOther"], message: "empty" });
     if (v.evidence.some((e) => !evidenceFor(v.type, v.door).includes(e))) ctx.addIssue({ code: "custom", path: ["evidence"], message: "list" });
   })
-  .transform((v) => {
+  .transform(({ name, ...v }) => {
     const answers: Record<string, string> = {};
     for (const qn of visibleQuestions(v.type, v.answers, v.door)) {
       const raw = v.answers[qn.id] ?? "";
       const n = clean(raw) ? normalizeAnswer(qn, raw) : null;
       if (n !== null) answers[qn.id] = n;
     }
-    return { ...v, answers, evidence: [...new Set(v.evidence)] };
+    return { ...v, ...(name ? { name } : {}), answers, evidence: [...new Set(v.evidence)] };
   });
 
-export type ComplaintInputV2 = z.output<typeof complaintInputV2Z>;
+export type ComplaintInputV2 = Omit<z.output<typeof complaintInputV2Z>, "name"> & { name?: string };
 export type ComplaintInputV2Raw = z.input<typeof complaintInputV2Z>;
 
 const STEP_ERROR: Record<string, string> = {
@@ -121,6 +126,7 @@ export function inputErrorV2(e: z.ZodError, type?: ComplaintType): string {
     const what = qn ? `«${qn.label}»` : "Асуулт";
     return issue?.message === "format" ? `${what} — хариултын хэлбэр буруу байна` : `${what} асуултад хариулна уу`;
   }
+  if (step === "name" && issue?.code === "custom") return issue.message;
   return STEP_ERROR[step ?? ""] ?? "Маягтаа шалгаад дахин илгээнэ үү";
 }
 
@@ -130,6 +136,7 @@ export function inputErrorV2(e: z.ZodError, type?: ComplaintType): string {
  */
 export function allowedNumbers(input: ComplaintInputV2): Set<string> {
   const parts = [
+    input.name ?? "",
     input.party.name,
     input.party.address,
     input.party.regNo,

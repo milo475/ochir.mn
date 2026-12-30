@@ -70,13 +70,14 @@ export default async function MyDocsPage({ searchParams }: { searchParams: Promi
           <AccountDocs email={signedIn.email} docs={signedIn.docs} />
         ) : (
           <>
+            <MyDocs />
             {open && (
               <section id="nevtreh" className="card scroll-mt-20 p-5 sm:p-8" aria-labelledby="login-h">
                 <h2 id="login-h" className="text-xl font-bold">
-                  Нэвтрэх
+                  Бичгээ удаан хадгалах уу?
                 </h2>
                 <p className="mb-5 mt-2 text-[15px] leading-relaxed">
-                  Нэвтэрвэл бичгүүд, AI-тай ярьсан яриа тань өөрөө устгах хүртэл бүртгэлд тань үлдэж, өөр утас, компьютерээс ч нээгдэнэ. Заавал биш.
+                  Заавал биш. Google-ээр нэвтэрвэл бичгүүд, AI-тай ярьсан яриа тань өөрөө устгах хүртэл үлдэж, өөр утас, компьютерээс ч нээгдэнэ.
                 </p>
                 <GoogleLogin to="/minii-bichig" />
                 <p className="mt-4 text-[13px] leading-relaxed text-muted">
@@ -87,7 +88,6 @@ export default async function MyDocsPage({ searchParams }: { searchParams: Promi
                 </p>
               </section>
             )}
-            <MyDocs />
           </>
         )}
       </div>

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { contractDef } from "@/lib/bichuuleh/registry";
 import { DRAFT_TYPES, type Answers, type DraftInput, type DraftQuestion, type DraftType } from "@/lib/bichuuleh/types";
 import { parseMoney } from "@/lib/gomdol/v2/money";
+import { PRIVATE, cleanName, nameError } from "@/lib/pick";
 
 /** Маягт, сервер хоёулаа энэ дүрмээр шалгана. Хувийн мэдээлэл (Details) энд орохгүй */
 
@@ -75,8 +76,6 @@ export function answerError(q: DraftQuestion, raw: string | undefined): string |
   return q.stop && v === q.stop.is ? q.stop.message : null;
 }
 
-/** Регистр (УБ90010112), утас, данс (9–12 орон), и-мэйл — серверт, AI-д явуулах ёсгүй */
-const PRIVATE = [/(?<![\p{L}\p{N}])[А-ЯЁӨҮ]{2}\s?\d{8}(?!\d)/iu, /(?<!\d)[5-9]\d{3}[\s-]?\d{4}(?![\d\s]*(?:төг|₮))(?!\d)/iu, /(?<!\d)\d{9,12}(?!\d)(?!\s*(?:төг|₮))/iu, /\S+@\S+\.\S+/u];
 export const situationError = (s: string, type: DraftType): string | null =>
   s.length > situationMax(type)
     ? `Тайлбараа ${situationMax(type)} тэмдэгтэд багтаагаарай.`
@@ -85,12 +84,6 @@ export const situationError = (s: string, type: DraftType): string | null =>
       : PRIVATE.some((r) => r.test(s))
       ? "Энд регистр, утас, данс, и-мэйлгүйгээр бичээрэй. Нэр, хаяг, утас, дансаа гэрээ бэлэн болсны дараа өөрийн төхөөрөмж дээр бөглөнө."
       : null;
-
-/** «Өөр гэрээ, бичиг»-ийн нэр. Хоосон байж болно */
-export const NAME_MAX = 120;
-export const cleanName = (s: string): string => s.replace(/\s+/g, " ").trim();
-export const nameError = (s: string): string | null =>
-  cleanName(s).length > NAME_MAX ? `Нэрийг ${NAME_MAX} тэмдэгтэд багтаагаарай. Дэлгэрэнгүйг дараагийн алхамд бичнэ.` : PRIVATE.some((r) => r.test(s)) ? "Энд регистр, утас, данс, и-мэйл бичихгүй. Зөвхөн бичгийн нэрийг бичээрэй." : null;
 
 export const draftInputZ = z
   .object({

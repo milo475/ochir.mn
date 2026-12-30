@@ -8,6 +8,7 @@ import { tg } from "@/data/prices";
 import { gomdolConfig } from "@/lib/gomdol/config";
 import { getGomdolDeps } from "@/lib/gomdol/deps";
 import { gomdolOpen } from "@/lib/gomdol/service";
+import { papersOpen } from "@/lib/bichuuleh/open";
 import { passOffer } from "@/lib/pass/offer";
 import { complaintTypeParam, type TypeQuery } from "@/lib/home/type-param";
 
@@ -15,7 +16,7 @@ export const dynamic = "force-dynamic";
 
 export default async function GomdolFormPage({ searchParams }: { searchParams: TypeQuery }) {
   const d = getGomdolDeps();
-  const [{ open }, offer] = await Promise.all([gomdolOpen(d), passOffer()]);
+  const [{ open }, offer, papers] = await Promise.all([gomdolOpen(d), passOffer(), papersOpen()]);
   const type = complaintTypeParam((await searchParams).type, "none");
   return (
     <div className="mx-auto max-w-3xl space-y-8">
@@ -36,7 +37,7 @@ export default async function GomdolFormPage({ searchParams }: { searchParams: T
       {open && <PassHint offer={offer} />}
       {open ? (
         <div className="card p-5 sm:p-8">
-          {d.v2 ? <Wizard priceMnt={d.priceMnt} preset={type} inPass={offer.left > 0} /> : <ComplaintForm priceMnt={d.priceMnt} inPass={offer.left > 0} />}
+          {d.v2 ? <Wizard priceMnt={d.priceMnt} preset={type} papers={papers} inPass={offer.left > 0} /> : <ComplaintForm priceMnt={d.priceMnt} inPass={offer.left > 0} />}
         </div>
       ) : (
         <div className="card p-5 sm:p-8" role="status">

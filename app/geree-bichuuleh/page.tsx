@@ -8,7 +8,7 @@ import { draftConfig } from "@/lib/bichuuleh/config";
 import { getDraftDeps } from "@/lib/bichuuleh/deps";
 import { draftOpen, freeOpen } from "@/lib/bichuuleh/service";
 import { passOffer } from "@/lib/pass/offer";
-import { draftTypeParam, type TypeQuery } from "@/lib/home/type-param";
+import { draftTypeParam, freeParam, type TypeQuery } from "@/lib/home/type-param";
 
 export const dynamic = "force-dynamic";
 
@@ -39,7 +39,8 @@ export default async function DraftFormPage({ searchParams }: { searchParams: Ty
     );
   }
   const free = await freeOpen(d);
-  const asked = draftTypeParam((await searchParams).type);
+  const query = await searchParams;
+  const asked = draftTypeParam(query.type);
   const type = asked === "free" && !free ? null : asked;
   const offer = await passOffer();
   return (
@@ -56,7 +57,7 @@ export default async function DraftFormPage({ searchParams }: { searchParams: Ty
       />
       <PassHint offer={offer} />
       <div className="card p-5 sm:p-8">
-        <DraftWizard mode="create" priceMnt={d.priceMnt} preset={type} free={free} inPass={offer.left > 0} />
+        <DraftWizard mode="create" priceMnt={d.priceMnt} preset={type} paper={type === "free" ? freeParam(query) : null} free={free} inPass={offer.left > 0} />
       </div>
     </div>
   );

@@ -125,8 +125,8 @@ function storeFor(prisma: PrismaClient): GomdolStore {
       return rows.map(toRecord);
     },
     async listByAccount(accountId, limit) {
-      const rows = await prisma.complaint.findMany({ where: { accountId, status: { notIn: ["EXPIRED", "DELETED"] } }, orderBy: { createdAt: "desc" }, take: limit, omit: { input: true, pendingInput: true, result: true, transcript: true } });
-      return rows.map((r) => toRecord({ ...r, input: null, pendingInput: null, result: null, transcript: null } as Complaint));
+      const rows = await prisma.complaint.findMany({ where: { accountId, status: { notIn: ["EXPIRED", "DELETED"] } }, orderBy: { createdAt: "desc" }, take: limit, omit: { pendingInput: true, result: true, transcript: true } });
+      return rows.map((r) => toRecord({ ...r, pendingInput: null, result: null, transcript: null } as Complaint));
     },
     async listRecent(limit) {
       const rows = await prisma.complaint.findMany({ orderBy: { createdAt: "desc" }, take: limit, omit: { input: true, pendingInput: true, result: true, transcript: true } });

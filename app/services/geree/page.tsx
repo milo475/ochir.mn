@@ -10,6 +10,7 @@ import { SAMPLE_REPORT } from "@/components/geree/landing/sample";
 import { tg } from "@/data/prices";
 import { tierLabels } from "@/lib/geree/price";
 import { gereeConfig } from "@/lib/geree/config";
+import { CHECK_CARDS, CHECK_GROUPS } from "@/lib/geree/options";
 import { clauseConfig } from "@/lib/zaalt/config";
 
 const title = "Гэрээ шалгах";
@@ -30,6 +31,7 @@ const STEPS = [
 ];
 
 const TRUST = [
+  { t: "Бүх хуулиас хайна", d: "AI гэрээг тань уншаад, мөрдөгдөж байгаа бүх хуулиас тухайн гэрээнд хамаарах заалтыг хайж олно." },
   { t: "Гэрээний ишлэл бүрийг тулгана", d: "Тайлангийн «Гэрээнд» хэсгийн үг бүрийг таны гэрээний уншсан тексттэй програм тулгадаг. Олдоогүй ишлэлтэй зүйл тайланд орохгүй." },
   { t: "Хуулийн текстийг AI бичдэггүй", d: "Хуулийн заалтыг legalinfo.mn-ийн албан ёсны текстээс шууд харуулна. AI аль заалт гэдгийг л заадаг — тэр нь ч заалтын үгтэй таарч байж тайланд орно." },
   { t: "Хууль, зөвлөмж хоёрыг ялгана", d: "Хуулийн үндэслэлтэйг «Хуульд заасан», бусдыг «Зөвлөмж» гэж тусад нь тэмдэглэнэ." },
@@ -41,7 +43,6 @@ const NOT_DO = [
   "Нөгөө талын найдвартай байдал, байр, газар, машины өмчлөлийг шалгахгүй.",
   "Бичиг баримт, тамга, гарын үсэг жинхэнэ эсэхийг шалгахгүй.",
   "Одоогоор зөвхөн монгол хэлээрх гэрээ шалгана.",
-  "Иргэний хууль, Хөдөлмөрийн тухай, Хэрэглэгчийн эрхийг хамгаалах тухай, Даатгалын тухай, Харилцаа холбооны тухай хууль, Засгийн газрын 2026 оны 406 дугаар тогтоолоос өөр хууль ишлэхгүй.",
 ];
 
 export default function GereeServicePage() {
@@ -91,6 +92,21 @@ export default function GereeServicePage() {
             </li>
           ))}
         </ol>
+      </section>
+
+      <section aria-labelledby="kinds-h" className="container-page mt-16 sm:mt-24">
+        <h2 id="kinds-h" className="text-[28px] font-bold leading-tight tracking-tight sm:text-4xl">
+          Ямар гэрээ шалгуулж болох вэ?
+        </h2>
+        <p className="mt-3 max-w-2xl text-[16px] leading-relaxed text-text">Монгол хэлээрх ямар ч гэрээ. Жагсаалтад байхгүй бол нэрийг нь өөрөө бичээрэй.</p>
+        <ul className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {[{ title: "Түгээмэл", options: CHECK_CARDS }, ...CHECK_GROUPS].map((g) => (
+            <li key={g.title} className="card p-4">
+              <p className="font-bold text-ink">{g.title}</p>
+              <p className="mt-1 text-[14px] leading-relaxed text-muted">{g.options.map((o) => o.label).join(" · ")}</p>
+            </li>
+          ))}
+        </ul>
       </section>
 
       <section id="sample" aria-labelledby="sample-h" className="container-page mt-16 scroll-mt-24 sm:mt-24">

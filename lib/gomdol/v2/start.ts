@@ -3,14 +3,16 @@ import { evidenceFor } from "@/lib/gomdol/v2/questions";
 
 interface Typed {
   type: ComplaintType | null;
+  /** Асуудлын нэр: жагсаалтаас сонгосон эсвэл өөрийнх нь бичсэн */
+  name?: string;
   demands: Demand[];
   evidence: string[];
 }
 
 /** Төрөл солих: тухайн төрөлд байхгүй шаардлага, баримтыг хасна; бичсэн хариулт хэвээр */
-export function withType<T extends Typed>(s: T, type: ComplaintType, door: Door): T {
+export function withType<T extends Typed>(s: T, type: ComplaintType, door: Door, name?: string): T {
   const known = evidenceFor(type, door);
-  return { ...s, type, demands: s.demands.filter((d) => DEMANDS_FOR[type].includes(d)), evidence: s.evidence.filter((e) => known.includes(e)) };
+  return { ...s, type, name, demands: s.demands.filter((d) => DEMANDS_FOR[type].includes(d)), evidence: s.evidence.filter((e) => known.includes(e)) };
 }
 
 /**

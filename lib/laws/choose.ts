@@ -10,6 +10,9 @@ import type { Library, LibraryLaw } from "@/lib/laws/library";
  * зүйлийн гарчгаар нь зүйлсийг. AI зөвхөн нэр, дугаар сонгоно; текст нь үргэлж сангаас.
  */
 
+/** Хууль, зүйлийн нэрээр сонгоно: ~370 хуулийн нэр, хэдэн зуун гарчиг асуулт бүрд очдог тул хямд загвар */
+export const PICK_MODEL = "claude-haiku-5-5";
+
 const MAX_LAWS = 8;
 const MAX_ARTICLES = 45;
 /** Нэг дуудлагад өгөх хуулийн текстийн дээд хэмжээ (тэмдэгт) */
@@ -168,7 +171,7 @@ export function withinSize(articles: LawArticleData[], max: { count: number; cha
  * `always` — бичгийн төрөлдөө үргэлж хэрэгтэй зүйлс (санд байхгүйг нь алгасна); сонгосон гол зүйлсийн дараа. Буцаах зүйлс бүгд өнөөдөр
  * мөрдөгдөж байгаа.
  */
-export async function chooseArticles(o: { chooser: LawChooser; library: Library; matter: string; always?: string[]; signal?: AbortSignal }): Promise<{ articles: LawArticleData[]; usage: Usage }> {
+export async function chooseArticles(o: { chooser: LawChooser; library: Library; matter: string; always?: string[]; /** Аль хэдийн байгаа, эсвэл хамаарахгүй зүйлс: багтаамж эзлэхгүй */ skip?: (id: string) => boolean; max?: { count: number; chars: number }; signal?: AbortSignal }): Promise<{ articles: LawArticleData[]; usage: Usage }> {
   const all = await o.library.laws();
   const first = await o.chooser.laws({ matter: o.matter, laws: all, signal: o.signal });
   const by = new Map(all.map((l) => [l.code as string, l]));
@@ -183,8 +186,8 @@ export async function chooseArticles(o: { chooser: LawChooser; library: Library;
     picked = second.ids.filter((id) => known.has(id)).slice(0, MAX_ARTICLES);
   }
   const main = withBasics(picked);
-  const ids = [...new Set([...main.slice(0, FIRST), ...(o.always ?? []), ...main])];
-  return { articles: withinSize(trimCompetence(await o.library.articles(ids)), { count: ids.length, chars: MAX_CHARS }), usage };
+  const ids = [...new Set([...main.slice(0, FIRST), ...(o.always ?? []), ...main])].filter((id) => !o.skip?.(id));
+  return { articles: withinSize(trimCompetence(await o.library.articles(ids)), o.max ?? { count: ids.length, chars: MAX_CHARS }), usage };
 }
 
 /** Локал, тестийн хуурамч сонголт: эхний хоёр хуулийн эхний зүйлс */
@@ -194,22 +197,33 @@ export const fakeChooser = (): LawChooser => ({
 });
 
 /**
- * Гэрээ шалгах, гомдлын «Бусад» төрөлд: тогтсон зүйлс дээр бүх хуулиас асуудалд нь таарсныг нэмнэ. Сонгож чадаагүй нь
+ * Гэрээ шалгах, гомдолд: тогтсон зүйлс дээр мөрдөгдөж байгаа бүх хуулиас тухайн асуудалд таарсныг нэмнэ. Сонгож чадаагүй нь
  * үйлчилгээг зогсоохгүй — тэр үед зөвхөн тогтсон зүйлсээр ажиллана.
+ *  - `main` — тогтсон зүйлс нь сэдвийг хамардаггүй («Бусад»): сайн загвараар, бүтэн багтаамжтай сонгоно;
+ *  - бусад төрөлд үндсэн хууль нь аль хэдийн байгаа тул хямд загвараар (`quick`) цөөн зүйл нэмнэ.
  */
-export type MoreLaws = (matter: string, signal?: AbortSignal) => Promise<{ articles: LawArticleData[]; usage: Usage }>;
+export type MoreLaws = (matter: string, o?: { main?: boolean; skip?: (id: string) => boolean; signal?: AbortSignal }) => Promise<{ articles: LawArticleData[]; usage: Usage }>;
 const MATTER_MAX = 20_000;
+const EXTRA = { count: 20, chars: 50_000 };
 
 export const moreLaws =
-  (chooser: LawChooser, library: () => Library): MoreLaws =>
-  async (matter, signal) => {
+  (chooser: LawChooser, library: () => Library, quick: LawChooser = chooser): MoreLaws =>
+  async (matter, { main = false, skip, signal } = {}) => {
     try {
-      return await chooseArticles({ chooser, library: library(), matter: matter.slice(0, MATTER_MAX), signal });
+      return await chooseArticles({ chooser: main ? chooser : quick, library: library(), matter: matter.slice(0, MATTER_MAX), skip, ...(main ? {} : { max: EXTRA }), signal });
     } catch (e) {
       if (signal?.aborted) throw e;
       console.warn("[laws] choose", e instanceof Error ? e.name : "error");
       return { articles: [], usage: spentOf(e) };
     }
   };
+/**
+ * Тогтсон зүйлс дээр нэмэхгүй зүйл: аль хэдийн байгаа нь, мөн хөдөлмөрийн харилцаанд Иргэний хууль — хөөн хэлэлцэх хугацаа, алданги нь
+ * өөр тул Хөдөлмөрийн хуулийнхтай холилдвол буруу хугацаа хэлнэ.
+ */
+export const notNeeded = (type: string, base: LawArticleData[]): ((id: string) => boolean) => {
+  const have = new Set(base.map((a) => a.id));
+  return (id) => have.has(id) || (type === "employment" && id.startsWith("IH-"));
+};
 /** Давхардуулахгүйгээр нэмнэ */
 export const withMore = (base: LawArticleData[], more: LawArticleData[]): LawArticleData[] => [...base, ...more.filter((a) => !base.some((b) => b.id === a.id))];

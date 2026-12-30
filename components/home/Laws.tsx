@@ -35,7 +35,7 @@ export function Laws() {
         ))}
       </ul>
       <p className="mt-6 border-t border-surface/20 pt-5 text-[15px] leading-relaxed text-surface/75">
-        AI чат болон «Өөр гэрээ, бичиг» нь эдгээрээс гадна legalinfo.mn дээрх мөрдөгдөж байгаа бүх хуулиас хайна.
+        AI чат, гэрээ шалгах, гомдол бичих, «Өөр гэрээ, бичиг» бүгд эдгээрээс гадна legalinfo.mn дээрх мөрдөгдөж байгаа бүх хуулиас хайна.
       </p>
     </>
   );

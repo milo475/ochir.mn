@@ -101,7 +101,7 @@ export function memoryGomdolStore(clock: () => Date = () => new Date()): GomdolS
         .filter((c) => c.accountId === accountId && c.status !== "EXPIRED" && c.status !== "DELETED")
         .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
         .slice(0, limit)
-        .map((c) => ({ ...copy(c), input: null, pendingInput: null, result: null, transcript: null }));
+        .map((c) => ({ ...copy(c), pendingInput: null, result: null, transcript: null }));
     },
     async listRecent(limit) {
       return [...rows.values()]

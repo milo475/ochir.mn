@@ -22,9 +22,14 @@ export function withDraftType(s: WizardState, type: DraftType): WizardState {
 }
 
 /** Маягт нээгдэхэд хаанаас эхлэх: хөтөчид үлдсэн ноорог (`draft`), нүүрнээс сонгосон төрөл (`preset`). null — эхнээс нь */
-export function startDraft(o: { draft: { step: number; state: WizardState } | null; preset: DraftType | null; base: WizardState }): { state: WizardState; step: number; restored: boolean } | null {
+export function startDraft(o: { draft: { step: number; state: WizardState } | null; preset: DraftType | null; base: WizardState; /** Бичгийн төрөл, нэр нь аль хэдийн мэдэгдэж байгаа */ paper?: { doc: string; name: string } | null }): { state: WizardState; step: number; restored: boolean } | null {
   const { preset, base } = o;
-  const { draft } = o;
+  const { draft, paper } = o;
+  if (preset === "free" && paper) {
+    const x = withDraftType(draft?.state ?? base, "free");
+    // Төрөл нь тодорхой тул «ямар бичиг» гэж дахин асуухгүй, шууд ярих алхам
+    return { state: { ...x, answers: { doc: paper.doc }, name: paper.name || undefined }, step: 2, restored: written({ answers: {}, situation: x.situation }) };
+  }
   // «Өөр гэрээ, бичиг»: аль бичиг болохыг эхний алхмын жагсаалтаас сонгоно, эсвэл өөрөө нэрлэнэ
   const first = preset === "free" ? 0 : 1;
   if (!draft) return preset ? { state: withDraftType(base, preset), step: first, restored: false } : null;

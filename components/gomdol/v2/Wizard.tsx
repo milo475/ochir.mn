@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { COMPLAINT_TYPE_HINT, COMPLAINT_TYPE_LABEL, DEMANDS_FOR, demandLabel, type ComplaintType, type Demand, type Door } from "@/lib/gomdol/types";
+import { COMPLAINT_TYPE_LABEL, DEMANDS_FOR, demandLabel, type ComplaintType, type Demand, type Door } from "@/lib/gomdol/types";
 import { UB_DISTRICTS, type District } from "@/lib/gomdol/v2/courts";
 import { EMPTY_ME, type Me } from "@/lib/gomdol/v2/docs";
 import { MONEY_DEMANDS, complaintInputV2Z, normalizeAnswer, parseMoney, type ComplaintInputV2, type ComplaintInputV2Raw } from "@/lib/gomdol/v2/input";
@@ -10,10 +10,11 @@ import { preSummary } from "@/lib/gomdol/v2/presummary";
 import { clearWizard, loadMe, readWizard, saveMe, saveWizard, wizardKey } from "@/lib/gomdol/v2/local";
 import { LIMITS_V2, UNKNOWN, YES_NO, evidenceFor, type Question } from "@/lib/gomdol/v2/questions";
 import { startWizard, withType } from "@/lib/gomdol/v2/start";
-import { needsContract, typeChoices, wizardProgress, wizardSteps, type Step, type StepsInput } from "@/lib/gomdol/v2/steps";
+import { needsContract, wizardProgress, wizardSteps, type Step, type StepsInput } from "@/lib/gomdol/v2/steps";
 import { PayNote } from "../../PayNote";
 import { PagePicker, appendPages, pageTotal, type PageItem } from "../../geree/PagePicker";
 import { PreSummaryCard } from "./PreSummaryCard";
+import { ProblemPicker } from "./ProblemPicker";
 import { trackStart, trackSubmitted, useFormSteps } from "@/components/stats/track";
 import { saveComplaint } from "../storage";
 
@@ -24,6 +25,8 @@ import { saveComplaint } from "../storage";
 
 interface WizardState {
   type: ComplaintType | null;
+  /** Асуудлын нэр: жагсаалтаас сонгосон эсвэл өөрийнх нь бичсэн */
+  name?: string;
   party: { name: string; kind: "org" | "person"; district: District | ""; address: string; regNo: string; phone: string };
   answers: Record<string, string>;
   evidence: string[];
@@ -55,6 +58,7 @@ const moneyText = (s: string) => {
 function fromInput(i: ComplaintInputV2): WizardState {
   return {
     type: i.type,
+    ...(i.name ? { name: i.name } : {}),
     party: { ...i.party },
     answers: { ...i.answers },
     evidence: [...i.evidence],
@@ -71,6 +75,7 @@ function toRaw(s: WizardState, door: Door, followUps: { q: string; a: string }[]
     v: 2,
     type: s.type ?? "other",
     door,
+    ...(s.name ? { name: s.name } : {}),
     party: { ...s.party, district: (s.party.district || "other") as District },
     answers: s.answers,
     evidence: s.evidence,
@@ -87,7 +92,7 @@ function stepError(step: Step, s: WizardState, pages = 0): string | null {
     case "contract":
       return pages > 0 ? null : "Гэрээнийхээ хуудсыг (зураг эсвэл PDF) оруулаад үргэлжлүүлээрэй.";
     case "type":
-      return s.type ? null : "Асуудлынхаа төрлийг сонгоорой.";
+      return s.type ? null : "Асуудлаа сонгоорой, эсвэл өөрөө бичээрэй.";
     case "party":
       if (s.party.name.trim().length < 2) return "Хэнтэй маргаантай байгаагаа (нэр) бичээрэй.";
       if (!s.party.district) return "Хаана байрладгийг сонгоорой.";
@@ -131,6 +136,7 @@ export function Wizard({
   type = null,
   preset = null,
   inPass = false,
+  papers = false,
   token,
   initial,
   followUps,
@@ -139,6 +145,8 @@ export function Wizard({
   priceMnt: number;
   /** Багцад нь бичиг үлдсэн: төлөх, ашиглах сонголт дараагийн хуудсанд */
   inPass?: boolean;
+  /** Дурын бичиг бичүүлэх хэсэг нээлттэй: төр, цагдаа, гэр бүлийн асуудлыг тийш дагуулна */
+  papers?: boolean;
   /** «signed» — гэрээ хийсэн хаалга (/margaan): гэрээ оруулах алхамтай, multipart илгээлт */
   door?: Door;
   mode?: "create" | "revise";
@@ -242,8 +250,8 @@ export function Wizard({
     trackStart(door === "signed" ? "margaan" : "gomdol", t);
   };
   /** Төрлөө дармагц шууд дараагийн алхам — утсанд «Цааш» товч урт жагсаалтын доор харагдахгүй байсан */
-  const pickType = (t: ComplaintType) => {
-    setS((x) => withType(x, t, door));
+  const pickType = (t: ComplaintType, name?: string) => {
+    setS((x) => withType(x, t, door, name));
     hitStart(t);
     setError(null);
     setResume(null);
@@ -300,7 +308,7 @@ export function Wizard({
       if (!r.ok) throw new Error(res.error ?? "Уучлаарай, илгээж чадсангүй. Дахин оролдоно уу.");
       clearWizard(key);
       if (mode === "create" && res.id && res.token) {
-        const label = COMPLAINT_TYPE_LABEL[s.type!];
+        const label = s.name || COMPLAINT_TYPE_LABEL[s.type!];
         stat.finish();
         trackSubmitted(door === "signed" ? "/margaan" : "/gomdol", "/gomdol/*");
         saveComplaint({ id: res.id, token: res.token, type: door === "signed" ? `Гэрээ хийсэн · ${label}` : label, createdAt: new Date().toISOString() });
@@ -361,7 +369,7 @@ export function Wizard({
       <div>
         <div className="flex items-center justify-between text-[13px] font-semibold text-muted">
           <span>{s.type ? `${progress.at} / ${progress.total}` : "Асуудлаа сонгоод эхлээрэй"}</span>
-          {s.type && <span>{COMPLAINT_TYPE_LABEL[s.type]}</span>}
+          {s.type && <span className="min-w-0 truncate pl-4">{s.name || COMPLAINT_TYPE_LABEL[s.type]}</span>}
         </div>
         <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-line" aria-hidden>
           <div className="h-full rounded-full bg-ink transition-[width] duration-300" style={{ width: s.type ? `${(progress.at / progress.total) * 100}%` : "6%" }} />
@@ -383,22 +391,7 @@ export function Wizard({
           {step.key === "q" && step.q.help && <p className="mt-1.5 text-[14px] leading-relaxed text-muted">{step.q.help}</p>}
         </div>
 
-        {step.key === "type" && (
-          <div className="grid gap-2 sm:grid-cols-2">
-            {typeChoices(door).map((t) => (
-              <button
-                key={t}
-                type="button"
-                aria-pressed={s.type === t}
-                onClick={() => pickType(t)}
-                className={`rounded-xl border p-4 text-left transition-colors ${s.type === t ? "border-ink bg-ink text-surface" : "border-line bg-surface hover:border-ink"}`}
-              >
-                <span className="block text-[16px] font-semibold">{COMPLAINT_TYPE_LABEL[t]}</span>
-                <span className={`mt-0.5 block text-[13px] ${s.type === t ? "text-surface/80" : "text-muted"}`}>{COMPLAINT_TYPE_HINT[t]}</span>
-              </button>
-            ))}
-          </div>
-        )}
+        {step.key === "type" && <ProblemPicker door={door} type={s.type} name={s.name} papers={papers} onPick={pickType} />}
 
         {step.key === "party" && (
           <div className="space-y-4">

@@ -7,12 +7,11 @@ import { anthropicClient, jsonCaller } from "@/lib/geree/ai";
 import { gereeConfig } from "@/lib/geree/config";
 import { getDeps } from "@/lib/geree/deps";
 import { gereeOpen } from "@/lib/geree/service";
+import { PICK_MODEL } from "@/lib/laws/choose";
 import { getLibrary } from "@/lib/laws/deps";
 import { passStore } from "@/lib/pass/store-deps";
 import { getStats } from "@/lib/stats/deps";
 
-/** Хууль, зүйлийн нэрээр сонгоно: ~370 хуулийн нэр, хэдэн зуун гарчиг асуулт бүрд очдог тул хямд загвар */
-const PICK_MODEL = "claude-haiku-5-5";
 /** Мэндчилгээ, санд хууль нь байхгүй үеийн зөвлөмж: монголоор чөлөөтэй ярих чадвар, үнэ хоёрын дунд */
 const TALK_MODEL = "claude-sonnet-5-6";
 

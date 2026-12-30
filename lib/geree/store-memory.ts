@@ -117,7 +117,7 @@ export function memoryStore(clock: () => Date = () => new Date()): GereeStore {
         .filter((c) => c.accountId === accountId && c.status !== "EXPIRED" && c.status !== "DELETED")
         .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
         .slice(0, limit)
-        .map((c) => ({ ...copy(c), transcript: null, report: null, context: null }));
+        .map((c) => ({ ...copy(c), transcript: null, report: null }));
     },
     async listRecent(limit) {
       return [...checks.values()]

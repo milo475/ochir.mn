@@ -5,7 +5,9 @@ import { useEffect, useRef, useState } from "react";
 import { priceForPages, tierLabels, type Pricing } from "@/lib/geree/price";
 import { missingBeforePay } from "@/lib/geree/ready";
 import { CONTEXT_LIMITS, CONTRACT_SIDES } from "@/lib/geree/context";
-import { CONTRACT_TYPE_LABEL, CONTRACT_TYPES, type ContractType } from "@/lib/geree/types";
+import { CHECK_CARDS, CHECK_GROUPS, checkTypeOf } from "@/lib/geree/options";
+import { CONTRACT_TYPE_LABEL, type ContractType } from "@/lib/geree/types";
+import { OptionPicker } from "../pick/OptionPicker";
 import { PayNote } from "../PayNote";
 import { PagePicker, appendPages, pageTotal, type PageItem } from "./PagePicker";
 import { trackStart, trackSubmitted, useFormSteps } from "@/components/stats/track";
@@ -18,6 +20,10 @@ const priceText = (n: number) => `${String(n).replace(/\B(?=(\d{3})+(?!\d))/g, "
 /** /geree — төрөл сонгох → (GEREE_V2: 4 асуулт) → хуудас оруулах → зөвшөөрөл → төлөх */
 export function UploadForm({ pricing, ask = false, initialType = null, inPass = false }: { pricing: Pricing; ask?: boolean; initialType?: ContractType | null; /** Багцад нь бичиг үлдсэн */ inPass?: boolean }) {
   const [type, setType] = useState<ContractType | null>(initialType);
+  /** Жагсаалтаас сонгосон, эсвэл хүний өөрийнх нь бичсэн нэр; түгээмэл төрөл дарсан бол хоосон */
+  const [kind, setKind] = useState("");
+  const [picking, setPicking] = useState(!initialType);
+  const chosen = useRef<HTMLButtonElement>(null);
   /** Хэмжилт: гэрээний төрөл анх сонгоход «эхэлсэн» нэг удаа */
   const started = useRef(false);
   const hitStart = (t: ContractType) => {
@@ -51,6 +57,19 @@ export function UploadForm({ pricing, ask = false, initialType = null, inPass = 
   /** «Таны байдал» хэсэг төрлөө сонгосны дараа л гарна — дугаар алгасахгүй */
   const asking = ask && !!type;
 
+  const pick = (t: ContractType, name = "") => {
+    hitStart(t);
+    if (t !== type) setSide("");
+    setType(t);
+    setKind(name);
+    setPicking(false);
+    // Жагсаалт хаагдахад гарын удирдлага, дэлгэц уншигч байраа алдахгүй
+    requestAnimationFrame(() => {
+      chosen.current?.focus({ preventScroll: true });
+      chosen.current?.closest("section")?.scrollIntoView({ block: "start" });
+    });
+  };
+
   async function submit() {
     if (!ready || !type) return;
     setBusy(true);
@@ -58,6 +77,7 @@ export function UploadForm({ pricing, ask = false, initialType = null, inPass = 
     try {
       const form = new FormData();
       form.append("type", type);
+      form.append("kind", kind);
       form.append("consent", "1");
       if (ask) {
         form.append("party", party);
@@ -70,7 +90,7 @@ export function UploadForm({ pricing, ask = false, initialType = null, inPass = 
       const r = await fetch("/api/geree", { method: "POST", body: form });
       const body = (await r.json().catch(() => ({}))) as { id?: string; token?: string; error?: string; priceMnt?: number };
       if (!r.ok || !body.id || !body.token) throw new Error(body.error ?? "Уучлаарай, илгээж чадсангүй. Дахин оролдоно уу.");
-      saveCheck({ id: body.id, token: body.token, type: CONTRACT_TYPE_LABEL[type], createdAt: new Date().toISOString() });
+      saveCheck({ id: body.id, token: body.token, type: kind || CONTRACT_TYPE_LABEL[type], createdAt: new Date().toISOString() });
       steps.finish();
       trackSubmitted("/geree", "/geree/*");
       // Үнийг сервер тогтооно. Товчин дээрхээс өөр бол төлбөр рүү шууд оруулахгүй — шалгалтын хуудас бодит үнийг харуулна.
@@ -89,36 +109,40 @@ export function UploadForm({ pricing, ask = false, initialType = null, inPass = 
 
   return (
     <div className="space-y-8">
-      <fieldset>
-        <legend className="text-lg font-bold text-ink">1. Ямар гэрээ вэ?</legend>
-        <div className="mt-3 flex flex-wrap gap-2">
-          {CONTRACT_TYPES.map((t) => {
-            const on = type === t;
-            return (
-              <label
-                key={t}
-                className={`inline-flex min-h-[44px] cursor-pointer items-center rounded-full border px-4 text-[15px] font-semibold transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ink ${
-                  on ? "border-ink bg-ink text-surface" : "border-line bg-surface text-ink hover:border-ink"
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="type"
-                  value={t}
-                  className="sr-only"
-                  checked={on}
-                  onChange={() => {
-                    hitStart(t);
-                    setType(t);
-                    setSide("");
-                  }}
-                />
-                {CONTRACT_TYPE_LABEL[t]}
-              </label>
-            );
-          })}
-        </div>
-      </fieldset>
+      <section aria-labelledby="kind-h" className="scroll-mt-24">
+        <h2 id="kind-h" className="text-lg font-bold text-ink">
+          1. Ямар гэрээ вэ?
+        </h2>
+        {type && !picking ? (
+          <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-ink bg-bg px-4 py-3">
+            <p className="min-w-0 break-words text-[16px] font-semibold text-ink">{kind || CONTRACT_TYPE_LABEL[type]}</p>
+            <button ref={chosen} type="button" className="link min-h-[44px] shrink-0 text-[15px]" aria-label="Гэрээний төрлөө солих" onClick={() => setPicking(true)}>
+              Солих
+            </button>
+          </div>
+        ) : (
+          <div className="mt-3">
+            <OptionPicker
+              id="check-name"
+              intro="Ямар ч гэрээ шалгуулж болно. Нэрийг нь өөрөө бичээрэй, эсвэл доороос сонгоорой."
+              placeholder="Жишээ: машин түрээслэх гэрээ"
+              action="Сонгох"
+              ask="Ямар гэрээ болохыг бичээрэй."
+              hitsNote="Аль нь ч биш бол дээрх «Сонгох» товчийг дараарай. Таны бичсэн нэрээр шалгана."
+              noneNote="Жагсаалтад ийм гэрээ алга. Зүгээр ээ, «Сонгох» товчийг дараарай. AI гэрээг тань уншаад холбогдох хуулийг нь өөрөө олно."
+              cards={CHECK_CARDS}
+              cardsTitle="Түгээмэл"
+              groups={CHECK_GROUPS}
+              groupsTitle="Бүх гэрээ, сэдвээр"
+              chosenCard={kind ? null : type}
+              chosen={(o) => o.label === kind}
+              onCard={(k) => pick(k as ContractType)}
+              onOption={(o) => pick(o.type, o.label)}
+              onOwn={(name) => pick(checkTypeOf(name), name)}
+            />
+          </div>
+        )}
+      </section>
 
       {ask && type && (
         <fieldset className="space-y-4">

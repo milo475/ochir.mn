@@ -150,8 +150,9 @@ function storeFor(prisma: PrismaClient): GereeStore {
       return rows.map(toRecord);
     },
     async listByAccount(accountId, limit) {
-      const rows = await prisma.contractCheck.findMany({ where: { accountId, status: { notIn: ["EXPIRED", "DELETED"] } }, orderBy: { createdAt: "desc" }, take: limit, omit: { transcript: true, report: true, context: true } });
-      return rows.map((r) => toRecord({ ...r, transcript: null, report: null, context: null } as ContractCheck));
+      const rows = await prisma.contractCheck.findMany({ where: { accountId, status: { notIn: ["EXPIRED", "DELETED"] } }, orderBy: { createdAt: "desc" }, take: limit, omit: { transcript: true, report: true } });
+      // `context`-д гэрээний нэр бий: хүн жагсаалтаасаа таньж олно
+      return rows.map((r) => toRecord({ ...r, transcript: null, report: null } as ContractCheck));
     },
     async listRecent(limit) {
       const rows = await prisma.contractCheck.findMany({

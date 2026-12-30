@@ -4,10 +4,10 @@ import { getDraftDeps } from "@/lib/bichuuleh/deps";
 import { wipeDraft } from "@/lib/bichuuleh/service";
 import { getDeps } from "@/lib/geree/deps";
 import { wipeCheck } from "@/lib/geree/service";
-import { CONTRACT_TYPE_LABEL } from "@/lib/geree/types";
+import { checkLabel } from "@/lib/geree/context";
 import { getGomdolDeps } from "@/lib/gomdol/deps";
 import { wipeComplaint } from "@/lib/gomdol/service";
-import { COMPLAINT_TYPE_LABEL } from "@/lib/gomdol/types";
+import { complaintLabel } from "@/lib/gomdol/v2/options";
 import { SITE_URL } from "@/lib/site";
 import { getReviewDeps } from "@/lib/huulch/deps";
 import { wipeReview } from "@/lib/huulch/service";
@@ -48,11 +48,11 @@ export function getAccountDeps(): AccountDeps {
     store: accountStore(),
     now: () => new Date(),
     docs: {
-      geree: port(geree.store, (c) => CONTRACT_TYPE_LABEL[c.type], async (id) => {
+      geree: port(geree.store, checkLabel, async (id) => {
         await wipeCheck(geree, id);
         await wipeReview(getReviewDeps(), "geree", id);
       }),
-      gomdol: port(gomdol.store, (c) => COMPLAINT_TYPE_LABEL[c.type], async (id) => {
+      gomdol: port(gomdol.store, (c) => complaintLabel(c.type, c.input), async (id) => {
         await wipeComplaint(gomdol, id);
         await wipeReview(getReviewDeps(), "gomdol", id);
       }),

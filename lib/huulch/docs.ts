@@ -1,5 +1,6 @@
+import { checkLabel } from "@/lib/geree/context";
 import type { GereeStore } from "@/lib/geree/store";
-import { CONTRACT_TYPE_LABEL, type TranscriptPage, type VerifiedReport } from "@/lib/geree/types";
+import { type TranscriptPage, type VerifiedReport } from "@/lib/geree/types";
 import type { GomdolStore } from "@/lib/gomdol/store";
 import { isV2Input, isV2Result } from "@/lib/gomdol/types";
 import type { ComplaintInputV2 } from "@/lib/gomdol/v2/input";
@@ -17,7 +18,7 @@ export function lawyerDocs(geree: GereeStore, gomdol: GomdolStore) {
       if (kind === "geree") {
         const c = await geree.getById(refId);
         if (!c?.report || c.status !== "DONE" || c.refundedAt) return null;
-        return { kind, typeLabel: CONTRACT_TYPE_LABEL[c.type], report: c.report, transcript: c.transcript, pages: c.pageCount, date: c.doneAt ?? c.createdAt };
+        return { kind, typeLabel: checkLabel(c), report: c.report, transcript: c.transcript, pages: c.pageCount, date: c.doneAt ?? c.createdAt };
       }
       const c = await gomdol.getById(refId);
       if (!c?.result || !c.input || c.status !== "DONE" || c.refundedAt || !isV2Result(c.result) || !isV2Input(c.input)) return null;

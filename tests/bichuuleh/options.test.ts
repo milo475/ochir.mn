@@ -3,9 +3,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { TypePicker } from "@/components/bichuuleh/TypePicker";
 import { FREE_KINDS } from "@/lib/bichuuleh/free/kinds";
-import { CONTRACT_GROUPS, CONTRACT_OPTIONS, PAPER_OPTIONS, guessDoc, matches } from "@/lib/bichuuleh/free/options";
+import { CONTRACT_GROUPS, CONTRACT_OPTIONS, PAPER_OPTIONS, guessDoc } from "@/lib/bichuuleh/free/options";
 import { freeMatter, freeReviewTask, freeTask } from "@/lib/bichuuleh/free/prompts";
-import { draftInputZ, nameError } from "@/lib/bichuuleh/input";
+import { draftInputZ } from "@/lib/bichuuleh/input";
+import { matches, nameError } from "@/lib/pick";
 import { CONTRACTS } from "@/lib/bichuuleh/registry";
 import { startDraft, withDraftType, type WizardState } from "@/lib/bichuuleh/start";
 

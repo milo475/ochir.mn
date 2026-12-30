@@ -9,7 +9,7 @@ export function TestUpload() {
   const [type, setType] = useState<ContractType>("rental");
   const [items, setItems] = useState<PageItem[]>([]);
   const [text, setText] = useState("");
-  const [ctx, setCtx] = useState({ party: "", side: "", amount: "", worry: "" });
+  const [ctx, setCtx] = useState({ kind: "", party: "", side: "", amount: "", worry: "" });
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ url?: string; error?: string } | null>(null);
 
@@ -54,6 +54,7 @@ export function TestUpload() {
       <div className="grid gap-2 sm:grid-cols-2">
         {(
           [
+            ["kind", "Гэрээний нэр (заавал биш)"],
             ["party", "Хэнтэй (заавал биш)"],
             ["side", "Аль тал (ж: Түрээслэгч)"],
             ["amount", "Гэрээний дүн"],

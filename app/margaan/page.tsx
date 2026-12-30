@@ -6,6 +6,7 @@ import { PassHint } from "@/components/pass/PassHint";
 import { tg } from "@/data/prices";
 import { getGomdolDeps } from "@/lib/gomdol/deps";
 import { gomdolOpen } from "@/lib/gomdol/service";
+import { papersOpen } from "@/lib/bichuuleh/open";
 import { passOffer } from "@/lib/pass/offer";
 import { complaintTypeParam, type TypeQuery } from "@/lib/home/type-param";
 
@@ -14,7 +15,7 @@ export const dynamic = "force-dynamic";
 /** «Гэрээ хийсэн» хаалга (2-р шат): гэрээгээ оруулж асуултад хариулахад тайлан, шаардлага, нэхэмжлэл */
 export default async function MargaanPage({ searchParams }: { searchParams: TypeQuery }) {
   const d = getGomdolDeps();
-  const [{ open }, offer] = await Promise.all([gomdolOpen(d, "signed"), passOffer()]);
+  const [{ open }, offer, papers] = await Promise.all([gomdolOpen(d, "signed"), passOffer(), papersOpen()]);
   const price = d.signedPriceMnt ?? 25000;
   const type = complaintTypeParam((await searchParams).type, "signed");
   return (
@@ -32,7 +33,7 @@ export default async function MargaanPage({ searchParams }: { searchParams: Type
       {open && <PassHint offer={offer} />}
       {open ? (
         <div className="card p-5 sm:p-8">
-          <Wizard priceMnt={price} door="signed" preset={type} inPass={offer.left > 0} />
+          <Wizard priceMnt={price} door="signed" preset={type} papers={papers} inPass={offer.left > 0} />
         </div>
       ) : (
         <div className="card p-5 sm:p-8" role="status">

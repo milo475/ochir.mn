@@ -45,8 +45,9 @@ import {
   type Door,
 } from "@/lib/gomdol/types";
 import { applyConflictReview, conflictsAsFindings } from "@/lib/gomdol/v2/contract";
+import { complaintLabel } from "@/lib/gomdol/v2/options";
 import { writeTaskV2 } from "@/lib/gomdol/v2/prompts";
-import { withMore, type MoreLaws } from "@/lib/laws/choose";
+import { notNeeded, withMore, type MoreLaws } from "@/lib/laws/choose";
 import { diagnoseDraft } from "@/lib/gomdol/v2/diagnose";
 import { verifyDraft } from "@/lib/gomdol/verify";
 import { verifyDraftV2 } from "@/lib/gomdol/v2/verify";
@@ -208,7 +209,7 @@ function toView(c: ComplaintRecord): ComplaintView {
     orderNo: orderNo(c.id),
     door: c.door,
     type: c.type,
-    typeLabel: COMPLAINT_TYPE_LABEL[c.type],
+    typeLabel: complaintLabel(c.type, deleted ? null : c.input),
     status: c.status,
     priceMnt: c.priceMnt,
     revisionAvailable: canRevise(c),
@@ -612,8 +613,8 @@ export async function runJob(d: GomdolDeps, id: string): Promise<void> {
     if (stored.length < wanted.length) throw jobError("LawLibraryIncomplete");
     // Хүчингүй болсон, хараахан мөрдөгдөөгүй хэсгийг AI-д, гомдолд хуулийн заалт гэж өгөхгүй
     let articles = inForce(stored, d.now());
-    if (c.type === "other" && d.more && isV2Input(input)) {
-      const m = await d.more(writeTaskV2(input, todayUb(d.now())), signal);
+    if (d.more && isV2Input(input)) {
+      const m = await d.more(writeTaskV2(input, todayUb(d.now()), segments), { main: c.type === "other", skip: notNeeded(c.type, articles), signal });
       usage = addUsage(usage, m.usage);
       articles = withMore(articles, m.articles);
     }
