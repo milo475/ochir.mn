@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { send, SendError } from "@/components/minii/api";
 import { HISTORY, QUESTION_MAX, type ChatTurn } from "@/lib/chat/types";
@@ -84,6 +85,7 @@ export function Chat({
   const [askOk, setAskOk] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [left, setLeft] = useState<number | null>(null);
+  const router = useRouter();
   const [pass, setPass] = useState(startPass);
   const hasPack = !!pass?.open.length;
   const [plan, setPlan] = useState<PlanId>(erh && erh !== "paid" ? erh : "month");
@@ -154,6 +156,8 @@ export function Chat({
       if (v && (v.open.length || v.next) && ids(v) !== ids(startPass)) {
         setPass(v);
         done();
+        // Бусад хуудасны «Багц авах» товч алга болно
+        router.refresh();
       } else if (++tries >= PAY_TRIES) setPaying("late");
       else t = setTimeout(() => void check(), PAY_EVERY_MS);
     };
@@ -162,7 +166,7 @@ export function Chat({
       gone = true;
       clearTimeout(t);
     };
-  }, [erh, startPass]);
+  }, [erh, startPass, router]);
 
   function pick(p?: PlanId) {
     if (p) setPlan(p);

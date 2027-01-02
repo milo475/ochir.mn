@@ -138,6 +138,24 @@ describe("багц: төлбөр", () => {
   });
 });
 
+describe("«Багц авах» товч нуугдах хүн", () => {
+  it.each(["week", "month", "year"] as const)("%s: төлснөөс дуустал, асуулт нь дууссан ч; буцаасны дараа эргэж гарна", async (plan) => {
+    const s = setup();
+    const held = () => hasPass(s.store, ME, s.d.now());
+    expect(await held()).toBe(false);
+    const r = await s.buy(plan);
+    await s.use(PLANS[plan].quota);
+    expect(await held()).toBe(true);
+    await markRefunded(s.d, r.id);
+    expect(await held()).toBe(false);
+    await undoRefund(s.d, r.id);
+    s.clock.at += PLANS[plan].days * DAY - 1;
+    expect(await held()).toBe(true);
+    s.clock.at += 1;
+    expect(await held()).toBe(false);
+  });
+});
+
 describe("багц: асуултын тоо", () => {
   it("тоо дуустал тооцно, хариу гараагүй бол буцаана", async () => {
     const s = setup();

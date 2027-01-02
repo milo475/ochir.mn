@@ -35,6 +35,9 @@ export const mainNav = (drafting: boolean, chat = false, pack = false): NavLink[
 /** Хөлийн «Үйлчилгээ» багана */
 export const serviceLinks = (drafting: boolean): NavLink[] => [{ href: "/", label: "Танд юу тохиолдов?" }, ...services(drafting)];
 
+/** Булангийн багцын товч гарах хуудас. Чатад бичих хэсэг доод талд тогтдог бөгөөд тэнд «Багц авах» нь өөрөө бий */
+export const cornerShown = (pathname: string | null): boolean => !!pathname && !/^\/(admin|huulch|chat)(\/|$)/.test(pathname);
+
 export function isActive(pathname: string | null, href: string): boolean {
   if (!pathname) return false;
   return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);

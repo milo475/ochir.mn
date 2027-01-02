@@ -1,7 +1,7 @@
 import { tg } from "@/data/prices";
 import { PLANS } from "@/lib/pass/plans";
 import { describe, expect, it } from "vitest";
-import { isActive, mainNav, serviceLinks } from "@/lib/nav";
+import { cornerShown, isActive, mainNav, serviceLinks } from "@/lib/nav";
 import sitemap from "@/app/sitemap";
 import { SITE_URL } from "@/lib/site";
 
@@ -40,6 +40,11 @@ describe("цэс — зөвхөн хувь хүнд (12/19)", () => {
 
   it("хасагдсан хуудас руу холбоос алга", () => {
     for (const l of [...mainNav(true), ...serviceLinks(true)]) expect(l.href).not.toMatch(REMOVED);
+  });
+
+  it("булангийн багцын товч хүний үздэг хуудас бүрт, харин чат, админ, хуульчийн хуудсанд гарахгүй", () => {
+    for (const p of ["/", "/geree", "/geree-bichuuleh", "/gomdol", "/huuli/IH/232", "/faq", "/minii-bichig", "/chatbot"]) expect(cornerShown(p), p).toBe(true);
+    for (const p of [null, "/chat", "/admin", "/admin/stats", "/huulch"]) expect(cornerShown(p), String(p)).toBe(false);
   });
 
   it("isActive хэвээр", () => {

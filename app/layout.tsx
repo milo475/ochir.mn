@@ -1,12 +1,15 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Source_Serif_4 } from "next/font/google";
 import { headers } from "next/headers";
+import { Suspense } from "react";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
+import { PassCorner } from "@/components/pass/PassCorner";
 import { Hit } from "@/components/stats/Hit";
 import { accountConfig } from "@/lib/account/config";
 import { readCookie, SESSION_COOKIE } from "@/lib/account/session";
 import { passOpen } from "@/lib/pass/config";
+import { passHeld } from "@/lib/pass/offer";
 import { chatConfig } from "@/lib/chat/config";
 import { draftConfig } from "@/lib/bichuuleh/config";
 import { SITE_NAME, SITE_URL, siteDescription } from "@/lib/site";
@@ -71,6 +74,11 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
+/** Багцтай эсэхийг санд асуух тул хуудсыг хүлээлгэхгүй, тусад нь гаргана */
+async function Corner() {
+  return (await passHeld()) ? null : <PassCorner />;
+}
+
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const { enabled } = draftConfig();
   const { enabled: chat } = chatConfig();
@@ -89,6 +97,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <Header drafting={enabled} chat={chat} pack={pack} login={login} />
         <main id="main" className="w-full min-w-0 flex-1">{children}</main>
         <Footer drafting={enabled} chat={chat} pack={pack} />
+        {pack && (
+          <Suspense fallback={null}>
+            <Corner />
+          </Suspense>
+        )}
         <Hit />
       </body>
     </html>

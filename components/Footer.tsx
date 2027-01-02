@@ -73,7 +73,7 @@ export function Footer({ drafting, chat, pack = false }: { drafting: boolean; ch
           </ul>
         </div>
       </div>
-      <div className="container-page border-t border-surface/20 py-4 text-xs text-surface/75 sm:py-5">© {new Date().getFullYear()} {SITE_NAME}</div>
+      <div className={`container-page border-t border-surface/20 pt-4 text-xs text-surface/75 sm:pt-5 ${pack ? "pb-20" : "pb-4 sm:pb-5"}`}>© {new Date().getFullYear()} {SITE_NAME}</div>
     </footer>
   );
 }
