@@ -42,7 +42,7 @@ export function Header({ drafting, chat, pack = false, login }: { drafting: bool
 
   return (
     <header className="sticky top-0 z-50 bg-ink text-surface">
-      <div className="on-dark container-page grid h-16 grid-cols-[44px_1fr_44px] items-center lg:flex lg:justify-between lg:gap-6">
+      <div className="on-dark container-page grid h-16 grid-cols-[44px_1fr_44px] items-center lg:flex lg:justify-between lg:gap-4 xl:gap-6">
         <button
           type="button"
           className="-ml-2 grid h-11 w-11 place-items-center lg:hidden"
@@ -55,14 +55,14 @@ export function Header({ drafting, chat, pack = false, login }: { drafting: bool
             {open ? <path d="M5 5l10 10M15 5 5 15" /> : <path d="M3 6h14M3 10h14M3 14h14" />}
           </svg>
         </button>
-        <Link href="/" aria-label={`${SITE_NAME}, нүүр хуудас`} className="inline-flex items-center gap-2 justify-self-center">
+        <Link href="/" aria-label={`${SITE_NAME}, нүүр хуудас`} className="inline-flex shrink-0 items-center gap-2 justify-self-center">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={LOGO_SRC} width={40} height={40} alt="" aria-hidden="true" />
           <span className="whitespace-nowrap font-display text-[24px] font-semibold leading-none tracking-[0.08em]">{BRAND}</span>
         </Link>
-        <div className="flex items-center justify-self-end lg:gap-6">
+        <div className="flex items-center justify-self-end lg:gap-3 xl:gap-6">
           {/* Нэвтрэх товчтой нийлээд зургаа хүртэл нь 1024px-д багтана, түүнээс доош гамбургер. Нүүр рүү лого хөтөлдөг тул илүү гарвал «Нүүр»-ийг хасна */}
-          <nav className="hidden items-center gap-4 text-sm lg:flex xl:gap-6" aria-label="Үндсэн цэс">
+          <nav className="hidden items-center gap-3 text-sm lg:flex xl:gap-5" aria-label="Үндсэн цэс">
             {(nav.length + (login ? 1 : 0) > 6 ? nav.filter((n) => n.href !== "/") : nav).map((n) => {
               const on = isActive(pathname, n.href);
               return (
@@ -82,14 +82,14 @@ export function Header({ drafting, chat, pack = false, login }: { drafting: bool
             <Link
               href={login === "in" ? "/minii-bichig" : "/minii-bichig#nevtreh"}
               aria-label={login === "in" ? "Миний бүртгэл" : undefined}
-              className={`min-h-[44px] min-w-[44px] items-center justify-center gap-2 whitespace-nowrap text-sm text-surface/85 transition-colors hover:text-surface lg:border-l lg:border-surface/25 lg:pl-5 ${login === "in" ? "-mr-2 inline-flex lg:mr-0" : "hidden lg:inline-flex"}`}
+              className={`min-h-[44px] min-w-[44px] items-center justify-center gap-2 whitespace-nowrap text-sm text-surface/85 transition-colors hover:text-surface lg:border-l lg:border-surface/25 lg:pl-3 xl:pl-5 ${login === "in" ? "-mr-2 inline-flex lg:mr-0" : "hidden lg:inline-flex"}`}
               onClick={() => setOpen(false)}
             >
               <svg className={login === "in" ? "h-[22px] w-[22px] lg:h-[18px] lg:w-[18px]" : "h-[18px] w-[18px]"} viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
                 <circle cx="10" cy="6.5" r="3.5" />
                 <path d="M3 17.5c.8-3.5 3.6-5 7-5s6.2 1.5 7 5" />
               </svg>
-              {login === "in" ? <span className="hidden lg:inline">Миний бүртгэл</span> : "Нэвтрэх"}
+              {login === "in" ? <span className="hidden xl:inline">Миний бүртгэл</span> : "Нэвтрэх"}
             </Link>
           )}
         </div>
