@@ -2,6 +2,7 @@ import { YES } from "@/lib/bichuuleh/contracts/common";
 import { askChoice, askDate, askMoney, askSome, askYesNo, when, type Ctx, type Tell } from "@/lib/bichuuleh/kit/assemble";
 import type { Said } from "@/lib/bichuuleh/kit/words";
 import { picked } from "@/lib/bichuuleh/multi";
+import { IMMATERIAL } from "@/lib/bichuuleh/papers/kinds/harm";
 import { joined, type Ask, type Get, type Ground, type Kind, type Office, type Who } from "@/lib/bichuuleh/papers/kinds/kind";
 import { HEALTH_LAW, RIGHTS_LAW, drugOffice, healthOffice, insuredOffice, rightsOffice } from "@/lib/bichuuleh/papers/kinds/offices";
 import { CHILD, CHILD_LAW, GAVE_LETTER, LATE, childFact, childField, type Whose } from "@/lib/bichuuleh/papers/kinds/shared-k-self";
@@ -182,7 +183,7 @@ const harm: Case = {
     { key: "care", text: how(c).fact(c, w, p) },
     ...(c.is("healthHow", SURGERY) && c.is("healthConsent", UNSIGNED) ? [{ key: "consent", text: `${w.you.N} үүнээс өмнө ${w.me.abl} бичгээр зөвшөөрөл аваагүй.` }] : []),
     { key: "harm", text: `Үүний улмаас ${p.g} эрүүл мэндэд дараах хохирол учирсан гэж ${w.me.n} үзэж байна: ${joined(c, "healthHarm")}.` },
-    ...(wants(c.get, CURE) ? [{ key: "cure", text: `${p.G} эмчилгээнд ${mntWords(c.num("healthCure"))} зарцуулсан.` }] : []),
+    ...(wants(c.get, CURE) ? [{ key: "cure", text: `${w.me.N} ${isKid(c.get) ? `${p.g} эмчилгээнд` : "эмчилгээндээ"} ${mntWords(c.num("healthCure"))} зарцуулсан.` }] : []),
     ...(wants(c.get, NEXT) ? [{ key: "next", text: `${p.D} цаашид эмчилгээ шаардлагатай байна.` }] : []),
     ...(wants(c.get, WAGE) ? [{ key: "wage", text: `${p.N} үүнээс болж ${mntWords(c.num("healthWage"))}ийн цалин, орлого дутуу авсан.` }] : []),
     ...(wants(c.get, MONTHLY) ? [{ key: "monthly", text: `Үүнээс болж ${p.g} хөдөлмөрийн чадвар алдагдсан, эсхүл буурсан.` }] : []),
@@ -243,8 +244,8 @@ const death: Case = {
     { key: "dead", text: `Талийгаач ${c.field("healthDead")} нь ${w.me.g} ${KIN_WORD[c.get("healthKin")] ?? KIN_WORD[KIN]} бөгөөд ${on(c)} нас барсан.` },
     { key: "care", text: how(c).fact(c, w, p) },
     { key: "why", text: `Энэ нь түүний нас барахад нөлөөлсөн гэж ${w.me.n} үзэж байна.` },
-    ...(wants(c.get, BURIAL) ? [{ key: "burial", text: `Талийгаачийн оршуулгад ${mntWords(c.num("healthBurial"))} зарцуулсан.` }] : []),
-    ...(wants(c.get, LAST) ? [{ key: "last", text: `Талийгаачийн эмчилгээнд ${mntWords(c.num("healthLast"))} зарцуулсан.` }] : []),
+    ...(wants(c.get, BURIAL) ? [{ key: "burial", text: `${w.me.N} талийгаачийн оршуулгад ${mntWords(c.num("healthBurial"))} зарцуулсан.` }] : []),
+    ...(wants(c.get, LAST) ? [{ key: "last", text: `${w.me.N} талийгаачийн эмчилгээнд ${mntWords(c.num("healthLast"))} зарцуулсан.` }] : []),
     ...(wants(c.get, BURIAL) || wants(c.get, LAST) ? [{ key: "heir", text: `${w.me.N} талийгаачийн өв залгамжлагч мөн.` }] : []),
     ...(wants(c.get, KEEP) ? [{ key: "kept", text: KEPT[c.get("healthKeep")]!.fact(c, w.me) }] : []),
     ...(c.is("healthCase", CONVICTED) && c.yes("healthGrief") ? [{ key: "grief", text: `${w.me.N} талийгаачтай хамт амьдарч байсан гэр бүлийн насанд хүрсэн гишүүн.` }] : []),
@@ -270,7 +271,7 @@ const REASON: Record<string, { fact(w: Who, p: Whose): string; text(w: Who, p: W
   [LABOUR]: { fact: () => "Энэ нь төрөх үеийн яаралтай тусламж байсан.", text: mustHelp, law: ["L49-28.4.2", "L11929-10.2"] },
   [SENT]: { fact: (_, p) => `${p.N} өрх, сум, тосгоны эмчийн илгээх бичигтэй байсан.`, text: ({ you }, p) => `Иймд ${p.n} илгээх бичгийн дагуу ${you.abl} тусламж авах эрхтэй байсан.`, law: ["L49-43.1.1", "L49-43.2.7"] },
   [DENTAL]: { fact: () => "Энэ нь шүд, эрүү, нүүр амны өвчин эмгэгийн улмаас авах тусламж байсан.", text: ({ you }, p) => `Иймд ${p.n} ${you.d} илгээх бичиггүйгээр шууд хандаж, тусламж авах эрхтэй байсан.`, law: ["L49-43.1.1", "L11929-7.5.3"] },
-  [OWN_CLINIC]: { fact: ({ you }, p) => `${p.N} ${you.d} харьяалагддаг бөгөөд ${you.n} өрх, сум, тосгоны эрүүл мэндийн төвийн үйл ажиллагаа эрхэлдэг.`, text: ({ you }, p) => `Иймд ${you.n} ${p.d} өрх, сум, тосгоны эрүүл мэндийн төвийн тусламжийг үзүүлэх үүрэгтэй.`, law: ["L11929-6.1.1", "L11929-7.4"] },
+  [OWN_CLINIC]: { fact: ({ you }, p) => `${you.N} өрх, сум, тосгоны эрүүл мэндийн төвийн үйл ажиллагаа эрхэлдэг бөгөөд ${p.n} энэ төвд харьяалагддаг.`, text: ({ you }, p) => `Иймд ${you.n} ${p.d} өрх, сум, тосгоны эрүүл мэндийн төвийн тусламжийг үзүүлэх үүрэгтэй.`, law: ["L11929-6.1.1", "L11929-7.4"] },
 };
 const reason = (c: Ctx) => REASON[c.get("healthWhy")] ?? REASON[URGENT]!;
 const refused: Case = {
@@ -418,6 +419,7 @@ const secret: Case = {
     NAME_FIRM,
     t.is("healthLeak", ONLINE) ? "Нийтлэлийг устгахаас нь өмнө дэлгэцийн зургийг нь огноо, холбоостой нь хадгалаарай." : "Хэн, хэзээ, хэнд хэлснийг харуулах зурвас, бичиг, гэрчээ бүрдүүлээрэй.",
     "Эрүүл мэндийн мэдээллийг хууль бусаар задруулбал торгох зөрчил болдог. Цагдаад мэдэгдэж болно.",
+    ...(t.has("healthSecret", PAY) ? [IMMATERIAL] : []),
   ],
   warn: (t) => [
     ...(t.has("healthSecret", PAY)
@@ -443,7 +445,7 @@ export const HEALTH: Kind = {
   subject: (c) => caseOf(c.get).subject,
   questions: [
     askChoice("healthWhat", "Юу болсон бэ?", "Болсон явдал", [HARM, DEATH, REFUSED, PAID, RECORDS, SECRET], { help: "Эмнэлэг, шүдний эмнэлэг, эмийн сан бүгд хамаарна. Гоо сайхны салонд гэмтсэн бол «Биед маань гэмтэл учруулсан» гэсэн төрлийг сонгоорой." }),
-    askChoice("healthWho", "Өвчтөн нь хэн бэ?", "Өвчтөн", [ME, KID, TEEN], { help: "Насанд хүрсэн өөр хүний өмнөөс итгэмжлэлээр гаргаж байгаа бол түүний нэрээр «Би өөрөө» гэж бөглөөрэй.", showIf: [when("healthWhat", HARM, REFUSED, PAID, SECRET)] }),
+    askChoice("healthWho", "Өвчтөн нь хэн бэ?", "Өвчтөн", [ME, KID, TEEN], { help: "Насанд хүрсэн өөр хүний өмнөөс итгэмжлэлээр гаргаж байгаа бол «Би өөрөө» гэж сонгоод, бичгийг тэр хүний нэрээр бөглөөрэй.", showIf: [when("healthWhat", HARM, REFUSED, PAID, SECRET)] }),
     askChoice("healthKin", "Талийгаач таны хэн байсан бэ?", "Талийгаачийн хэн болох", [HUSBAND, WIFE, FATHER, MOTHER, SON, KIN], { showIf: [when("healthWhat", DEATH)] }),
     askChoice("healthHow", "Юутай холбоотой вэ?", "Тусламжийн төрөл", [SURGERY, TREAT, DELAY, DRUG], { showIf: [when("healthWhat", HARM, DEATH)] }),
     askChoice("healthConsent", "Мэс засал, оношилгоо хийхээс өмнө бичгээр зөвшөөрөл авсан уу?", "Бичгээр өгсөн зөвшөөрөл", ["Тийм", UNSIGNED, "Амь насанд аюултай тул шууд хийсэн"], { help: "Хүүхдийн өмнөөс эцэг, эх, асран хамгаалагч нь зөвшөөрдөг.", showIf: [when("healthWhat", HARM), when("healthHow", SURGERY)] }),
@@ -484,7 +486,7 @@ export const HEALTH: Kind = {
     askChoice("healthKeep", "Сар бүрийн мөнгийг хэнд авах вэ?", "Сар бүр авах хүн", [FOR_KIDS, FOR_ME, FOR_CARE], { showIf: [when("healthLoss", KEEP)], help: "Насанд хүрсэн өөр хүн авах бол өөрөө, эсвэл итгэмжлэлээр нэхэмжилнэ." }),
     askMoney("healthKeepSum", "Сард нийт хэдэн төгрөг авах вэ?", "Сар бүрийн төлбөр", { example: "700 000", showIf: [when("healthLoss", KEEP)], help: "Талийгаачийн сарын дундаж цалин, орлогоос өөрт нь ногдох хэсгийг хасаж бодно. Тэжээгчээ алдсаны тэтгэвэр авч байгаа бол түүнийг бас хасна." }),
     askYesNo("healthGrief", "Сэтгэл санааны хохирлоо бас авах уу?", "Сэтгэл санааны хохирол", { showIf: [when("healthWhat", DEATH), when("healthCase", CONVICTED)], help: "Талийгаачтай хамт амьдарч байсан, насанд хүрсэн гэр бүлийн гишүүн шаардана. Насанд хүрээгүй хүүхдийн өмнөөс хууль ёсны төлөөлөгч нь тусад нь нэхэмжилнэ." }),
-    askMoney("healthGriefSum", "Сэтгэл санааны хохиролд хэдэн төгрөг шаардах вэ?", "Сэтгэл санааны хохирлын дүн", { example: "120 000 000", showIf: [when("healthGrief", YES)], help: "Хуулиар хоёр дүнгийн ашигтайг нь тогтооно: хөдөлмөрийн хөлсний доод хэмжээг 150 дахин нэмэгдүүлсэн дүн, эсвэл дундаж наслалтад дутуу жил бүрд доод хэмжээг тав дахин нэмэгдүүлсэн дүн." }),
+    askMoney("healthGriefSum", "Сэтгэл санааны хохиролд хэдэн төгрөг шаардах вэ?", "Сэтгэл санааны хохирлын дүн", { example: "120 000 000", showIf: [when("healthGrief", YES)], help: "Хуулиар дараах хоёр дүнгийн танд ашигтайг нь тогтооно. Нэг дэх нь: хөдөлмөрийн хөлсний доод хэмжээ × 150. Хоёр дахь нь: хөдөлмөрийн хөлсний доод хэмжээ × 5 × талийгаачийн наснаас хүн амын дундаж наслалт хүртэлх жилийн тоо." }),
     askYesNo("healthStill", "Тусламж одоо ч хэрэгтэй байна уу?", "Тусламж хэрэгтэй эсэх", { showIf: [when("healthWhy", SENT, DENTAL, OWN_CLINIC)], help: "Өөр газраас бүрэн авсан бол «Үгүй»." }),
     askYesNo("healthSpent", "Энэ тусламжийг өөр газар мөнгө төлж авсан уу?", "Өөр газар төлсөн эсэх", { showIf: [when("healthWhat", REFUSED)], skip: (get) => get("healthStill") === YES }),
     askMoney("healthSpentSum", "Өөр газар хэдэн төгрөг төлсөн бэ?", "Өөр газар төлсөн мөнгө", { example: "480 000", showIf: [when("healthSpent", YES)], help: "Баримттай зардлаа нэмнэ. Эхний эмнэлэгт ч төлөх байсан мөнгөө хасна." }),

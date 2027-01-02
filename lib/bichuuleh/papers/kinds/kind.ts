@@ -163,7 +163,7 @@ export const contractLimit = (): Note => ({ text: `Гэрээтэй холбоо
 export const isYes = (a: Answers, id: string) => a[id] === YES;
 /** Анз нь гүйцэтгээгүй үүргийн 50 хувиас хэтэрсэн эсэх (IH-232.4) */
 export const tooMuch = (penalty: string | undefined, owed: string | undefined): boolean => Number(penalty) * 2 > Number(owed);
-export const PENALTY_CAP = "Алданги, торгуулийн нийт дүн төлөөгүй мөнгөний тал хувиас хэтэрч болохгүй. Дүнгээ багасгаарай.";
+export const PENALTY_CAP = "Алданги, торгуулийн нийт дүн төлөөгүй мөнгөний 50 хувиас хэтэрч болохгүй. Дүнгээ багасгаарай.";
 
 /** Хувийн талбарын мөрүүдийг нэг өгүүлбэрт: «а; б; в» */
 export const joined = (c: Ctx, key: string): string => rows(c, key, [LINE]).join("; ");

@@ -1,3 +1,4 @@
+import { notaryAmends } from "@/lib/bichuuleh/contracts/family/shared-family";
 import { YES, rows } from "@/lib/bichuuleh/contracts/common";
 import { askChoice, askPercent, askYesNo, contract, when, type Ctx, type Part } from "@/lib/bichuuleh/kit/assemble";
 import { extras, type Extra } from "@/lib/bichuuleh/kit/parts";
@@ -59,7 +60,7 @@ const x = sharing({
 const gate: Part = {
   questions: [
     askChoice("who", "Хэн хэн хамт өмчилдөг вэ?", "Өмчлөгчид", [PARTNERS, FAMILY, SPOUSES, HEIRS], {
-      help: "Гэрлэлтээ бүртгүүлээгүй хамт амьдарсан хоёр хүн хамт авсан зүйлээ хуваах бол эхнийхийг сонгоно.",
+      help: "Гэрлэлтээ бүртгүүлээгүй хамт амьдарсан хоёр хүн хамт авсан зүйлээ хуваах бол эхнийхийг сонгоно. «Өвлөгчид» гэдэг нь нас барсан хүнээс үлдсэн өв хөрөнгийг хараахан хуваагаагүй хүмүүсийг хэлнэ.",
       stop: [
         { is: SPOUSES, message: "Эхнэр, нөхрийн хөрөнгө хуваахад тусдаа бичиг бий. Гэрлэлтээ цуцлахгүй бол «Гэрлэгчдийн эд хөрөнгийн гэрээ», салах гэж байгаа бол «Салах үеийн тохиролцоо»-г сонгоорой. Аль хэдийн салсан ч хөрөнгөө хуваагаагүй бол буцаад «Нэг гэр бүл»-ийг сонгож болно." },
         { is: HEIRS, message: "Нас барсан хүнээс үлдсэн, хараахан хуваагаагүй зүйлд өв хуваах журам үйлчилнэ. «Өв хуваах тохиролцоо»-г сонгоорой. Өвлөөд бүгдийн нэр дээр бүртгүүлчихсэн бол буцаад «Хамт авсан, хамт бүртгүүлсэн хүмүүс»-ийг сонгож болно." },
@@ -130,7 +131,7 @@ const plots: Part = {
 
 const debt: Part = {
   questions: [
-    askChoice("debt", "Хуваах зүйлтэй холбоотой зээл, өр, барьцаа бий юу?", "Зээл, өр, барьцаа", [NO_DEBT, DEBT_TAKER, DEBT_ALL], { showIf: [when("way", EVEN, DIFF, ONE)], help: "Ж: орон сууцны зээл, машины лизинг, ломбард, төлөөгүй татвар." }),
+    askChoice("debt", "Хуваах зүйлтэй холбоотой зээл, өр, барьцаа бий юү?", "Зээл, өр, барьцаа", [NO_DEBT, DEBT_TAKER, DEBT_ALL], { showIf: [when("way", EVEN, DIFF, ONE)], help: "Ж: орон сууцны зээл, машины лизинг, ломбард, төлөөгүй татвар." }),
     askYesNo("saleDebt", "Зарах зүйл тань зээл, өрийн барьцаанд байгаа юу?", "Барьцаатай эсэх", { showIf: [when("way", SALE)], help: "Тийм бол зарсан мөнгөнөөс эхлээд тэр өрийг төлнө." }),
   ],
   fields: (a) => (debts((k) => a[k]) ? [{ key: "debts", label: "Зээл, өр, барьцаа", placeholder: "Мөр бүрд нэгийг бичнэ. Ж: Орон сууцны зээл, банкны нэр, зээлдэгч нь Нэгдүгээр өмчлөгч, үлдэгдэл 35 000 000 төгрөг, байр барьцаанд", multiline: true }] : []),
@@ -150,7 +151,7 @@ const debt: Part = {
       c.is("debt", DEBT_TAKER)
         ? { key: "debt", text: `${c.att("debts", "d")} бичсэн зээл, өрийг түүнтэй холбоотой хөрөнгийг авсан тал хүлээн авсан өдрөөс хойш дангаараа төлнө. Хүлээн авах хүртэлх төлбөрийг талууд ${share} хувааж төлнө.`, law: ["189.1"] }
         : { key: "debt", text: `${c.att("debts", "d")} бичсэн зээл, өрийг бүрэн төлөгдөх хүртэл талууд ${share} хувааж төлнө.`, law: ["108.5"] },
-      { key: "creditor", text: "Энэ тохиролцоо зээлдүүлэгчийн зөвшөөрөлгүйгээр түүний өмнө хүлээсэн үүргийг өөрчлөхгүй. Өөрт оногдсоноос илүүг зээлдүүлэгчид төлсөн тал илүү төлсөн дүнгээ төлөх ёстой байсан талаас гаргуулна.", law: ["124.1", "242.12"] },
+      { key: "creditor", text: "Энэ тохиролцоо зээлдүүлэгчийн зөвшөөрөлгүйгээр түүний өмнө хүлээсэн үүргийг өөрчлөхгүй. Өөрт ногдсоноос илүүг зээлдүүлэгчид төлсөн тал илүү төлсөн дүнгээ төлөх ёстой байсан талаас гаргуулна.", law: ["124.1", "242.12"] },
       { key: "pledge", text: `Барьцаатай хөрөнгө өөр талд шилжсэн ч барьцаа хүчинтэй хэвээр байна. Талууд хуваахаас өмнө барьцаалагчид бичгээр мэдэгдэж, ${notice}`, law: pledged(c.get, ["L118-28.4"], ["L11220-23.1", "L11220-24.1"]) },
     ];
   },
@@ -205,7 +206,7 @@ const quality: Part = {
   explain: (t) => (sells(t.get) || t.has("extras", AS_IS.option) || !thingful(t.get) ? [] : ["Авсан зүйлд 6 сарын дотор далд гэмтэл илэрвэл бусад нь өөрт ногдож байсан хэсгээрээ нөхөж төлнө."]),
 };
 
-export const division = contract({
+export const division = notaryAmends(contract({
   type: "division",
   title: "ДУНДЫН ӨМЧ ХУВААХ ГЭРЭЭ",
   titleOf: (c) => (family(c.get) ? "ГЭР БҮЛИЙН ДУНДЫН ӨМЧ ХУВААХ ГЭРЭЭ" : "ДУНДЫН ӨМЧ ХУВААХ ГЭРЭЭ"),
@@ -240,4 +241,4 @@ export const division = contract({
   copies: { key: "copies", text: x.copies, law: ["42.7"] },
   sample: { who: PARTNERS, agree: AGREED, people: "2 хүн", shares: EQUAL, shareA: "60", minors: NO_MINOR, what: FLAT, way: ONE, plots: "Үгүй", payer: x.first, sum: "60000000", settle: AT_SIGN, settleDate: "2027-03-15", parts: "12", firstPay: "2027-02-15", passes: AFTER_PAY, minPrice: "150000000", saleMonths: "6", seller: x.first, handover: "2027-02-01", costs: COST_SAME, debt: NO_DEBT, saleDebt: "Үгүй", penalty: YES, penaltyRate: "0.1" },
   situationExamples: ["Хашаанд байгаа хуучин гэрийг эгч минь авна.", "Хуваах хүртэл байрны түлхүүрийг хоёулаа хадгална."],
-});
+}));

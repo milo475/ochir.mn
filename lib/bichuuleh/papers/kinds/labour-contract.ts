@@ -24,7 +24,7 @@ export const PAPER: Topic = {
     askYesNo("jobBossed", "Ажил олгогчийн заавар, хяналтад ажилладаг уу?", "Ажил олгогчийн удирдлага", {
       showIf: [when("jobWants", PAPER_WANT), when("jobPaper", OTHER_DEAL)],
       help: "Хийх ажил, ажиллах газрыг нь ажил олгогч заадаг, ажлаа өөрөө биеэр хийж цалин авдаг бол «Тийм».",
-      stop: { is: NO, message: "Ажлаа өөрөө зохион байгуулж, бэлэн үр дүнг нь өгдөг бол хөдөлмөрийн гэрээ биш. Хөлсөө аваагүй бол «Бараа, ажил, түрээсийн мөнгө өгөхгүй байна» гэж сонгоорой." },
+      stop: { is: NO, message: "Ажлаа өөрөө зохион байгуулж, бэлэн үр дүнг нь өгдөг бол хөдөлмөрийн гэрээ биш. Хөлсөө аваагүй бол «Бараа, ажил, түрээсийн мөнгөө өгөхгүй байна» гэсэн төрлийг сонгоорой." },
     }),
     askYesNo("jobStill", "Тэнд одоо ч ажиллаж байгаа юу?", "Одоо ажиллаж байгаа", { showIf: [when("jobWants", PAPER_WANT, HARASSED)], skip: (get) => !unsure(get) }),
     askDate("jobSince", "Хэзээ ажиллаж эхэлсэн бэ?", "Ажиллаж эхэлсэн өдөр", { showIf: [when("jobWants", PAPER_WANT)], ask: (get) => (get("jobPaper") === NO_COPY ? { label: "Гэрээгээ хэзээ хийсэн бэ?", help: "Яг өдрөө санахгүй бол хоосон үлдээгээд гараар бичнэ." } : { label: "Хэзээ ажиллаж эхэлсэн бэ?", help: "Гэрээ хийгээгүй ч жинхэнэ ажиллаж эхэлсэн өдрөө бичнэ." }) }),
@@ -97,7 +97,7 @@ export const INSURANCE: Topic = {
     askDate("jobInsFrom", "Шимтгэл хэзээнээс дутуу байна вэ?", "Шимтгэл дутуу хугацааны эхлэл", { showIf: [when("jobWants", DUES_WANT), when("jobIns", NEVER_PAID, LESS, ON_LEAVE)] }),
     askDate("jobInsTo", "Шимтгэл хэзээ хүртэл дутуу байна вэ?", "Шимтгэл дутуу хугацааны төгсгөл", { showIf: [when("jobWants", DUES_WANT), when("jobIns", NEVER_PAID, LESS, ON_LEAVE)], help: "Одоо ч төлөхгүй байгаа бол өнөөдрийн өдрийг сонгоно." }),
     askMoney("jobInsWage", "Тэр үед сарын цалин дунджаар хэдэн төгрөг байсан бэ?", "Шимтгэл бодох цалин", { example: "2 000 000", showIf: [when("jobWants", DUES_WANT), when("jobIns", NEVER_PAID, GAPS, LESS)], help: "Татвар, шимтгэл суутгахаас өмнөх бодит цалин." }),
-    askYesNo("jobInsLoss", "Үүнээс болж тэтгэмж, тэтгэврээ авч чадаагүй юу?", "Шимтгэлээс болсон хохирол", { showIf: [when("jobWants", DUES_WANT)] }),
+    askYesNo("jobInsLoss", "Үүнээс болж авч чадаагүй тэтгэмж, тэтгэвэр бий юү?", "Шимтгэлээс болсон хохирол", { showIf: [when("jobWants", DUES_WANT)] }),
     askMoney("jobInsSum", "Энэ хохирол нийт хэдэн төгрөг вэ?", "Шимтгэлээс болсон хохирлын дүн", { example: "1 800 000", showIf: [when("jobWants", DUES_WANT), when("jobInsLoss", YES)], help: "Авч чадаагүй тэтгэмж, тэтгэвэр дээр эрхээ сэргээлгэхэд гарсан зардлаа нэмж болно." }),
   ],
   sample: { jobInsFrom: "2026-03-02", jobInsTo: "2026-11-30", jobInsWage: "2000000", jobInsSum: "1800000" },

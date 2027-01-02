@@ -42,7 +42,9 @@ describe("chapterWord — баримт бичгийн бүлгийн дугаа�
     expect([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(chapterWord)).toEqual(["НЭГ", "ХОЁР", "ГУРАВ", "ДӨРӨВ", "ТАВ", "ЗУРГАА", "ДОЛОО", "НАЙМ", "ЕС", "АРАВ"]);
   });
   it("хүрээнээс гадуур бол тоогоор", () => {
-    expect(chapterWord(11)).toBe("11");
+    expect(chapterWord(11)).toBe("АРВАН НЭГ");
+    expect(chapterWord(15)).toBe("АРВАН ТАВ");
+    expect(chapterWord(16)).toBe("16");
     expect(chapterWord(0)).toBe("0");
   });
 });

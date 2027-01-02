@@ -85,7 +85,7 @@ const ABOUT: Record<string, { label: string; placeholder: string; text(x: string
 
 const money: Part = {
   questions: [
-    askChoice("why", "Ямар мөнгө вэ?", "Мөнгөний учир", [LOAN, DEBT, PRICE, ADVANCE, RENT, DEPOSIT, WORK, SUPPORT, HARM, RETURNED, SPEND, PASS, OTHER], { showIf: [HAS_MONEY], help: "Юуны мөнгө болохыг тодорхой бичээгүй баримтаас болж «зээл байсан», «үнэ байсан» гэсэн маргаан гардаг." }),
+    askChoice("why", "Ямар мөнгө вэ?", "Мөнгөний учир", [LOAN, DEBT, PRICE, ADVANCE, RENT, DEPOSIT, WORK, SUPPORT, HARM, RETURNED, SPEND, PASS, OTHER], { showIf: [HAS_MONEY], help: "Юуны мөнгө болохыг тодорхой бичээгүй баримтаас болж «зээл байсан», «үнэ байсан» гэсэн маргаан гардаг. Танаас зээлсэн мөнгө, өрөө буцааж төлсөн бол «Миний өгсөн зээл, өрийн төлбөр» гэснийг сонгоно." }),
     askMoney("sum", "Хэдэн төгрөг хүлээн авсан бэ?", "Хүлээн авсан мөнгө", {
       showIf: [HAS_MONEY],
       example: "5 000 000",
@@ -195,7 +195,7 @@ const settle: Part = {
 const loan: Part = {
   questions: [
     askYesNo("loanDeal", "Зээлийн гэрээг тусад нь бичгээр хийсэн үү?", "Зээлийн гэрээтэй эсэх", { showIf: [HAS_MONEY, when("why", LOAN)], help: "Гэрээгүй бол буцааж төлөх хугацааг энэ баримтад бичнэ." }),
-    askYesNo("loanRate", "Зээл хүүтэй юу?", "Хүүтэй эсэх", {
+    askYesNo("loanRate", "Зээл хүүтэй юү?", "Хүүтэй эсэх", {
       showIf: [HAS_MONEY, when("why", LOAN), when("loanDeal", NO)],
       stop: { is: YES, message: "Хүүтэй зээлд энэ баримт хангалтгүй. Хүү тохирсон бол зээлийн гэрээг бичгээр хийх ёстой, тэгэхгүй бол зээлдүүлэгч хүү авах эрхгүй болно. «Мөнгө зээлэх гэрээ»-г сонгож хийгээрэй." },
     }),

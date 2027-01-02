@@ -254,7 +254,7 @@ export const REINSTATE: Topic = {
     askYesNo("jobWarned", "Урьд нь анхааруулж, ажлаа сайжруулах хугацаа өгсөн үү?", "Урьдчилсан анхааруулга", { showIf: [...flawed(UNTRUE), when("jobReason", UNFIT)] }),
     askYesNo("jobNotice", "Халахаас 30 хоногийн өмнө бичгээр мэдэгдсэн үү?", "Урьдчилсан мэдэгдэл", { showIf: [...flawed(UNTRUE), when("jobReason", CLOSED, UNFIT, SICK, SICK_MOVE)], help: "И-мэйл, зурвас зэрэг цахим хэлбэрээр мэдэгдсэн бол бас «Тийм»." }),
     askSome("jobBreachFlaw", "Зөрчил гаргасан гэж халсан нь юугаараа буруу вэ?", "Халсан шийтгэлийн зөрчил", [INNOCENT, MINOR, UNASKED, EXPIRED, PUNISHED], { showIf: [...flawed(UNTRUE), when("jobReason", BREACH)], help: PUNISH_LIMITS }),
-    askMany("jobBreachToo", "Шийтгэлд өөр буруу зүйл бий юу?", "Халсан шийтгэлийн бусад зөрчил", [INNOCENT, MINOR, EXPIRED, PUNISHED], { showIf: flawed(UNHEARD), help: PUNISH_LIMITS }),
+    askMany("jobBreachToo", "Шийтгэлд өөр буруу зүйл бий юү?", "Халсан шийтгэлийн бусад зөрчил", [INNOCENT, MINOR, EXPIRED, PUNISHED], { showIf: flawed(UNHEARD), help: PUNISH_LIMITS }),
     askYesNo("jobBreachFull", "Ажил олгогчийн мөнгө, барааг бүрэн хариуцах гэрээтэй байсан уу?", "Бүрэн хариуцлагын гэрээ", {
       showIf: flawed(UNTRUE, UNHEARD),
       skip: (get) => !breaches(get).includes(EXPIRED),
@@ -344,6 +344,6 @@ export const REINSTATE: Topic = {
     ...(t.is("jobMother", PREGNANT) ? ["Халах үед жирэмсэн байснаа эмнэлгийн бичгээр нотолно."] : []),
     ...(t.is("jobFlaw", UNHEARD) || reason(t.get) ? ["Ажил олгогч халсан үндэслэлээ тайлбарлаж танилцуулах үүрэгтэй. Халсан шийдвэр, түүнд дурдсан баримтын хуулбарыг бичгээр шаардаж аваарай."] : []),
   ],
-  warn: (t) => (t.is("jobFlaw", MOTHER) ? [{ text: "Давтан, эсвэл гэрээнд заасан ноцтой зөрчил, мөнгө, хөрөнгө хариуцсан хүний буруутай үйлдэл, хуурамч бичиг баримтаас болж халсан, байгууллага татан буугдсан бол жирэмсэн, бага насны хүүхэдтэй хүнийг халахыг хориглосон заалт үйлчлэхгүй.", law: "HT-135.1" }] : []),
+  warn: (t) => (t.is("jobFlaw", MOTHER) ? [{ text: "Жирэмсэн, бага насны хүүхэдтэй хүнийг халахыг хориглосон заалт дараах үед үйлчлэхгүй: зөрчил давтан гаргасан, эсвэл гэрээнд заасан ноцтой зөрчил гаргасан; мөнгө, хөрөнгө хариуцсан хүн буруутай үйлдэл гаргасан; хуурамч бичиг баримт бүрдүүлсэн; байгууллага татан буугдсан.", law: "HT-135.1" }] : []),
   relies: ["HT-43.2.10", "HT-50.1.2", "HT-58.1", "HT-61.1.3", "HT-61.2", "HT-78.1.3", "HT-80.1.4", "HT-80.1.5", "HT-80.1.6", "HT-80.3", "HT-123.5", "HT-123.6", "L16760148379551-24.3"],
 };

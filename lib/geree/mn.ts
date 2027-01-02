@@ -37,9 +37,9 @@ export function lawHeading(law: { articleId: string; lawTitle: string; articleNu
   return `${law.lawTitle}, ${articleLabel(law.articleNumber)}. ${law.articleTitle}`;
 }
 
-const CHAPTERS = ["НЭГ", "ХОЁР", "ГУРАВ", "ДӨРӨВ", "ТАВ", "ЗУРГАА", "ДОЛОО", "НАЙМ", "ЕС", "АРАВ"];
+const CHAPTERS = ["НЭГ", "ХОЁР", "ГУРАВ", "ДӨРӨВ", "ТАВ", "ЗУРГАА", "ДОЛОО", "НАЙМ", "ЕС", "АРАВ", "АРВАН НЭГ", "АРВАН ХОЁР", "АРВАН ГУРАВ", "АРВАН ДӨРӨВ", "АРВАН ТАВ"];
 
-/** Баримт бичгийн бүлгийн дугаар — гэрээ, журамд «НЭГ. ЕРӨНХИЙ ЗҮЙЛ» гэж бичдэг шиг (1–10), бусад нь тоогоор */
+/** Баримт бичгийн бүлгийн дугаар — гэрээ, журамд «НЭГ. ЕРӨНХИЙ ЗҮЙЛ» гэж бичдэг шиг (1–15), бусад нь тоогоор */
 export function chapterWord(n: number): string {
   return CHAPTERS[n - 1] ?? String(n);
 }

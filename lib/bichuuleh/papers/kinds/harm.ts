@@ -1,7 +1,7 @@
 import { YES } from "@/lib/bichuuleh/contracts/common";
 import { askChoice, askDate, askMoney, askSome, askYesNo, when } from "@/lib/bichuuleh/kit/assemble";
 import { joined, type Ask, type Ground, type Kind, type Who } from "@/lib/bichuuleh/papers/kinds/kind";
-import { dayMn, mntWords } from "@/lib/bichuuleh/text";
+import { dayMn, fromDayMn, mntWords } from "@/lib/bichuuleh/text";
 import type { ClauseSource, DraftQuestion, Stop } from "@/lib/bichuuleh/types";
 
 /** Эд зүйлээ буцааж авах, хохирол, гэмтэл, нэр төр */
@@ -29,6 +29,7 @@ export const THING: Kind = {
   questions: [
     askChoice("thingIs", "Юугаа буцааж авах вэ?", "Буцааж авах зүйл", [HOUSE, MACHINE, ITEM]),
     askChoice("thingHow", "Нөгөө талд яагаад байгаа вэ?", "Нөгөө талд байгаа шалтгаан", [HIRED, LEASED, LENT, TAKEN, RUNNING], {
+      help: "Амьдрах, хувийн хэрэгцээнд нь хөлслүүлсэн бол «Хөлсөлсөн хүн…», бизнес эрхлэхэд нь зориулж өгсөн бол «Бизнест түрээслэгч…» гэж сонгоорой.",
       stop: { is: RUNNING, message: "Гэрээ дуусаагүй байхад эд зүйлээ буцааж авахыг шаардах үндэслэлгүй. Эрт дуусгах бол эхлээд «Гэрээ цуцлах мэдэгдэл» хийж, хугацаа нь өнгөрсний дараа энэ бичгийг хийгээрэй." },
     }),
     askChoice("thingMine", "Тэр хөрөнгийн өмчлөгч нь хэн бэ?", "Өмчлөгч", [OWNER, HOLDER], { showIf: [when("thingHow", LENT, TAKEN)] }),
@@ -41,7 +42,7 @@ export const THING: Kind = {
       ask: (get) => (get("thingIs") === HOUSE ? { label: "Улсын бүртгэлд хэдэн төгрөгөөр бүртгэгдсэн бэ?", help: "Өмчлөх эрхийн гэрчилгээ, бүртгэлийн лавлагаанд бичсэн үнэ." } : { label: "Одоо хэдэн төгрөгийн үнэтэй вэ?", help: "Ижил зүйлийн зах зээлийн үнэ." }),
     }),
     askYesNo("thingLate", "Хоцроосон хугацааных нь хөлсийг бас авах уу?", "Хоцроосон хугацааны хөлс", { showIf: [when("thingHow", HIRED, LEASED)] }),
-    askMoney("thingLateSum", "Хоцроосон хугацааны хөлс хэдэн төгрөг болсон бэ?", "Хоцроосон хөлсний дүн", { example: "1 500 000", showIf: [when("thingLate", YES)], help: "Гэрээ дууссанаас хойших сар, хоногийг өмнөх хөлсөөр үржүүлнэ." }),
+    askMoney("thingLateSum", "Хоцроосон хугацааны хөлс хэдэн төгрөг болсон бэ?", "Хоцроосон хөлсний дүн", { example: "1 500 000", showIf: [when("thingLate", YES)], help: "Гэрээ дууссанаас хойших бүтэн сарыг өмнөх сарын хөлсөөр, илүү гарсан хоногийг нэг хоногт ногдох хөлсөөр үржүүлж нэмнэ." }),
   ],
   sample: { thingSince: "2026-07-01", thingPrice: "20000000", thingLateSum: "1500000" },
   early: { thingAsked: { is: "Үгүй", message: "Шүүхэд хандахаас өмнө эд зүйлээ буцааж өгөхийг шаардсан байх ёстой. Эхлээд «Шаардах бичиг» өгөөд, өгөхгүй бол нэхэмжлэлээ гаргаарай." } },
@@ -59,12 +60,16 @@ export const THING: Kind = {
       : { key: "thing", claim: `Дараах эд хөрөнгийг ${you.abl} гаргуулж, ${me.d} буцаан өгүүлэх: ${joined(c, "thingWhat")}.`, letter: `Дараах эд хөрөнгийг ${me.d} буцааж өгөх: ${joined(c, "thingWhat")}.`, worth: c.num("thingPrice") },
     ...(c.yes("thingLate") ? [{ key: "thingLate", what: "хоцроосон хугацааны хөлс", sum: c.num("thingLateSum") }] : []),
   ],
-  facts: (c, { me, you }) => [
+  facts: (c, { me, you, letter }) => [
+    // Шаардах бичигт үйл баримт нь шаардлагаас өмнө бичигддэг: ямар хөрөнгө болохыг эхэлж нэрлэнэ
+    ...(letter ? [{ key: "what", text: `${c.is("thingIs", HOUSE) ? "Үл хөдлөх хөрөнгө" : "Эд хөрөнгө"}: ${joined(c, "thingWhat")}.` }] : []),
     ...(c.is("thingHow", LENT, TAKEN) ? [{ key: "mine", text: c.is("thingMine", OWNER) ? `Шаардаж байгаа эд хөрөнгийн өмчлөгч нь ${me.n} мөн.` : `Шаардаж байгаа эд хөрөнгийг ${me.n} хууль ёсоор эзэмшиж байсан.` }] : []),
     {
       key: "how",
       text: c.is("thingHow", TAKEN)
-        ? `${you.N} эд хөрөнгийг ${dayMn(c.get("thingSince"))} зөвшөөрөлгүйгээр ${c.is("thingIs", HOUSE) ? "эзэлж, ашиглаж" : "авч, эзэмшиж"} байна.`
+        ? c.is("thingIs", HOUSE)
+          ? `${you.N} эд хөрөнгийг ${fromDayMn(c.get("thingSince"))} эхлэн зөвшөөрөлгүйгээр эзэлж, ашиглаж байна.`
+          : `${you.N} эд хөрөнгийг ${dayMn(c.get("thingSince"))} зөвшөөрөлгүйгээр авсан бөгөөд одоо ч эзэмшиж байна.`
         : c.is("thingHow", LENT)
           ? `${me.N} эд хөрөнгийг ${you.d} түр ашиглуулахаар өгсөн. ${you.N} түүнийг ${dayMn(c.get("thingSince"))} буцааж өгөх ёстой байсан.`
           : `${me.N} эд хөрөнгийг ${you.d} ${c.is("thingHow", LEASED) ? "түрээслүүлсэн" : "хөлслүүлсэн"}. Гэрээ ${dayMn(c.get("thingSince"))} дуусгавар болсон.`,
@@ -114,20 +119,23 @@ const CONVICTED = "Эрүүгийн хэргээр шүүх шийдсэн";
 const OPEN_CASE = "Эрүүгийн хэрэг нь шийдэгдээгүй байна";
 
 const whoAsk = (id: string, from: string, ...is: string[]): DraftQuestion => askChoice(id, "Хэн учруулсан бэ?", "Учруулсан хүн", [PERSON, CHILD, TEEN, WORKER, FIRM], { showIf: [when(from, ...is)] });
-const policeAsk = (id: string): DraftQuestion => askChoice(id, "Цагдаа, шүүх үүнийг шийдсэн үү?", "Цагдаа, шүүхийн шийдвэр", [NO_CASE, FINED, CONVICTED, OPEN_CASE], { help: "Эрүүгийн хэрэг үү, зөрчил үү гэдгийг цагдаагаас асууж болно. Зөрчил нь шийдэгдээгүй бол «Үгүй» гэж сонгоно." });
+const policeAsk = (id: string): DraftQuestion => askChoice(id, "Цагдаа, шүүх үүнийг шийдсэн үү?", "Цагдаа, шүүхийн шийдвэр", [NO_CASE, FINED, CONVICTED, OPEN_CASE], { help: "Эрүүгийн хэрэг үү, зөрчил үү гэдгийг цагдаагаас асууж болно. Зөрчил нь шийдэгдээгүй бол «Үгүй» гэж сонгоно. Эрүүгийн хэргийн шүүх хохирлыг тань бас шийдсэн бол түүнийг дахин нэхэмжлэх боломжгүй, зөвхөн шийдээгүй үлдсэн хохирлоо энд бичнэ." });
 const openCase: Stop = { is: OPEN_CASE, message: "Эрүүгийн хэрэг шийдэгдээгүй байхад хохирлын нэхэмжлэлийг иргэний шүүх хэлэлцдэггүй. Хохирлоо тэр хэрэгт нь хамт шийдүүлэхээр мөрдөгч, прокурорт нэхэмжлэлээ гаргаарай." };
 
 type C = { get(id: string): string };
+/** Үйл баримтад: гэм хорыг учруулсан хүн. Хүүхэд, ажилтны учруулсныг нөгөө тал нь хариуцдаг тул өөрсдийг нь нэрлэнэ */
+const doer = (c: C, id: string, { you }: Who): string =>
+  [CHILD, TEEN].includes(c.get(id)) ? `${you.g} хууль ёсоор төлөөлдөг хүүхэд` : c.get(id) === WORKER ? `${you.g} ажилтан ажил үүргээ гүйцэтгэх явцдаа` : you.n;
 /** Хэн хариуцах вэ */
 const whoGround = (c: C, id: string, { you }: Who): Ground[] =>
   c.get(id) === CHILD
     ? [{ key: "parent", text: `${you.N} гэм хор учруулсан хүүхдийн хууль ёсны төлөөлөгч тул хохирлыг арилгах үүрэгтэй.`, law: ["503.1"] }]
     : c.get(id) === TEEN
-      ? [{ key: "parent", text: `Гэм хор учруулсан хүүхдийн өөрийнх нь орлого, хөрөнгө хүрэлцэхгүй хэмжээгээр ${you.n} хохирлыг нөхөх үүрэгтэй.`, law: ["503.5"] }]
+      ? [{ key: "parent", text: `Гэм хор учруулсан хүүхдийн өөрийнх нь орлого, хөрөнгө хохирлыг нөхөхөд хүрэлцэхгүй бол дутсан хэсгийг ${you.n} нөхөх үүрэгтэй.`, law: ["503.5"] }]
       : c.get(id) === WORKER
         ? [{ key: "employer", text: `Гэм хорыг ${you.g} ажилтан ажил үүргээ гүйцэтгэх явцад учруулсан тул ${you.n} ажил олгогчийн хувьд хариуцна.`, law: ["498.1"] }]
         : [];
-const policeFact = (c: C, id: string): ClauseSource[] => (c.get(id) === FINED ? [{ key: "police", text: "Энэ үйлдэлд зөрчлийн хэргээр шийтгэл оногдуулсан." }] : c.get(id) === CONVICTED ? [{ key: "police", text: "Энэ үйлдлийг эрүүгийн хэргийн шүүх хянан шийдвэрлэсэн." }] : []);
+const policeFact = (c: C, id: string): ClauseSource[] => (c.get(id) === FINED ? [{ key: "police", text: "Энэ хохирлыг учруулсан үйлдэлд зөрчлийн хэргээр шийтгэл оногдуулсан." }] : c.get(id) === CONVICTED ? [{ key: "police", text: "Энэ хохирлыг учруулсан хэргийг эрүүгийн хэргийн шүүх хянан шийдвэрлэсэн." }] : []);
 const policeGround = (c: C, id: string, w: Who): Ground[] => (c.get(id) === CONVICTED && !w.letter ? [{ key: "separate", text: "Энэ хохирлыг эрүүгийн хэрэгтэй хамт шийдвэрлээгүй байна.", law: ["IHSH-17.2"] }] : []);
 const crimeFree = (id: string) => (c: C) => (c.get(id) === CONVICTED ? { why: "Гэмт хэргийн хохирлын нэхэмжлэл тул улсын тэмдэгтийн хураамж төлөхгүй.", law: "L515-41.1.7" } : null);
 const whoTell = (c: C, id: string): string[] =>
@@ -136,7 +144,7 @@ const whoTell = (c: C, id: string): string[] =>
     : c.get(id) === WORKER
       ? ["Бичигт ажилтны биш, түүнийг ажиллуулж байгаа компани, хүний нэр, хаягийг нөгөө тал болгож бичээрэй."]
       : [];
-const DRIVER = "Бичигт машины эзэмшигчийн нэр, хаягийг нөгөө тал болгож бичнэ. Эзэн нь жолоочийг томилсон, машинаа өөрөө өгсөн бол эзнийг нь бичээрэй.";
+const DRIVER = "Бичигт тэр үед машиныг эзэмшиж байсан хүн, компанийн нэр, хаягийг нөгөө тал болгож бичнэ. Машины өмчлөгч нь жолоочийг өөрөө томилсон, эсвэл машинаа түүнд өөрөө өгсөн бол өмчлөгчийг нь бичээрэй.";
 const BEAST_STOP = (id: string) => askYesNo(id, "Эзэн нь амьтнаа санаатай, эсвэл илт болгоомжгүй тавьсан уу?", "Эзний буруу", {
   help: "Жишээ нь, уяагүй нохойгоо гудамжинд тавьсан.",
   stop: { is: "Үгүй", message: "Гэрийн тэжээвэр амьтны учруулсан хохирлыг эзэн нь зөвхөн санаатай, эсвэл илт болгоомжгүй байсан үед хариуцдаг. Тийм биш бол шаардлага гаргах үндэслэлгүй." },
@@ -174,19 +182,19 @@ export const DAMAGE: Kind = {
   sample: { harmOn: "2026-10-12", harmSum: "1800000", harmLostSum: "600000" },
   early: { harmPolice: openCase },
   asks: (c) => [{ key: "harm", what: "эд хөрөнгөд учирсан хохирол", sum: c.num("harmSum") }, ...(c.yes("harmLost") ? [{ key: "harmLost", what: "алдсан орлого", sum: c.num("harmLostSum") }] : [])],
-  facts: (c, { me, you }) => [
+  facts: (c, w) => [
     {
       key: "harm",
       text: `${dayMn(c.get("harmOn"))} ${
-        c.is("harmHow", CRASH) ? `${you.g} эзэмшлийн тээврийн хэрэгсэл ${me.g} эд хөрөнгийг мөргөж гэмтээсэн`
-        : c.is("harmHow", BEAST) ? `${you.g} эзэмшлийн амьтан ${me.g} эд хөрөнгөд хохирол учруулсан`
-        : c.is("harmHow", WIRE) ? `${you.g} хариуцаж байгаа барилга, шугам, байгууламжийн улмаас ${me.g} эд хөрөнгөд хохирол учирсан`
-        : c.is("harmHow", FLOOD) ? `ус алдсан, эсхүл гал гарсны улмаас ${me.g} эд хөрөнгөд хохирол учирсан`
-        : `${me.g} эд хөрөнгийг эвдэж, гэмтээж, хохирол учруулсан`
+        c.is("harmHow", CRASH) ? `${w.you.g} эзэмшлийн тээврийн хэрэгсэл ${w.me.g} эд хөрөнгийг мөргөж гэмтээсэн`
+        : c.is("harmHow", BEAST) ? `${w.you.g} эзэмшлийн амьтан ${w.me.g} эд хөрөнгөд хохирол учруулсан`
+        : c.is("harmHow", WIRE) ? `${w.you.g} хариуцаж байгаа барилга, шугам, байгууламжийн улмаас ${w.me.g} эд хөрөнгөд хохирол учирсан`
+        : c.is("harmHow", FLOOD) ? `ус алдсан, эсхүл гал гарсны улмаас ${w.me.g} эд хөрөнгөд хохирол учирсан. Хохирлыг ${doer(c, "harmWho", w)} учруулсан`
+        : `${doer(c, "harmWho", w)} ${w.me.g} эд хөрөнгийг эвдэж, гэмтээж, хохирол учруулсан`
       }.`,
     },
-    ...(c.is("harmHow", BEAST) ? [{ key: "beast", text: `${you.N} амьтнаа санаатай, эсхүл илт болгоомжгүй тавьсан.` }] : []),
-    { key: "sum", text: `Хохирлыг нөхөхөд ${mntWords(c.num("harmSum"))} шаардлагатай.${c.yes("harmLost") ? ` Үүнээс гадна ${me.n} ${mntWords(c.num("harmLostSum"))}ийн орлого алдсан.` : ""}` },
+    ...(c.is("harmHow", BEAST) ? [{ key: "beast", text: `${w.you.N} амьтнаа санаатай, эсхүл илт болгоомжгүй тавьсан.` }] : []),
+    { key: "sum", text: `Хохирлыг нөхөхөд ${mntWords(c.num("harmSum"))} шаардлагатай.${c.yes("harmLost") ? ` Үүнээс гадна ${w.me.n} ${mntWords(c.num("harmLostSum"))}ийн орлого алдсан.` : ""}` },
     ...policeFact(c, "harmPolice"),
   ],
   grounds: (c, w): Ground[] => [
@@ -195,10 +203,10 @@ export const DAMAGE: Kind = {
       : c.is("harmHow", BEAST)
         ? { key: "cause", text: `Хохирол нь ${w.you.g} санаатай, эсхүл илт болгоомжгүй үйлдлээс болсон тул ${w.you.n} хариуцна.`, law: ["501.2"] }
         : c.is("harmHow", WIRE)
-          ? { key: "cause", text: `${w.you.N} аюултай зүйлийг өмчилж, эзэмшиж, ашиглаж байгаагийн хувьд хохирлыг хариуцна.`, law: ["502.1"] }
+          ? { key: "cause", text: `${w.you.N} аюултай зүйлийн өмчлөгч, эзэмшигч, эсхүл ийм үйл ажиллагаа явуулдаг этгээдийн хувьд хохирлыг хариуцна.`, law: ["502.1"] }
           : { key: "cause", text: "Энэ хохирол хууль бус үйлдлийн улмаас учирсан.", law: ["497.1"] },
     ...(c.is("harmHow", FLOOD, BROKEN) ? whoGround(c, "harmWho", w) : []),
-    { key: "repair", text: `Иймд ${w.me.n} хохирлоо мөнгөөр нөхөн төлөхийг шаардаж байна.`, law: ["510.1"] },
+    { key: "repair", text: `Иймд ${w.me.n} хохирлоо мөнгөөр нөхөн төлүүлэхийг шаардаж байна.`, law: ["510.1"] },
     ...(c.yes("harmLost") ? [{ key: "lost", text: `${w.me.N} энэ хохирлын улмаас олох ёстой байсан орлогоо олж чадаагүй.`, law: ["229.1"] }] : []),
     ...policeGround(c, "harmPolice", w),
   ],
@@ -232,7 +240,7 @@ export const INJURY: Kind = {
   subject: () => "Эрүүл мэндэд учруулсан хохирлыг гаргуулах тухай",
   questions: [
     askChoice("hurtWhom", "Хэн гэмтсэн бэ?", "Гэмтсэн хүн", [ME_HURT, KID_HURT, TEEN_HURT]),
-    askChoice("hurtHow", "Гэмтэл юунаас болсон бэ?", "Гэмтлийн шалтгаан", [HIT, BEATEN, BITTEN, ELSE], { help: "Ажил дээрээ осолдсон бол өмнөх асуултад «Ажил олгогчтойгоо маргаж байна» гэж сонгоорой." }),
+    askChoice("hurtHow", "Гэмтэл юунаас болсон бэ?", "Гэмтлийн шалтгаан", [HIT, BEATEN, BITTEN, ELSE], { help: "Ажил дээрээ осолдсон бол «Ажил олгогчтойгоо маргаж байна» гэсэн төрлийг сонгоорой." }),
     { ...BEAST_STOP("hurtBeast"), showIf: [when("hurtHow", BITTEN)] },
     askDate("hurtOn", "Хэзээ болсон бэ?", "Гэмтсэн өдөр"),
     whoAsk("hurtWho", "hurtHow", BEATEN, ELSE),
@@ -250,13 +258,25 @@ export const INJURY: Kind = {
     ...(c.has("hurtWants", WAGE) ? [{ key: "hurtWage", what: "дутуу авсан цалин хөлс, орлого", sum: c.num("hurtWage") }] : []),
     ...(c.has("hurtWants", MORAL) ? [{ key: "hurtMoral", what: "сэтгэцэд учирсан хор уршгийн нөхөн төлбөр", sum: c.num("hurtMoral") }] : []),
   ],
-  facts: (c, { me, you }) => {
+  facts: (c, w) => {
+    const { me, you } = w;
     const kid = c.is("hurtWhom", KID_HURT, TEEN_HURT);
-    const whose = kid ? "хүүхдийн" : me.g;
+    const whose = kid ? "хохирогч хүүхдийн" : me.g;
+    const lost = [
+      ...(c.has("hurtWants", CURE) ? [`${me.N} ${kid ? "хүүхдийн эмчилгээ, сувилгаанд" : "эмчилгээ, сувилгаандаа"} ${mntWords(c.num("hurtCure"))} зарцуулсан.`] : []),
+      ...(c.has("hurtWants", WAGE) ? [`${kid ? "Хүүхэд" : me.N} гэмтлээс болж ${mntWords(c.num("hurtWage"))}ийн цалин хөлс, орлого дутуу авсан.`] : []),
+      ...(c.has("hurtWants", MORAL) ? [`Гэмтлээс болж ${kid ? "хүүхдийн" : me.g} сэтгэцэд хор уршиг учирсан гэж ${me.n} үзэж байна.`] : []),
+    ];
     return [
       ...(kid ? [{ key: "kid", text: `Хохирогч нь ${me.g} насанд хүрээгүй хүүхэд ${c.field("hurtKid")} бөгөөд ${me.n} түүнийг хууль ёсоор төлөөлж байна.` }] : []),
-      { key: "hurt", text: `${dayMn(c.get("hurtOn"))} ${c.is("hurtHow", HIT) ? `${you.g} эзэмшлийн тээврийн хэрэгслийн улмаас` : c.is("hurtHow", BITTEN) ? `${you.g} эзэмшлийн амьтны улмаас` : c.is("hurtHow", BEATEN) ? "зодож, цохисны улмаас" : "хууль бус үйлдлийн улмаас"} ${whose} биед гэмтэл учирсан.` },
+      { key: "hurt", text: `${dayMn(c.get("hurtOn"))} ${
+          c.is("hurtHow", HIT) ? `${you.g} эзэмшлийн тээврийн хэрэгслийн улмаас ${whose} биед гэмтэл учирсан`
+          : c.is("hurtHow", BITTEN) ? `${you.g} эзэмшлийн амьтны улмаас ${whose} биед гэмтэл учирсан`
+          : c.is("hurtHow", BEATEN) ? `${doer(c, "hurtWho", w)} ${kid ? "хохирогч хүүхдийг" : me.acc} зодож, цохин, биед нь гэмтэл учруулсан`
+          : `${doer(c, "hurtWho", w)} хууль бус үйлдлээр ${whose} биед гэмтэл учруулсан`
+        }.` },
       ...(c.is("hurtHow", BITTEN) ? [{ key: "beast", text: `${you.N} амьтнаа санаатай, эсхүл илт болгоомжгүй тавьсан.` }] : []),
+      ...(lost.length ? [{ key: "lost", text: lost.join(" ") }] : []),
       ...policeFact(c, "hurtPolice"),
     ];
   },
@@ -292,6 +312,8 @@ const SECRET = "Хувийн нууц";
 const DENY = "Няцаалт хийлгэх";
 const ERASE = "Устгуулах";
 const PAY = "Мөнгөн нөхөн төлбөр авах";
+/** Шаардлагад бичигддэг хуулийн нэр томьёоны тайлбар (IH-511): зураг, эмнэлгийн нууц, бүтээлийн маргаанд ч хэрэглэнэ */
+export const IMMATERIAL = "Бичигт байгаа «эдийн бус гэм хор» гэдэг нь эд хөрөнгөд биш, хүний нэр төр, сэтгэл санаа зэрэгт учирсан хохирол юм.";
 const wants = (c: C) => (c.get("nameWhat") === FALSE ? "nameWants" : "nameWantsOff");
 
 export const HONOUR: Kind = {
@@ -316,7 +338,7 @@ export const HONOUR: Kind = {
   ],
   asks: (c, { you }): Ask[] => [
     ...(c.has("nameWants", DENY) ? [{ key: "deny", claim: `Дараах мэдээг ${you.g} тараасан хэлбэр, хэрэгслээр нь няцаалгах: ${joined(c, "nameWords")}.`, letter: `Дараах мэдээг тараасан хэлбэр, хэрэгслээрээ няцаах: ${joined(c, "nameWords")}.` }] : []),
-    ...(c.has("nameWantsOff", ERASE) ? [{ key: "erase", claim: `Тараасан мэдээллийг ${you.abl} устгуулж, цаашид тараахыг хориглох.`, letter: "Тараасан мэдээллээ устгаж, цаашид тараахгүй байх." }] : []),
+    ...(c.has("nameWantsOff", ERASE) ? [{ key: "erase", claim: `Тараасан мэдээллийг ${you.ins} устгуулж, цаашид тараахыг нь хориглох.`, letter: "Тараасан мэдээллээ устгаж, цаашид тараахгүй байх." }] : []),
     ...(c.has(wants(c), PAY) ? [{ key: "namePay", what: "эдийн бус гэм хорын нөхөн төлбөр", sum: c.num(c.is("nameWhat", FALSE) ? "nameSum" : "nameSumOff") }] : []),
   ],
   facts: (c, { me, you }) => [
@@ -340,8 +362,9 @@ export const HONOUR: Kind = {
   ],
   venue: () => "defendant",
   explain: (t) => [
-    ...(t.is("nameWhat", FALSE) ? ["Мэдээ үнэн гэдгийг тараасан хүн нь нотлох ёстой. Та тараасан гэдгийг нь, худал гэж үзэх шалтгаанаа харуулна."] : []),
+    ...(t.is("nameWhat", FALSE) ? ["Мэдээ үнэн гэдгийг тараасан хүн нь нотлох ёстой. Харин нөгөө тал үүнийг тараасан гэдгийг, мөн худал гэж үзэх шалтгаанаа та харуулна."] : []),
     "Тараасан хуудас, зурвасыг устгахаас нь өмнө дэлгэцийн зургийг огноо, холбоостой нь хадгалаарай.",
+    ...(t.has(wants(t), PAY) ? [IMMATERIAL] : []),
   ],
   warn: () => [{ text: "Мөнгөн нөхөн төлбөрийн хэмжээг шүүх тараасан хэрэгсэл, тарсан хүрээ, танд учирсан үр дагаврыг харж тогтооно.", law: "511.2" }],
   relies: ["21.2", "74.2"],

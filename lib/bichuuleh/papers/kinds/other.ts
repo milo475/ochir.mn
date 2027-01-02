@@ -2,7 +2,7 @@ import { YES } from "@/lib/bichuuleh/contracts/common";
 import { askChoice, askMoney, askYesNo, when } from "@/lib/bichuuleh/kit/assemble";
 import { contractLimit, type Ask, type Ground, type Kind } from "@/lib/bichuuleh/papers/kinds/kind";
 import { rows } from "@/lib/bichuuleh/contracts/common";
-import { LINE, mnt } from "@/lib/bichuuleh/text";
+import { LINE, mntWords } from "@/lib/bichuuleh/text";
 
 /** Жагсаалтад байхгүй маргаан: шаардлагаа хүн өөрөө бичнэ, хуулийн үндэслэлийг бид таамаглахгүй */
 const PEOPLE = "Хүн, компанитай маргаж байна";
@@ -36,7 +36,7 @@ export const OTHER: Kind = {
     { key: "elseLaw", label: "Тулгуурлах хууль, заалт. Мэдэхгүй бол хоосон үлдээнэ", placeholder: "Иргэний хуулийн 208.1", multiline: true },
   ],
   asks: (c): Ask[] => rows(c, "elseAsk", [LINE]).map((t, i) => ({ key: `ownAsk${i + 1}`, claim: sentence(t), letter: sentence(t), ...(c.yes("elsePriced") ? { worth: i ? 0 : c.num("elseSum") } : {}) })),
-  facts: (c) => (c.yes("elsePriced") ? [{ key: "sum", text: `Шаардаж байгаа зүйлийн нийт үнэ ${mnt(c.num("elseSum"))} болно.` }] : []),
+  facts: (c) => (c.yes("elsePriced") ? [{ key: "sum", text: `Шаардаж байгаа зүйлийн нийт үнэ ${mntWords(c.num("elseSum"))} болно.` }] : []),
   grounds: (c): Ground[] => ((c.details.extra.elseLaw ?? "").trim() ? rows(c, "elseLaw", []).map((t, i) => ({ key: `ownLaw${i + 1}`, text: sentence(t), law: [] })) : []),
   docs: [
     { option: "Гэрээ, тохиролцоо", text: "Гэрээ, тохиролцооны хуулбар" },
@@ -50,6 +50,6 @@ export const OTHER: Kind = {
   ],
   venue: (get) => (get("elseLand") === YES ? "estate" : "defendant"),
   court: (get) => (get("elseArea") === KIN ? "family" : "civil"),
-  explain: () => ["Энэ маргаанд бэлэн хуулийн үндэслэл байхгүй. Шаардлагаа өөрөө бичнэ, тохирох заалтыг «Хууль» хуудаснаас хайж болно."],
+  explain: () => ["Энэ төрлийн маргааны хуулийн үндэслэлийг бид урьдчилан бэлдээгүй. Шаардлага, хуулийн үндэслэлээ өөрөө бичнэ. Тохирох заалтыг «Хууль» хуудаснаас хайж болно."],
   warn: () => [contractLimit()],
 };

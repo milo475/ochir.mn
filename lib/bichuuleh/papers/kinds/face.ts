@@ -1,6 +1,7 @@
 import { askChoice, askDate, askMoney, askSome, askYesNo, when, type Ctx, type Tell } from "@/lib/bichuuleh/kit/assemble";
 import type { Said } from "@/lib/bichuuleh/kit/words";
 import { picked } from "@/lib/bichuuleh/multi";
+import { IMMATERIAL } from "@/lib/bichuuleh/papers/kinds/harm";
 import { joined, type Ask, type Get, type Ground, type Kind, type Office, type Who } from "@/lib/bichuuleh/papers/kinds/kind";
 import { CHILD_OFFICE_LAW, IP_LAW, RIGHTS_LAW, childOffice, ipOffice, rightsOffice } from "@/lib/bichuuleh/papers/kinds/offices";
 import { CHILD, CHILD_LAW, GAVE_LETTER, LATE, childFact, childField, type Whose } from "@/lib/bichuuleh/papers/kinds/shared-k-self";
@@ -91,6 +92,7 @@ const restore = ({ you }: Who, what: string): Ground => ({ key: "restore", text:
 const mindFact = (c: Ctx, { me }: Who, p: Whose): ClauseSource[] => (wants(c.get, MORAL) ? [{ key: "mind", text: `Үүнээс болж ${p.g} сэтгэцэд хор уршиг учирсан гэж ${me.n} үзэж байна.` }] : []);
 const mindAsk = (c: Ctx): Ask[] => (wants(c.get, MORAL) ? [{ key: "mind", what: "сэтгэцэд учирсан хор уршгийн нөхөн төлбөр", sum: c.num("faceMoral") }] : []);
 const mindGround = (c: Ctx, { you }: Who): Ground[] => (wants(c.get, MORAL) ? [{ key: "mind", text: `Иймд ${you.n} сэтгэцэд учирсан хор уршгийг мөнгөөр арилгах үүрэгтэй.`, law: ["497.1", "230.2", "511.3"] }] : []);
+const payFact = (c: Ctx, { me }: Pick<Who, "me">): ClauseSource[] => (wants(c.get, PAY) ? [{ key: "pay", text: `Үүнээс болж эдийн бус гэм хор учирсан гэж ${me.n} үзэж байна.` }] : []);
 const payAsk = (c: Ctx): Ask[] => (wants(c.get, PAY) ? [{ key: "pay", what: "эдийн бус гэм хорын нөхөн төлбөр", sum: c.num("facePay") }] : []);
 
 interface Case {
@@ -133,7 +135,8 @@ const ad: Case = {
     { key: "used", text: `${you.N} дараах зар сурталчилгаанд ${p.g} ${used(c)} ашигласан: ${where(c)}.` },
     { key: "ok", text: c.is("faceAdOk", OTHER_USE) ? `${me.N} үүнийг зөвхөн өөр зорилгоор ашиглахыг зөвшөөрсөн бөгөөд энэ зар сурталчилгаанд ашиглахыг зөвшөөрөөгүй.` : `${you.N} үүний өмнө ${me.g} зөвшөөрлийг аваагүй.` },
     known(c, me),
-    ...(wants(c.get, FEE) ? [{ key: "fee", text: `${p.N} зар сурталчилгаанд хөлстэй оролцдог бөгөөд ийм зард авдаг хөлс нь ${mntWords(c.num("faceFee"))} байна.` }] : []),
+    ...(wants(c.get, FEE) ? [{ key: "fee", text: `${p.N} зар сурталчилгаанд хөлстэй оролцдог бөгөөд ийм зард ${mntWords(c.num("faceFee"))}ийн хөлс авдаг.` }] : []),
+    ...payFact(c, { me }),
   ],
   grounds: (c, w, p) => [
     { key: "ad", text: `Иймд ${w.you.n} ${p.g} ${used(c)} зар сурталчилгаанд ашиглахын өмнө зөвшөөрөл авах ёстой байсан.`, law: ["L259-23.1"] },
@@ -175,6 +178,7 @@ const post: Case = {
     { key: "posted", text: `${you.N} ${p.g} дүрс бүхий дараах зураг, бичлэгийг олон нийтэд ил болгосон: ${where(c)}.` },
     { key: "ok", text: c.is("faceOk", OTHER_USE) ? `${me.N} үүнийг зөвхөн өөр зорилгоор ашиглахыг зөвшөөрсөн бөгөөд олон нийтэд ил болгохыг зөвшөөрөөгүй.` : `${me.N} үүнийг зөвшөөрөөгүй.` },
     known(c, me),
+    ...payFact(c, { me }),
   ],
   grounds: (c, w, p) => [
     isDead(c.get) ? family(w, "зураг, бичлэгийг ил болгохын өмнө") : { key: "image", text: `Иймд ${w.you.n} ${p.g} дүрсийг зөвшөөрөлгүй нийтэлснээс учирсан гэм хорыг арилгах үүрэгтэй.`, law: ["21.5", "21.9"] },
@@ -260,7 +264,7 @@ const how = (get: Get): How => HOW[get("faceHow")] ?? HOW[ONLINE]!;
 /** Мэдээллийн эзний мэдэх эрх: шаардах бичиг, гомдолд */
 const tells = (c: Ctx, w: Who) => [how(c.get).tell].flatMap((x) => (x && !w.court && !isDead(c.get) ? [x] : []));
 const toRights = (c: Ctx, check: string): Office => rightsOffice(check, { person: isHuman(c.get), ...(holder(c.get) === STATE || (isHuman(c.get) && !c.is("faceWhat", HOLDER)) ? { law: ["L15152-20.1", `${INFO}-24.1.2`] } : {}) });
-const STATE_WAY: Note = { text: "Төрийн байгууллагын шийдвэрийг эсэргүүцэх гомдлыг мэдэгдсэнээс нь хойш 30 хоногийн дотор дээд байгууллагад нь гаргана. Комисст хандсан ч энэ хугацааг бүү алдаарай.", law: "L11259-94.1" };
+const STATE_WAY: Note = { text: "Төрийн байгууллагын шийдвэрийг эсэргүүцэх бол шийдвэрийг танд мэдэгдсэнээс хойш 30 хоногийн дотор дээд байгууллагад нь гомдол гаргана. Хүний эрхийн Үндэсний Комисст хандсан ч энэ хугацааг бүү алдаарай.", law: "L11259-94.1" };
 const data: Case = {
   subject: (c) => how(c.get).subject,
   field: (get) => ({ label: how(get).label, placeholder: how(get).holder, multiline: true }),
@@ -510,7 +514,7 @@ export const FACE: Kind = {
   ],
   venue: () => "defendant",
   quick: (c) => (c.is("faceWhat", AD) ? !wants(c.get, PAY) : c.is("faceWhat", DATA) ? !wants(c.get, MORAL) : false),
-  explain: (t) => caseOf(t.get).explain(t),
+  explain: (t) => [...caseOf(t.get).explain(t), ...(wants(t.get, PAY) ? [IMMATERIAL] : [])],
   warn: (t) => [
     ...(caseOf(t.get).warn?.(t) ?? []),
     ...(wants(t.get, PAY) ? [{ text: "Мөнгөн нөхөн төлбөрийн хэмжээг шүүх тараасан хэрэгсэл, тарсан хүрээ, учирсан үр дагаврыг харж тогтооно.", law: "511.2" }] : []),

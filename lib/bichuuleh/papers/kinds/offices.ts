@@ -266,7 +266,7 @@ export function board(b: Board, id: string, about: string, showIf?: DraftQuestio
   const tooLate = strict ? received(b, "өнгөрсөн") : "";
   return {
     question: askChoice(id, `${capital(b.d)} гомдол гаргасан уу?`, b.short.label, [decided, ...(strict ? [tooLate] : []), SILENT, NOT_YET], {
-      help: b.days ?? `${b.short.n} гомдлыг 30 хоногийн дотор шийддэг, 30 хүртэл хоногоор сунгаж болно.`,
+      help: `${b.days ?? `${b.short.n} гомдлыг 30 хоногийн дотор шийддэг, 30 хүртэл хоногоор сунгаж болно.`} Гомдлоо өгөөд хариугаа хүлээж байгаа, хугацаа нь дуусаагүй бол «${NOT_YET}» гэж сонгоорой.`,
       ...(showIf ? { showIf } : {}),
       ...(strict ? { stop: { is: tooLate, message: `${capital(b.g)} шийдвэрийг авснаас хойш ${b.term!.within} дотор шүүхэд хандах ёстой. Хүндэтгэх шалтгаантай хоцорсон бол шүүхийн тамгын газраас хугацаа сэргээлгэх талаар асуугаарай.` } } : {}),
     }),

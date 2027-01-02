@@ -65,5 +65,5 @@ export const besideLaw = (p: Part, on: (get: Get) => boolean = () => true): Part
     const said = p.explain?.(t) ?? [];
     return said.length && !t.yes("penalty") && on(t.get) ? [`${SPARE} хоцорсон ч алданги тооцохгүй. Харин учирсан хохирлыг нэхэж болно.`] : said;
   },
-  warnings: (t) => (p.warnings?.(t) ?? []).map((x) => (x.law === "232.7" && on(t.get) ? { ...x, text: `${SPARE} нөгөө тал хоцорсон ч алданги шаардах эрхгүй. Харин учирсан хохирлоо нотолж нэхэмжилж болно.` } : x)),
+  warnings: (t) => (p.warnings?.(t) ?? []).map((x) => (x.law === "232.7" && on(t.get) ? { ...x, text: `${SPARE} нөгөө тал хоцорсон ч та алданги шаардах эрхгүй. Харин учирсан хохирлоо нотолж нэхэмжилж болно.` } : x)),
 });

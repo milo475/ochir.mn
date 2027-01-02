@@ -39,7 +39,7 @@ const where = place("at", "Аль дүүрэг, аймаг вэ?", "Аль ну�
 });
 
 const others: Part = {
-  questions: [askYesNo("others", "Хамт хариуцах өөр хүн, компани бий юу?", "Өөр хариуцагч", { showIf: [when("about", ...options((k) => k.others ?? !k.court))], help: "Хамт зээлсэн, хамт хохироосон, хамт өвлөсөн хүмүүс байвал «Тийм». Нэхэмжлэлд бүгд хариуцагч болно." })],
+  questions: [askYesNo("others", "Хамт хариуцах өөр хүн, компани бий юү?", "Өөр хариуцагч", { showIf: [when("about", ...options((k) => k.others ?? !k.court))], help: "Хамт зээлсэн, хамт хохироосон, хамт өвлөсөн хүмүүс байвал «Тийм». Нэхэмжлэлд бүгд хариуцагч болно." })],
   fields: (a: Answers) => (a.others === YES ? [{ key: "othersWho", label: "Өөр хариуцагч бүрийн овог, нэр, хаяг. Мөр бүрд нэг", placeholder: "Батын Ганбат, Баянгол дүүрэг, 3-р хороо, 15-р байр, 24 тоот", multiline: true }] : []),
 };
 
@@ -60,22 +60,24 @@ const wishes: Part = {
     ...((a.wishes ?? "").includes(PROOF) ? [{ key: "wishProof", label: "Ямар баримтыг хаанаас гаргуулах вэ?", placeholder: "Хариуцагчийн дансны хуулга, тухайн банкнаас", multiline: true }] : []),
     ...((a.wishes ?? "").includes(WITNESS) ? [{ key: "wishWitness", label: "Гэрчийн овог, нэр, хаяг, утас, юу мэдэхийг нь бичнэ үү", placeholder: "Дорж Сараа, 99112233, мөнгө өгөхөд хамт байсан", multiline: true }] : []),
     ...((a.wishes ?? "").includes(EXPERT) ? [{ key: "wishExpert", label: "Шинжээчээр юуг тогтоолгох вэ?", placeholder: "Засварын чанар, доголдлыг арилгах зардлын хэмжээ" }] : []),
+    ...((a.wishes ?? "").includes(FIND) && a.others === YES ? [{ key: "wishFind", label: "Аль хариуцагчийн хаягийг тогтоолгох вэ? Овог, нэрийг нь бичнэ үү", placeholder: "Батын Ганбат" }] : []),
   ],
 };
 const lines = (c: Ctx, key: string) => rows(c, key, [LINE]).join("; ");
-const wished = (c: Ctx): ClauseSource[] => [
+/** Хураамжаас хуулиар чөлөөлөгдсөн нэхэмжлэлд (`free`) хураамжийн хүсэлт гаргахгүй */
+const wished = (c: Ctx, free: boolean): ClauseSource[] => [
   ...(c.yes("hold") ? [{ key: "hold", text: `Шүүхээс гарах шийдвэрийн биелэлтийг баталгаажуулахаар ${c.yes("others") ? MANY.g : c.B.g} эд хөрөнгө, мөнгийг нэхэмжлэлийн үнийн дүнгийн хэмжээгээр битүүмжилж өгнө үү.`, law: ["IHSH-69.1.1"] }] : []),
-  ...(c.has("wishes", NO_FEE) ? [{ key: "noFee", text: `${CLAIMANT} төлбөрийн чадваргүй тул улсын тэмдэгтийн хураамж төлөхөөс чөлөөлж өгнө үү.`, law: ["IHSH-58.3"] }] : []),
-  ...(c.has("wishes", IN_PARTS) ? [{ key: "inParts", text: `${CLAIMANT}ийн эд хөрөнгийн байдлыг харгалзан улсын тэмдэгтийн хураамжийг хэсэгчлэн, эсхүл хойшлуулан төлүүлж өгнө үү.`, law: ["IHSH-58.4"] }] : []),
-  ...(c.has("wishes", PROOF) ? [{ key: "proof", text: `Дараах нотлох баримтыг ${CLAIMANT} өөрөө авах боломжгүй тул шүүхээс гаргуулж өгнө үү: ${lines(c, "wishProof")}.`, law: ["IHSH-38.6"] }] : []),
+  ...(!free && c.has("wishes", NO_FEE) ? [{ key: "noFee", text: `${CLAIMANT} төлбөрийн чадваргүй тул улсын тэмдэгтийн хураамж төлөхөөс чөлөөлж өгнө үү.`, law: ["IHSH-58.3"] }] : []),
+  ...(!free && c.has("wishes", IN_PARTS) ? [{ key: "inParts", text: `${CLAIMANT}ийн эд хөрөнгийн байдлыг харгалзан улсын тэмдэгтийн хураамжийг хэсэгчлэн, эсхүл хойшлуулан төлүүлж өгнө үү.`, law: ["IHSH-58.4"] }] : []),
+  ...(c.has("wishes", PROOF) ? [{ key: "proof", text: `Дараах нотлох баримтыг ${CLAIMANT} өөрөө авах боломжгүй тул шүүх гаргуулж өгнө үү: ${lines(c, "wishProof")}.`, law: ["IHSH-38.6"] }] : []),
   ...(c.has("wishes", WITNESS) ? [{ key: "witness", text: `Дараах гэрчээс мэдүүлэг авч өгнө үү: ${lines(c, "wishWitness")}.`, law: ["IHSH-38.6"] }] : []),
   ...(c.has("wishes", EXPERT) ? [{ key: "wishExpert", text: `Шинжээч томилж, дараах асуудлаар дүгнэлт гаргуулж өгнө үү: ${c.field("wishExpert")}.`, law: ["IHSH-47.1"] }] : []),
-  ...(c.has("wishes", FIND) ? [{ key: "find", text: `${DEFENDANT}ийн оршин суугаа газрын хаяг мэдэгдэхгүй байгаа тул түүнийг эрэн сурвалжлуулж өгнө үү.`, law: ["IHSH-14.4"] }] : []),
+  ...(c.has("wishes", FIND) ? [{ key: "find", text: `${c.yes("others") ? "Дараах хариуцагчийн" : `${DEFENDANT}ийн`} одоо оршин суугаа (оршин байгаа) газрын хаяг мэдэгдэхгүй байгаа тул түүнийг эрэн сурвалжлуулж өгнө үү${c.yes("others") ? `: ${c.field("wishFind")}` : ""}.`, law: ["IHSH-14.4"] }] : []),
 ];
 
 // ───────────────────────── Шаардлага, үнэ ─────────────────────────
 
-const askText = (x: Ask, w: Who): string => (isMoney(x) ? `${w.you.Abl} ${x.what} ${mntWords(x.sum)} гаргуулж, ${w.me.d} олгох.` : x.claim);
+const askText = (x: Ask, w: Who): string => (isMoney(x) ? `${capital(x.what)} ${mntWords(x.sum)}ийг ${w.you.abl} гаргуулж, ${w.me.d} олгох.` : x.claim);
 const costs = (k: Kind, c: Ctx, w: Who): ClauseSource => ({
   key: "costs",
   text: `${k.free?.(c) ? "Шүүхийн зардлыг" : "Улсын тэмдэгтийн хураамж, шүүхийн бусад зардлыг"} ${w.you.abl} гаргуулах.`,
@@ -184,7 +186,7 @@ export const claim = paper({
     { key: "price", heading: "Нэхэмжлэлийн үнэ", parts: [from(form, price)] },
     { key: "facts", heading: "Үйл баримт", parts: [from(form, (k, c, w) => [...k.facts(c, w).map((x) => ({ ...x, key: `fact_${x.key}` })), ...givenFact(c, w)]), story(), termFacts] },
     { key: "grounds", heading: "Хуулийн үндэслэл", parts: [from(form, (k, c, w) => quoted(k.grounds(c, w)).map((x) => ({ ...x, key: x.key.startsWith("own") ? x.key : `law_${x.key}` }))), termGrounds] },
-    { key: "requests", heading: "Шүүхэд гаргах хүсэлт", numbered: true, parts: [from(form, (k, c, w) => [...(k.requests?.(c, w) ?? []), ...wished(c)].map((x) => ({ ...x, key: `ask_${x.key}` })))] },
+    { key: "requests", heading: "Шүүхэд гаргах хүсэлт", numbered: true, parts: [from(form, (k, c, w) => [...(k.requests?.(c, w) ?? []), ...wished(c, !!k.free?.(c))].map((x) => ({ ...x, key: `ask_${x.key}` })))] },
     { key: "docs", heading: "Хавсаргасан баримт бичиг", numbered: true, parts: [docsPart(form, (c, k) => {
       const free = k.free?.(c);
       return [

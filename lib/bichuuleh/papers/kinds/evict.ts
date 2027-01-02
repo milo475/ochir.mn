@@ -72,7 +72,7 @@ const mayBeOver = (g: Get) => (g("evictHow") === TOLD ? !home(g) && byNotice(g) 
 const ownTerm = (g: Get) => g("evictNoticeIn") === MORE || (g("evictNoticeIn") === LESS && g("evictFurnished") !== YES);
 
 /** Байрыг хэдий хүртэл ашиглах вэ: «Гэрээний хугацаа дуусах … өдрийг дуустал» */
-function until(c: Ctx): string {
+function until(c: Ctx, { N }: Who["you"]): string {
   const [ends, on, year] = [c.get("evictEnds"), c.get("evictNoticeOn"), c.get("evictYearEnds")].map((x) => (/^\d/.test(x) ? x : "")) as [string, string, string];
   const end = `Гэрээний хугацаа дуусах ${untilDayMn(ends)}`;
   const sooner = ` (гэрээний хугацаа түрүүлж дуусвал ${untilDayMn(ends)})`;
@@ -81,7 +81,7 @@ function until(c: Ctx): string {
   const own = ownTerm(c.get);
   const over = on && !own ? addMonths(on, 3) : "";
   if (over && ends && ends <= over) return end;
-  const from = `Гэрээг цуцлах тухай ${c.is("evictNotice", ORAL) ? "бичгээр" : dayMn(on)} мэдэгдсэнээс хойш`;
+  const from = c.is("evictNotice", ORAL) ? `${N} гэрээг цуцлах тухай бичгээр мэдэгдэж, түүнээс хойш` : `Гэрээг цуцлах тухай ${dayMn(on)} мэдэгдсэнээс хойш`;
   const term = own ? `${from} гэрээнд заасан хугацаа өнгөртөл` : over ? `${from} гурван сар өнгөрөх ${untilDayMn(over)}` : `${from} гурван сар өнгөртөл`;
   return `${term}${c.is("evictTerm", RUNNING) && !(over && ends) ? sooner : ""}`;
 }
@@ -105,7 +105,7 @@ const questions: DraftQuestion[] = [
   askChoice("evictPlace", "Ямар байрны тухай вэ?", "Түрээсэлсэн байр", [HOME, SHOP, FREE, STAFF], {
     help: "Гараж, хашааны газар түрээсэлсэн бол «Өөр асуудал» гэж сонгоорой.",
     stop: [
-      { is: FREE, message: "Үнэгүй суулгасан байр өөрт нь зайлшгүй хэрэгтэй болсон, эсвэл ямар зорилгоор суулгахаа тохироогүй бол эзэн нь түүнийг буцааж авах эрхтэй. Нүүх өдрөө эзэнтэй нь бичгээр тохироорой. Таныг албадан гаргахын тулд эзэн нь шүүхэд хандах ёстой. Гэр бүлийн, эсвэл хамтын өмчийн байр бол «Гэрлэлтээ цуцлуулмаар байна», «Дундын байр, хөрөнгөө хуваамаар байна» гэснээс тохирохыг нь сонгоорой." },
+      { is: FREE, message: "Үнэгүй суулгасан байр эзэнд нь зайлшгүй хэрэгтэй болсон, эсвэл ямар зорилгоор суулгахаа тохироогүй бол эзэн нь байраа буцааж авах эрхтэй. Нүүх өдрөө эзэнтэй нь бичгээр тохироорой. Таныг албадан гаргахын тулд эзэн нь шүүхэд хандах ёстой. Гэр бүлийн, эсвэл хамтын өмчийн байр бол «Гэрлэлтээ цуцлуулмаар байна», «Дундын байр, хөрөнгөө хуваамаар байна» гэснээс тохирохыг нь сонгоорой." },
       { is: STAFF, message: "Ажил, албан тушаалаас гарахад ажил олгогч байраа буцааж авах эрхтэй болдог тул энэ бичиг тохирохгүй. Тохирсон хугацаатай гэрээ байгаа бол цуцлахаас гурван сарын өмнө мэдэгдэх ёстойг ажил олгогчид бичгээр сануулаарай. Ажлаас үндэслэлгүй гаргасан бол «Ажил олгогчтойгоо маргаж байна» гэж сонгоорой." },
     ],
   }),
@@ -130,7 +130,7 @@ const questions: DraftQuestion[] = [
     ask: (g) => ({ label: moved(g) ? "Таныг гаргах үед гэрээний хугацаа дууссан байсан уу?" : "Гэрээний хугацаа дууссан уу?", ...(home(g) ? { help: "Бичгээр хийгээгүй бол амаар юу гэж тохирсноо бодоорой." } : {}) }),
   }),
   askDate("evictEnds", "Гэрээ хэзээ дуусах вэ?", "Гэрээ дуусах өдөр", { showIf: [when("evictTerm", RUNNING)], ask: (g) => ({ label: moved(g) ? "Гэрээ хэзээ дуусах байсан бэ?" : "Гэрээ хэзээ дуусах вэ?" }) }),
-  askChoice("evictOwes", "Одоо түрээсийн өртэй юу?", "Түрээсийн өр", [PAID, SHORT, LONG], {
+  askChoice("evictOwes", "Одоо түрээсийн өртэй юү?", "Түрээсийн өр", [PAID, SHORT, LONG], {
     skip: noLease,
     stop: { is: LONG, message: "Түрээсээ гурван сар төлөөгүй бол түрээслүүлэгч гэрээг хугацаанаас нь өмнө цуцалж болдог тул энэ бичгийг хийх үндэслэлгүй. Эхлээд өрөө төлөх хуваарийг түрээслүүлэгчтэй бичгээр тохироорой. Таныг албадан гаргахын тулд түрээслүүлэгч шүүхэд хандах ёстой." },
   }),
@@ -191,13 +191,13 @@ const questions: DraftQuestion[] = [
 
 const asks = (c: Ctx, { me, you }: Who): Ask[] => [
   ...(c.is("evictHow", TOLD)
-    ? [{ key: "stay", claim: `${until(c)} дараах байрыг ${me.d} саадгүй ашиглуулахыг ${you.d} даалгах: ${place(c)}.`, letter: `${until(c)} дараах байрыг ${me.d} саадгүй ашиглуулж, түүнээс өмнө чөлөөлөхийг шаардахгүй байх: ${place(c)}.` }]
+    ? [{ key: "stay", claim: `${until(c, you)} дараах байрыг ${me.d} саадгүй ашиглуулахыг ${you.d} даалгах: ${place(c)}.`, letter: `${until(c, you)} дараах байрыг ${me.d} саадгүй ашиглуулж, түүнээс өмнө чөлөөлөхийг шаардахгүй байх: ${place(c)}.` }]
     : c.is("evictHow", CUT)
       ? [{ key: "restore", claim: `Дараах байрны ${supplies(c, "g")} хангамжийг сэргээж, цаашид таслахгүй байхыг ${you.d} даалгах: ${place(c)}.`, letter: `Дараах байрны ${supplies(c, "g")} хангамжийг сэргээж, цаашид таслахгүй байх: ${place(c)}.` }]
       : c.is("evictHow", LOCKED)
         ? [{ key: "enter", claim: `Дараах байранд ${me.acc} нэвтрүүлж, байрыг саадгүй ашиглуулахыг ${you.d} даалгах: ${place(c)}.`, letter: `Дараах байранд ${me.acc} нэвтрүүлж, байрыг саадгүй ашиглуулах: ${place(c)}.` }]
         : []),
-  ...(c.get("evictRentSum") ? [{ key: "rent", what: c.is("evictHow", CUT) ? "байрыг бүрэн ашиглаж чадаагүй хугацаанд илүү төлсөн түрээс" : "байрыг ашиглаагүй хугацаанд төлсөн түрээс", sum: c.num("evictRentSum") }] : []),
+  ...(c.get("evictRentSum") ? [{ key: "rent", what: c.is("evictHow", CUT) ? "байрыг бүрэн ашиглаж чадаагүй хугацаанд илүү төлсөн түрээс" : "байрыг ашиглаагүй хугацаанд ногдох түрээс", sum: c.num("evictRentSum") }] : []),
   ...(c.get("evictDeposit") ? [{ key: "deposit", what: "барьцаа мөнгө (дэнчин)", sum: c.num("evictDeposit") }] : []),
   ...(c.get("evictLoss") ? [{ key: "loss", what: "учирсан хохирол", sum: c.num("evictLoss") }] : []),
   ...(wants(c.get, THINGS) ? [{ key: "things", claim: `Дараах эд зүйлийг ${you.abl} гаргуулж, ${me.d} буцаан өгүүлэх: ${joined(c, "evictThings")}.`, letter: `Дараах эд зүйлийг ${me.d} буцааж өгөх: ${joined(c, "evictThings")}.`, worth: c.num("evictThingsPrice") }] : []),
@@ -229,7 +229,7 @@ function facts(c: Ctx, w: Who): ClauseSource[] {
               ? `Гэрээний хугацаа ${dayMn(c.get("evictEnds"))} ${moved(c.get) ? "дуусах байсан" : "дуусна"}.`
               : c.is("evictTerm", OPEN)
                 ? "Гэрээг тодорхой бус хугацаагаар байгуулсан."
-                : `Гэрээний хугацаа дууссаны дараа ${me.n} байрыг үргэлжлүүлэн ашигласан бөгөөд түрээслүүлэгч үүнээс татгалзаагүй.`,
+                : `Гэрээний хугацаа дууссаны дараа ${me.n} байрыг үргэлжлүүлэн ашигласан бөгөөд ${buyer ? "түрээслүүлэгч" : you.n} үүнээс татгалзаагүй.`,
           },
         ]),
     ...(c.is("evictOwes", PAID) ? [{ key: "paid", text: `${me.N} төлөх хугацаа нь болсон түрээсээ бүрэн төлсөн.` }] : []),
@@ -237,12 +237,12 @@ function facts(c: Ctx, w: Who): ClauseSource[] {
       ? [
           { key: "told", text: `${you.N} ${me.abl} байрыг чөлөөлөхийг шаардаж байна.${WHY_SAID[c.get("evictWhy")] ? ` ${WHY_SAID[c.get("evictWhy")]!(w)}` : ""}` },
           ...(c.is("evictNoticeIn", LESS, MORE) ? [{ key: "agreed", text: `Гэрээнд цуцлахаас өмнө мэдэгдэх хугацааг гурван сараас ${c.is("evictNoticeIn", LESS) ? "богиноор" : "багагүй байхаар"} заасан.${c.yes("evictFurnished") ? " Байрыг тавилгатай нь түрээсэлсэн." : ""}` }] : []),
-          ...(c.is("evictNotice", ORAL) ? [{ key: "notice", text: `${you.N} гэрээг цуцлах тухай зөвхөн амаар хэлсэн, бичгээр мэдэгдээгүй.` }] : c.is("evictNotice", WRITTEN) || c.is("evictPassed", NO) ? [{ key: "notice", text: `${you.N} гэрээг цуцлах тухай ${dayMn(c.get("evictNoticeOn"))} мэдэгдсэн бөгөөд цуцлах хугацаа дуусаагүй байна.` }] : []),
+          ...(c.is("evictNotice", ORAL) ? [{ key: "notice", text: `${you.N} гэрээг цуцлах тухай зөвхөн амаар хэлсэн, бичгээр мэдэгдээгүй.` }] : c.is("evictNotice", WRITTEN) || c.is("evictPassed", NO) ? [{ key: "notice", text: `${you.N} гэрээг цуцлах тухай ${dayMn(c.get("evictNoticeOn"))} мэдэгдсэн бөгөөд түүнээс хойш хууль, эсхүл гэрээнд заасан хугацаа өнгөрөөгүй байна.` }] : []),
         ]
       : []),
     ...(c.is("evictHow", CUT) ? [{ key: "cut", text: `${you.N} байрны ${supplies(c, "acc")} ${dayMn(c.get("evictOn"))} тасалсан бөгөөд одоог хүртэл сэргээгээгүй байна.` }] : []),
     ...(c.is("evictHow", LOCKED) ? [{ key: "locked", text: `${you.N} байрны цоожийг ${dayMn(c.get("evictOn"))} сольсон бөгөөд түүнээс хойш ${me.acc} байранд оруулахгүй байна.` }] : []),
-    ...(moved(c.get) ? [{ key: "moved", text: `${you.N} байрыг чөлөөлөхийг шаардаж, ${me.n} ${dayMn(c.get("evictOn"))} байрнаас гарсан.${WHY_SAID[c.get("evictWhy")] ? ` ${WHY_SAID[c.get("evictWhy")]!(w)}` : ""}` }] : []),
+    ...(moved(c.get) ? [{ key: "moved", text: `${you.N} байрыг чөлөөлөхийг шаардсан бөгөөд ${me.n} ${dayMn(c.get("evictOn"))} байрнаас гарсан.${WHY_SAID[c.get("evictWhy")] ? ` ${WHY_SAID[c.get("evictWhy")]!(w)}` : ""}` }] : []),
     ...(c.get("evictRentSum") ? [{ key: "rent", text: `${me.N} ${moved(c.get) ? "түрээсийг урьдчилж" : "энэ хугацааны түрээсийг"} төлсөн. ${c.is("evictHow", CUT) ? "Байрыг бүрэн ашиглаж чадаагүй тул илүү төлсөн" : "Байрыг ашиглаагүй хугацаанд ногдох"} ${mntWords(c.num("evictRentSum"))}ийг ${you.n} буцааж өгөөгүй байна.` }] : []),
     ...(c.get("evictDeposit") ? [{ key: "deposit", text: `${me.N} түрээсийн гэрээ хийхдээ барьцаа мөнгө (дэнчин) өгсөн бөгөөд ${you.n} ${mntWords(c.num("evictDeposit"))}ийг буцааж өгөөгүй байна.` }] : []),
     ...(c.get("evictLoss") ? [{ key: "loss", text: `${moved(c.get) ? `${you.N} ${baseless(c.get) ? "гэрээний хугацаа дуусаагүй байхад байрыг чөлөөлүүлсэн" : yearEnd(c.get) ? "түрээсийн жил дуусаагүй байхад байрыг чөлөөлүүлсэн" : `гэрээг цуцлах тухай тогтоосон хугацааны өмнө ${home(c.get) ? "бичгээр " : ""}мэдэгдээгүй`}. Үүний` : `${you.G} дээрх үйлдлийн`} улмаас ${me.d} дараах хохирол учирсан: ${joined(c, "evictLossWhat")}.` }] : []),
@@ -303,7 +303,7 @@ function grounds(c: Ctx, w: Who): Ground[] {
           ? [{ key: "rent", text: `${you.N} тасалсан хангамжийг сэргээгээгүй тул ${me.n} түрээсийг бууруулж, илүү төлсөн хэсгийг буцаан шаардаж байна.`, law: ["289.5", "290.5", "492.1.1"] }]
           : [{ key: "rent", text: `${me.N} байрыг өөрийн буруугүйгээр ашиглаагүй хугацааны түрээсийг төлөх үүрэггүй тул төлснөө буцаан шаардаж байна.`, law: ["289.2.1", "492.1.1"] }]
       : []),
-    ...(deposit ? [{ key: "deposit", text: `${me.N} байрыг чөлөөлж, гэрээ дуусгавар болсон тул дэнчинд өгсөн мөнгийг ${you.n} буцааж өгөх үүрэгтэй.`, law: ["233.2"] }] : []),
+    ...(deposit ? [{ key: "deposit", text: `${me.N} байрыг чөлөөлж, гэрээ дуусгавар болсон тул барьцаа мөнгийг (дэнчинг) ${you.n} буцааж өгөх үүрэгтэй.`, law: ["233.2"] }] : []),
     ...(loss && moved(c.get)
       ? [
           ...whyGround(c, w).map((x) => ({ ...x, law: [...base, ...x.law] })),

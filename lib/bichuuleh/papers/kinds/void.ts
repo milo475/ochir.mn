@@ -20,11 +20,11 @@ const GAVE_MONEY = "Мөнгө";
 const GAVE_THING = "Байр, машин, эд зүйл";
 
 /** Шалтгаан бүр: үйл баримт, үндэслэл */
-const WHY: Record<string, { law: string[]; fact(me: { N: string; acc: string; Acc: string; abl: string }, you: { N: string; d: string }): string; so(you: { n: string }): string }> = {
+const WHY: Record<string, { law: string[]; fact(me: { N: string; n: string; acc: string; Acc: string; abl: string }, you: { N: string; d: string }): string; so(me: { N: string }): string }> = {
   [TRICKED]: { law: ["59.1"], fact: (me, y) => `${y.N} ${me.acc} хуурч мэхлэн энэ гэрээг хийлгэсэн.`, so: () => "Энэ гэрээг хууран мэхэлж хийлгэсэн." },
   [HID]: { law: ["59.2"], fact: (me, y) => `${y.N} энэ гэрээг хийхэд саад болох нөхцөл байдлыг ${me.abl} нуусан.`, so: () => "Нуусан нөхцөл байдлыг гэрээ хийсний дараа мэдсэн." },
-  [FORCED]: { law: ["60.1", "60.2"], fact: (me) => `${me.N} хүч хэрэглэсэн, эсхүл хүч хэрэглэхээр заналхийлсний улмаас энэ гэрээг хийсэн.`, so: () => "Энэ гэрээг өөрийн хүсэл зоригоор хийгээгүй." },
-  [MISTOOK]: { law: ["58.1", "58.2"], fact: (me, y) => `${me.N} энэ гэрээг агуулгыг нь эндүүрч хийсэн. Эндүүрснээ мэдээд ${y.d} мэдэгдсэн.`, so: () => "Энэ гэрээг ноцтой төөрөгдлийн улмаас хийсэн." },
+  [FORCED]: { law: ["60.1", "60.2"], fact: (me) => `Хүч хэрэглэсэн, эсхүл хүч хэрэглэхээр заналхийлсний улмаас ${me.n} энэ гэрээг хийсэн.`, so: (me) => `${me.N} энэ гэрээг өөрийн хүсэл зоригоор хийгээгүй.` },
+  [MISTOOK]: { law: ["58.1", "58.2"], fact: (me, y) => `${me.N} агуулгыг нь эндүүрч энэ гэрээг хийсэн. Эндүүрснээ мэдээд ${y.d} мэдэгдсэн.`, so: () => "Энэ гэрээг ноцтой төөрөгдлийн улмаас хийсэн." },
   [SHAM]: { law: ["56.1.2"], fact: () => "Энэ гэрээг биелүүлэх зорилгогүйгээр, зөвхөн дүр үзүүлэн хийсэн.", so: () => "Энэ гэрээ дүр үзүүлэн хийсэн хэлцэл тул хүчин төгөлдөр бус." },
   [COVER]: { law: ["56.1.3"], fact: () => "Энэ гэрээг өөр хэлцлийг халхавчлах зорилгоор хийсэн.", so: () => "Энэ гэрээ өөр хэлцлийг халхавчилсан тул хүчин төгөлдөр бус." },
   [NOTARY]: { law: ["109.2", "56.1.8"], fact: () => "Энэ гэрээгээр үл хөдлөх хөрөнгө өмчлөх эрхийг шилжүүлэхээр тохирсон боловч нотариатаар гэрчлүүлээгүй.", so: () => "Энэ гэрээ хуулиар тогтоосон хэлбэрийг зөрчсөн тул хүчин төгөлдөр бус." },
@@ -44,16 +44,16 @@ export const VOID: Kind = {
   questions: [
     askChoice("voidWhy", "Гэрээ яагаад хүчингүй байх ёстой вэ?", "Хүчингүй байх шалтгаан", Object.keys(WHY)),
     askDate("voidOn", "Гэрээг хэзээ хийсэн бэ?", "Гэрээ хийсэн өдөр"),
-    askChoice("voidYear", "Үүнийг мэдсэнээс хойш нэг жил болсон уу?", "Нэг жилийн хугацаа", [WITHIN, RAISED, MISSED], {
+    askChoice("voidYear", "Хуурсан, нуусныг мэдсэнээс хойш нэг жил болсон уу?", "Нэг жилийн хугацаа", [WITHIN, RAISED, MISSED], {
       showIf: [when("voidWhy", TRICKED, HID, FORCED)],
-      ask: (get) => ({ label: get("voidWhy") === FORCED ? "Гэрээ хийснээс хойш нэг жил болсон уу?" : "Үүнийг мэдсэнээс хойш нэг жил болсон уу?" }),
+      ask: (get) => ({ label: get("voidWhy") === FORCED ? "Гэрээ хийснээс хойш нэг жил болсон уу?" : "Хуурсан, нуусныг мэдсэнээс хойш нэг жил болсон уу?" }),
       stop: { is: MISSED, message: "Энэ шалтгаанаар нөгөө талаасаа нэг жилийн дотор шаардах ёстой байсан. Хуурсан, нуусан бол мэдсэн өдрөөс, хүчилсэн бол гэрээ хийсэн өдрөөс тоолно. Өөр шалтгаан байвал түүнийгээ сонгоорой." },
     }),
     askYesNo("voidTold", "Буруу ойлгосноо нөгөө талдаа мэдэгдсэн үү?", "Мэдэгдсэн эсэх", { showIf: [when("voidWhy", MISTOOK)] }),
     askMoney("voidPrice", "Гэрээний үнийн дүн хэдэн төгрөг вэ?", "Гэрээний үнэ", { example: "15 000 000", help: "Гэрээнд бичсэн үнэ. Үнэгүй шилжүүлсэн бол тэр хөрөнгийн зах зээлийн үнэ." }),
     askMany("voidGave", "Гэрээгээр нөгөө талд юу өгсөн бэ?", "Өгсөн зүйл", [GAVE_MONEY, GAVE_THING], { showIf: [when("voidWhy", ...Object.keys(WHY).filter((x) => x !== FAMILY))], help: "Буцааж авах зүйлээ тэмдэглэнэ." }),
     askMoney("voidSum", "Нөгөө талд хэдэн төгрөг төлсөн бэ?", "Төлсөн мөнгө", { example: "5 000 000", showIf: [when("voidGave", GAVE_MONEY)] }),
-    askYesNo("voidGot", "Нөгөө талаас авсан зүйл танд байна уу?", "Авсан зүйл", { showIf: [when("voidWhy", ...Object.keys(WHY).filter((x) => x !== FAMILY))] }),
+    askYesNo("voidGot", "Нөгөө талаас авсан зүйл танд байна уу?", "Авсан зүйл", { showIf: [when("voidWhy", ...Object.keys(WHY).filter((x) => x !== FAMILY))], help: "«Тийм» гэвэл авсан зүйлээ буцааж өгөхөд бэлэн гэж бичигт орно. Юу ч аваагүй бол «Үгүй» гэж сонгоорой." }),
   ],
   sample: { voidOn: "2026-06-15", voidPrice: "15000000", voidSum: "5000000" },
   early: { voidTold: { is: "Үгүй", message: "Буруу ойлгосноо мэдмэгцээ нөгөө талдаа нэн даруй мэдэгдэх ёстой. Эхлээд «Шаардах бичиг» өгөөд, зөвшөөрөхгүй бол нэхэмжлэлээ гаргаарай." } },
@@ -69,17 +69,17 @@ export const VOID: Kind = {
   ],
   facts: (c, { me, you, both, letter }) => [
     { key: "made", text: `${c.is("voidWhy", FAMILY) ? "Дараах гэрээг" : `${both} дараах гэрээг`} ${dayMn(c.get("voidOn"))} ${c.is("voidWhy", FAMILY) ? "хийсэн" : "байгуулсан"}: ${c.field("voidName")}.` },
-    { key: "why", text: letter && c.is("voidWhy", MISTOOK) && !c.yes("voidTold") ? `${me.N} энэ гэрээг агуулгыг нь эндүүрч хийсэн бөгөөд энэ бичгээр мэдэгдэж байна.` : WHY[c.get("voidWhy")]!.fact(me, you) },
+    { key: "why", text: letter && c.is("voidWhy", MISTOOK) && !c.yes("voidTold") ? `${me.N} агуулгыг нь эндүүрч энэ гэрээг хийсэн бөгөөд энэ бичгээр мэдэгдэж байна.` : WHY[c.get("voidWhy")]!.fact(me, you) },
     ...(c.is("voidYear", RAISED) ? [{ key: "raised", text: `${me.N} хуульд заасан нэг жилийн дотор ${you.d} шаардлага гаргасан.` }] : c.is("voidYear", WITHIN) ? [{ key: "raised", text: `${c.is("voidWhy", FORCED) ? "Гэрээ хийснээс" : `${me.N} үүнийг мэдсэнээс`} хойш нэг жил өнгөрөөгүй байна.` }] : []),
     ...(c.has("voidGave", GAVE_MONEY) || c.has("voidGave", GAVE_THING)
       ? [{ key: "gave", text: `${me.N} гэрээгээр ${you.d} ${[...(c.has("voidGave", GAVE_MONEY) ? [`${mntWords(c.num("voidSum"))} төлсөн`] : []), ...(c.has("voidGave", GAVE_THING) ? ["эд хөрөнгө шилжүүлсэн"] : [])].join(", ")}.` }]
       : []),
     ...(c.yes("voidGot") ? [{ key: "got", text: `${me.N} гэрээгээр авсан зүйлээ ${you.d} буцааж өгөхөд бэлэн байна.` }] : []),
   ],
-  grounds: (c, { you }): Ground[] => {
+  grounds: (c, { me, you }): Ground[] => {
     const why = WHY[c.get("voidWhy")]!;
     return [
-      { key: "why", text: why.so(you), law: why.law },
+      { key: "why", text: why.so(me), law: why.law },
       ...(BY_COURT.includes(c.get("voidWhy")) ? [{ key: "court", text: "Иймд энэ гэрээг хүчин төгөлдөр бус гэж тооцох үндэслэлтэй.", law: ["57.1", "57.2"] }] : []),
       ...(c.has("voidGave", GAVE_MONEY) || c.has("voidGave", GAVE_THING) ? [{ key: "back", text: `Иймд ${you.n} гэрээгээр авсан зүйлээ буцааж өгөх үүрэгтэй.`, law: ["56.5"] }] : []),
     ];

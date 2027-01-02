@@ -20,7 +20,7 @@ const committee = (c: Pick<Ctx, "is">) => c.is("jobBody", WENT, NO_BODY);
 
 export const bodyPart: Part = {
   questions: [
-    askChoice("jobBody", "Ажил дээр тань хөдөлмөрийн маргаан таслах комисс бий юу?", "Маргаан таслах комисс", [HAS, WENT, NO_BODY, UNSURE], {
+    askChoice("jobBody", "Ажил дээр тань хөдөлмөрийн маргаан таслах комисс бий юү?", "Маргаан таслах комисс", [HAS, WENT, NO_BODY, UNSURE], {
       help: "20-оос дээш ажилтантай газар ийм комисстой байх ёстой. Хүний нөөцөөсөө асууж болно.",
     }),
     askDate("jobMinutes", "Комиссын тэмдэглэлийг хэзээ авсан бэ?", "Комиссын тэмдэглэл авсан өдөр", { showIf: [when("jobBody", WENT)] }),

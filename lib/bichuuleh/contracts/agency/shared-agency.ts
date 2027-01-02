@@ -32,6 +32,9 @@ function switched(p: Part, on: (get: Get) => boolean, ask: (q: DraftQuestion) =>
   };
 }
 
+/** Kit-ийн алдангийн асуулт хэний, ямар мөнгө хоцрохыг нэрлэдэггүй тул энд бүтнээр нь асууна */
+export const askLate = (p: Part, label: string): Part => ({ ...p, questions: p.questions?.map((q) => (q.id === "penalty" ? { ...q, label } : q)) });
+
 /** Хөлс, орлогыг сар бүрийн эцэст төлдөг (415.4) тул сарын тооцоог түүнээс өмнө энэ өдөр хаана */
 export const CUT_DAY = 25;
 

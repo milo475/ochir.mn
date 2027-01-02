@@ -161,7 +161,7 @@ export const PENALTY: Topic = {
   questions: [
     askChoice("jobPenalty", "Ямар шийтгэл өгсөн бэ?", "Сахилгын шийтгэл", [WARNED, PAY_CUT, DEMOTED, DISMISSED], {
       showIf: [when("jobWants", PENALTY_WANT)],
-      stop: { is: DISMISSED, message: "Ажлаас халсан шийдвэрийг өөр шаардлагаар маргана. Дээр «Юу шаардах вэ?» гэсэнд «Ажилдаа эргэж орох» гэж сонгоорой." },
+      stop: { is: DISMISSED, message: "Ажлаас халсан шийдвэрийн талаар өөр шаардлага гаргаж маргана. Дээр «Юу шаардах вэ?» гэсэнд «Ажилдаа эргэж орох» гэж сонгоорой." },
     }),
     askSome("jobPenaltyFlaw", FLAW_LABEL, "Шийтгэлийн зөрчил", [UNHEARD, TOO_LATE, TWICE, NO_FAULT], { showIf: [when("jobWants", PENALTY_WANT), when("jobPenalty", WARNED, DEMOTED)], help: PUNISH_LIMITS }),
     askSome("jobPenaltyFlawPay", FLAW_LABEL, "Шийтгэлийн зөрчил", [UNHEARD, TOO_LATE, TWICE, NO_FAULT, TOO_MUCH], { showIf: [when("jobWants", PENALTY_WANT), when("jobPenalty", PAY_CUT)], help: PUNISH_LIMITS }),

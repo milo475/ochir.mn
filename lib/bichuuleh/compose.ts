@@ -244,6 +244,6 @@ export function contractText(m: ContractModel): string {
     ...m.sections.flatMap((s) => ["", ...(s.heading ? [headingOf(s)] : []), ...s.clauses.map((x) => (x.no ? `${x.no}. ${x.text}` : x.text))]),
     "",
     ...m.signatures.flatMap((s) => [`${s.role}:`, ...s.lines.map(([k, v]) => `${k}: ${v}`), "Гарын үсэг: ____________________", ""]),
-    ...m.attachments.flatMap((a) => [`Хавсралт ${a.no}. ${a.title}`, ...a.paragraphs, ...a.items.map((x, i) => `${i + 1}. ${x}`), ""]),
+    ...m.attachments.flatMap((a) => [`Хавсралт ${a.no}. ${a.title}`, ...a.paragraphs, ...a.items.map((x, i) => `${i + 1}. ${x}`), ...a.signatures.flatMap((s) => ["", `${s.role}: ${s.name}`, "Гарын үсэг: ____________________"]), ""]),
   ].join("\n");
 }

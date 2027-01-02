@@ -1,7 +1,6 @@
 import { YES } from "@/lib/bichuuleh/contracts/common";
 import { askChoice, askCount, askDate, askMoney, askSome, askYesNo, when, type Ctx } from "@/lib/bichuuleh/kit/assemble";
 import { isDistrict } from "@/lib/bichuuleh/kit/paper";
-import { capital } from "@/lib/bichuuleh/kit/words";
 import type { Get, Ground, Kind, Who } from "@/lib/bichuuleh/papers/kinds/kind";
 import { LAND_CITY, LAND_SOUM, board, boundaryOffice, housingOffice } from "@/lib/bichuuleh/papers/kinds/offices";
 import { again as stillDone, denied, deed, remove as removal, type Case } from "@/lib/bichuuleh/papers/kinds/shared-k-near";
@@ -248,7 +247,7 @@ const CASES: Record<string, Case> = {
     warn: (c) => (c.yes("nearHalt") ? [{ text: "Нэхэмжлэл хангагдахгүй бол барилгыг түр зогсоосноос гарсан хохирлыг нөгөө тал танаас нэхэмжилж болно.", law: "IHSH-70.3" }] : []),
   },
   [USED]: {
-    subject: "Барилгыг хохиролтойгоор ашиглахыг зогсоолгох тухай",
+    subject: "Барилгыг бусдад хохиролтойгоор ашиглахыг зогсоолгох тухай",
     part: ["Тэр барилга юу, хаана байна вэ?", "Зүүн хашааны машин засварын газар"],
     harm: ["Ашиглалт нь танд ямар ноцтой хохирол учруулж байна вэ?", "Будгийн хурц үнэр, чичиргээнээс байшингийн минь хана цуурсан"],
     since: "Хэзээнээс ингэж ашиглаж байна вэ?",
@@ -322,7 +321,7 @@ const CASES: Record<string, Case> = {
     ],
     ask: (c, w) => deed("over", "Хил зөрчиж барьсан дараах барилга байгууламжийг буулгаж, газрыг чөлөөлөх", w, { tail: part(c), worth: "later" }),
     law: (c, w) => [
-      { key: "timely", text: `${w.me.N} даруй зогсоохыг шаардсан тул зөрчлийг хүлээн зөвшөөрөх үүрэггүй.`, law: ["137.1"] },
+      { key: "timely", text: `${w.me.N} зогсоохыг даруй шаардсан тул ${w.you.g} хил зөрчсөнийг хүлээн зөвшөөрөх үүрэггүй.`, law: ["137.1"] },
       ...(c.is("nearLand", OWNED) ? [{ key: "ban", text: `${w.you.N} энэ хоригийг зөрчсөн.`, law: ["L346-38.1"] }] : []),
       ...remove(c, w),
       ...restore(c, w),
@@ -337,7 +336,7 @@ const CASES: Record<string, Case> = {
     facts: (c, w) => [`${w.you.N} ${dayMn(c.get("nearSince"))} ${w.me.g} зөвшөөрөлгүйгээр газрын хилийг зөрчиж барилга байгууламж барьсан.`],
     ask: (c, w) => [
       ...(c.num("nearPast") ? [{ key: "past", what: `өнгөрсөн ${c.num("nearPast")} жилийн нөхөн төлбөр`, sum: c.num("nearPast") * c.num("nearYear") }] : []),
-      deed("yearly", `Хил зөрчиж барьсан дараах барилга байгууламжийн нөхөн төлбөрт цаашид жил бүр ${mntWords(c.num("nearYear"))}ийг, тухайн жилийнхийг өмнөх жилд нь багтаан, ${w.me.d} төлөх`, w, { tail: part(c), worth: c.num("nearYear"), pay: true }),
+      deed("yearly", `Хил зөрчиж барьсан дараах барилга байгууламжийн нөхөн төлбөрт цаашид жил бүр ${mntWords(c.num("nearYear"))}ийг ${w.me.d} төлж, ингэхдээ тухайн жилийн төлбөрийг өмнөх жилд нь багтаан урьдчилан төлж байх`, w, { tail: part(c), worth: c.num("nearYear"), pay: true }),
     ],
     law: (c, w) => [{ key: "yearly", text: `Иймд ${w.you.n} жил бүр нөхөн төлбөр төлөх үүрэгтэй.`, law: ["137.1", "137.2"] }],
     explain: () => ["Барилга барихад нь даруй зогсоохыг шаардаагүй бол буулгуулж чадахгүй, харин жил бүр нөхөн төлбөр авна. Жилийн дүнгээ ойролцоох газрын түрээсийн үнээр жишиж тооцоорой."],
@@ -394,7 +393,7 @@ const CASES: Record<string, Case> = {
       ...(land(c) && c.is("nearExit", ONLY) ? [{ key: "fair", text: `${w.you.N} зөвшөөрөл олгох үүрэгтэй бөгөөд нөхөн төлбөр шаардвал хэмжээг нь хэлэлцэн тохиролцоно.`, law: ["138.2"] }] : []),
     ],
     explain: (c) => (land(c) ? [NO_LIMIT] : []),
-    warn: (c) => (land(c) && c.is("nearExit", ONLY) ? [{ text: "Хөрш тань шаардвал нэг удаагийн нөхөн төлбөр төлнө. Хэмжээг нь тохиролцож чадахгүй бол шүүх тогтооно.", law: "138.2" }] : []),
+    warn: (c) => (land(c) && c.is("nearExit", ONLY) ? [{ text: "Хөрш тань шаардвал та түүнд нэг удаагийн нөхөн төлбөр төлнө. Хэмжээг нь тохиролцож чадахгүй бол шүүх тогтооно.", law: "138.2" }] : []),
   },
 };
 const chosen = (c: Pick<Ctx, "get">): Case => CASES[caseOf(c.get)] ?? CASES[ROAD]!;
@@ -411,11 +410,11 @@ export const NEAR: Kind = {
     askChoice("nearPlace", "Саад гаргаж байгаа хөрш хаана байдаг вэ?", "Хөршийн байршил", [YARD, NEXT, SAME], { showIf: [when("nearWhat", NOISE)] }),
     askSome("nearKinds", "Хөрш тань юу хийгээд байна вэ?", "Саад болж буй үйлдэл", Object.keys(ACTS), { showIf: [when("nearWhat", NOISE)], help: "Давтагддаг бүхнийг нь тэмдэглээрэй." }),
     askChoice("nearWho", "Тэнд хэн байдаг вэ?", "Саад гаргаж буй хүн", [HIS, TENANT, FIRM, SHOP], { showIf: [when("nearPlace", NEXT, SAME)], help: "Мэдэхгүй бол СӨХ-өөсөө асуугаарай. Хөлсөлж суудаг хүн бол бичгээ байрны эзэнд нь хаяглана." }),
-    askChoice("nearNeed", "Чимээ, утаа, үнэр, ус гаргахаас өөр аргагүй юу?", "Зайлшгүй эсэх", [NEEDLESS, EXTRA, NORMAL], {
+    askChoice("nearNeed", "Хөрш тань чимээ, утаа, үнэр, ус зайлшгүй гаргах шаардлагатай юу?", "Зайлшгүй эсэх", [NEEDLESS, EXTRA, NORMAL], {
       showIf: [when("nearPlace", YARD, NEXT)],
       skip: (get) => !inevitable(get).length,
       ask: (get) => ({
-        label: `${capital(inevitable(get).map((x) => INEVITABLE[x]!).join(", "))} гаргахаас өөр аргагүй юу?`,
+        label: `Хөрш тань ${inevitable(get).map((x) => INEVITABLE[x]!).join(", ")} зайлшгүй гаргах шаардлагатай юу?`,
         help: "Өдрийн цагийн ердийн чимээ, галлагааны утаа зайлшгүй байж болно. Шөнийн чанга хөгжим, хашаа руу урсгасан бохир ус зайлшгүй биш.",
       }),
       stop: { is: NORMAL, message: "Хөршийн зайлшгүй, хэвийн хэмжээний нөлөөллийг хуулиар хориглуулж болохгүй. Хэтэрсэн гэж үзвэл хэмжилт хийлгэж, баримтаа цуглуулаарай. Хог, амьтан зэрэг бусад саадыг зогсоолгох бол буцаж зөвхөн тэднийг тэмдэглээрэй." },
@@ -427,10 +426,10 @@ export const NEAR: Kind = {
       stop: { is: TWICE, message: "Нэг газарт хоёр гэрчилгээ гарсан бол кадастрын маргаан болно. Үүнийг газрын асуудал эрхэлсэн төрийн захиргааны байгууллага шийддэг тул эхлээд тэнд гомдол гаргаарай. Шийдвэрийг нь зөвшөөрөхгүй бол «Төрийн байгууллагын шийдвэрийг эсэргүүцэж байна» гэж сонгоорой." },
     }),
     askChoice("nearRoad", "Хөршийн газраар юу гаргах вэ?", "Гаргах зүйл", [WAY, PIPE], { showIf: [when("nearWhat", ROAD)] }),
-    askChoice("nearExit", "Өөрөөр гаргах боломж бий юу?", "Өөр боломж", [ONLY, SOLD, OTHERWISE, CLOSED], {
+    askChoice("nearExit", "Өөрөөр гаргах боломж бий юү?", "Өөр боломж", [ONLY, SOLD, OTHERWISE, CLOSED], {
       showIf: [when("nearWhat", ROAD)],
       stop: [
-        { is: OTHERWISE, message: "Өөр гарцтай, өөрөөр холбогдож болох бол хөршийн газраар заавал гаргуулах эрх үүсэхгүй. Хөрштэйгөө тохиролцож, газрыг нь хязгаарлагдмал эрхтэй ашиглах гэрээ хийгээрэй." },
+        { is: OTHERWISE, message: "Өөр гарцтай, өөрөөр холбогдож болох бол хөршийн газраар заавал гаргуулах эрх үүсэхгүй. Хөрштэйгөө тохиролцож, газраар нь зам, шугам гаргах тухай гэрээ хийгээрэй. Хуульд ингэж ашиглахыг «хязгаарлагдмал эрхтэйгээр ашиглах» гэж нэрлэдэг." },
         { is: CLOSED, message: "Урьд нь ашигладаг байсан зам, шугамаа хөршийн зөвшөөрөлгүй хаасан, өөрчилсөн бол энэ эрхээ алддаг. Хөрштэйгөө тохиролцож, бичгээр гэрээ хийгээрэй." },
       ],
     }),
