@@ -14,9 +14,10 @@ export interface PickGroup<T> {
   options: readonly T[];
 }
 
-const card = (on: boolean) => `rounded-xl border p-4 text-left transition-colors ${on ? "border-ink bg-ink text-surface" : "border-line bg-surface hover:border-ink"}`;
-const chip = (on: boolean) =>
-  `min-h-[44px] rounded-xl border px-3.5 py-2 text-left text-[15px] transition-colors ${on ? "border-ink bg-ink text-surface" : "border-line bg-surface text-ink hover:border-ink"}`;
+const OFF = "cursor-not-allowed border-dashed border-line bg-bg text-muted";
+const card = (on: boolean, off?: string) => `rounded-xl border p-4 text-left transition-colors ${off ? OFF : on ? "border-ink bg-ink text-surface" : "border-line bg-surface hover:border-ink"}`;
+const chip = (on: boolean, off?: string) =>
+  `min-h-[44px] rounded-xl border px-3.5 py-2 text-left text-[15px] transition-colors ${off ? OFF : on ? "border-ink bg-ink text-surface" : "border-line bg-surface text-ink hover:border-ink"}`;
 const H3 = "text-[16px] font-bold text-ink";
 
 /** Том товчнууд дангаараа (жагсаалт, хайлт хэрэггүй үед) */
@@ -25,9 +26,9 @@ export function CardGrid({ cards, chosen, onCard }: { cards: readonly PickCard[]
     <ul className="grid gap-2 sm:grid-cols-2">
       {cards.map((c) => (
         <li key={c.key} className="grid">
-          <button type="button" aria-pressed={chosen === c.key} onClick={() => onCard(c.key)} className={card(chosen === c.key)}>
+          <button type="button" disabled={!!c.off} aria-pressed={chosen === c.key} onClick={() => onCard(c.key)} className={card(chosen === c.key, c.off)}>
             <span className="block text-[16px] font-semibold">{c.label}</span>
-            {c.hint && <span className={`mt-0.5 block text-[13px] ${chosen === c.key ? "text-surface/80" : "text-muted"}`}>{c.hint}</span>}
+            {(c.off ?? c.hint) && <span className={`mt-0.5 block text-[13px] ${chosen === c.key && !c.off ? "text-surface/80" : "text-muted"}`}>{c.off ?? c.hint}</span>}
           </button>
         </li>
       ))}
@@ -85,8 +86,9 @@ export function OptionPicker<T extends PickOption>(p: {
                 <span aria-hidden>→</span>
               </Link>
             ) : (
-              <button type="button" aria-pressed={p.chosen(o)} onClick={() => p.onOption(o)} className={chip(p.chosen(o))}>
+              <button type="button" disabled={!!o.off} aria-pressed={p.chosen(o)} onClick={() => p.onOption(o)} className={chip(p.chosen(o), o.off)}>
                 {o.label}
+                {o.off && <span className="block text-[13px]">{o.off}</span>}
               </button>
             )}
           </li>

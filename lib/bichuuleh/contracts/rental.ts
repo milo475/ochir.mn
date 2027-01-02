@@ -1,3 +1,4 @@
+import { LABELS } from "@/lib/bichuuleh/catalog";
 import { SIGNING, YES, YES_NO, num, other, penaltyQuestions, rows } from "@/lib/bichuuleh/contracts/common";
 import { BLANK_DATE, LINE, SHORT_LINE, addMonths, dayMn, daysBetween, monthlyDayMn, mnt, mntWords, orLine, percent } from "@/lib/bichuuleh/text";
 import type { Answers, AttachmentSource, BuildContext, ClauseSource, ContractDef, DraftQuestion, Note } from "@/lib/bichuuleh/types";
@@ -135,8 +136,7 @@ const returnNo = (c: Pick<BuildContext, "get">) => (furnished(c) ? 3 : 2);
 
 export const rental: ContractDef = {
   type: "rental",
-  label: "Байр хөлслөх гэрээ",
-  hint: "Амьдрах байр, өрөө хөлслөх, хөлслүүлэхэд",
+  ...LABELS.rental,
   title: "ОРОН СУУЦ ХӨЛСЛӨХ ГЭРЭЭ",
   basis: "Иргэний хуулийн 287, 302 дугаар зүйлийг",
   roles,
@@ -153,8 +153,7 @@ export const rental: ContractDef = {
     { key: "landlordAccount", label: "Хөлслүүлэгчийн данс (хөлс авах)", placeholder: "Банк, дансны дугаар" },
     ...(a.furniture === YES ? [{ key: "items", label: "Тавилга, хэрэгслийн жагсаалт", placeholder: "Мөр бүрд нэгийг бичнэ. Ж: Хөргөгч, LG, 1 ш, хэвийн", multiline: true }] : []),
   ],
-  articles: ["IH-75", "IH-82", "IH-189", "IH-211", "IH-219", "IH-232", "IH-233", "IH-287", "IH-288", "IH-289", "IH-290", "IH-291", "IH-292", "IH-293", "IH-294", "IH-295", "IH-296", "IH-298", "IH-300", "IH-301", "IH-302", "IH-304", "IH-305", "IH-306", "IH-308"],
-  coded: "the rent, when it is paid, the deposit, who pays the utility bills, how long the rental lasts and how either side ends it, late-payment penalties",
+  sample: { side: OUT, purpose: LIVE, owner: OWNER, part: WHOLE, furniture: YES, start: "2027-01-15", term: FIXED, months: "12", rent: "1200000", pay: OTHER_DAY, payDay: "10", bills: TENANT_ALL, deposit: YES, depositSum: "1200000", depositDays: "7", leave: YES, leaveDays: "30", openLeave: "30", openEnd: "90", penalty: YES, penaltyRate: "0.1" },
   situationExamples: ["Байранд нохой, муур тэжээхгүй.", "Хөлслүүлэгч сард нэг удаа, өмнөх өдөр нь хэлж байгаад байраа үзэж болно."],
 
   sections(c) {
@@ -401,8 +400,6 @@ export const rental: ContractDef = {
     return out;
   },
   /** «Таны хөлсөлсөн байр» гэвэл хөлслүүлэгчийг хөлслөгч болгож ойлгуулна */
-  wording: (text, side) => (side === "a" ? text.replace(/(?<!\p{L})(та|таны|танай)(\s+)хөлсөлсөн(?!\p{L})/giu, "$1$2хөлслүүлсэн") : text.replace(/(?<!\p{L})(та|таны|танай)(\s+)хөлслүүлсэн(?!\p{L})/giu, "$1$2хөлсөлсөн")),
-  noteLaws: ["232.7", "232.8", "288.2.3", "289.4", "289.7", "290.7", "290.8", "291.1", "294.2.3", "294.4", "295.4", "296.1", "298.1", "300.1.1", "300.1.3", "301.1", "301.2"],
 
   beforeSigning(c) {
     return [

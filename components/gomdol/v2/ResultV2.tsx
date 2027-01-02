@@ -16,7 +16,6 @@ import { ClaimDocument } from "./ClaimDocument";
 import { NextSteps } from "./NextSteps";
 import { ReportDocument } from "./ReportDocument";
 import { SimilarCases } from "./SimilarCases";
-import { Wizard } from "./Wizard";
 
 type Tab = "report" | "letter" | "claim";
 
@@ -31,36 +30,23 @@ const ME_FIELDS: { k: keyof Me; label: string; auto: string; wide?: boolean }[] 
 ];
 
 /**
- * Бэлэн гомдол v2: тайлан · шаардлага · нэхэмжлэл (эсвэл өргөдөл). Таны мэдээлэл, сонгосон шүүх зөвхөн энэ
+ * 2026 онд AI-аар бичигдсэн бичгүүд, гарсан хэвээрээ: тайлан · шаардлага · нэхэмжлэл (эсвэл өргөдөл). Таны мэдээлэл, сонгосон шүүх зөвхөн энэ
  * төхөөрөмжид. Идэвхтэй бичгийг л хэвлэнэ (бусад нь DOM-д байхгүй).
  */
 export function ResultV2({
   token,
   result: r,
   input,
-  reviseInput,
   date,
-  priceMnt,
-  revisionAvailable,
-  onRevised,
 }: {
   token: string;
   result: ComplaintResultV2;
   input: ComplaintInputV2;
-  /** Засварын маягтын эхний утга — бүтээгүй засвар байвал түүнийх */
-  reviseInput: ComplaintInputV2;
   date: string;
-  priceMnt: number;
-  revisionAvailable: boolean;
-  onRevised: () => void;
 }) {
   const [me, setMe] = useState<Me>(EMPTY_ME);
   const [court, setCourt] = useState("");
   const [tab, setTab] = useState<Tab>("report");
-  const [answers, setAnswers] = useState<string[]>(() => r.followUps.map(() => ""));
-  const [editing, setEditing] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     setMe(loadMe());
@@ -88,27 +74,6 @@ export function ResultV2({
     saveCourt(token, c);
   };
 
-  async function sendFollowUps() {
-    setBusy(true);
-    setError(null);
-    try {
-      const followUps = r.followUps.map((q, i) => ({ q, a: answers[i]?.trim() ?? "" })).filter((f) => f.a);
-      if (!followUps.length) throw new Error("Аль нэг асуултад нь хариулаарай.");
-      const res = await fetch(`/api/gomdol/${token}/revise`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...input, followUps }),
-      });
-      const body = (await res.json().catch(() => ({}))) as { error?: string };
-      if (!res.ok) throw new Error(body.error ?? "Уучлаарай, илгээж чадсангүй. Дахин оролдоно уу.");
-      onRevised();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Уучлаарай, алдаа гарлаа. Дахин оролдоно уу.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return (
     <div className="space-y-6">
       <section className="card no-print p-5" aria-labelledby="me-h">
@@ -116,7 +81,7 @@ export function ResultV2({
           Таны мэдээлэл
         </h2>
         <p className="mt-1 text-[13px] leading-relaxed text-muted">
-          Шаардлага, {thirdLabel.toLowerCase()}-д орно. Зөвхөн энэ төхөөрөмжид хадгалагдана — бидэн рүү, AI руу илгээгдэхгүй. Нэхэмжлэлд овог, эцгийн нэр, нэр, хаяг
+          Шаардлага, {thirdLabel.toLowerCase()}-д орно. Зөвхөн энэ төхөөрөмжид хадгалагдана, бидэн рүү илгээгдэхгүй. Нэхэмжлэлд овог, эцгийн нэр, нэр, хаяг
           заавал байна (Иргэний хэрэг шүүхэд хянан шийдвэрлэх тухай хуулийн 62.1.2).
         </p>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -201,51 +166,6 @@ export function ResultV2({
       {tab === "letter" && <NextSteps steps={letterGuide(r, input)} reply={{ token, days: r.letter.deadlineDays, at: 2 }} />}
       {tab === "claim" && <NextSteps steps={claimGuide(r, input)} />}
       <LawyerReview kind="gomdol" token={token} />
-
-      {revisionAvailable && r.followUps.length > 0 && !editing && (
-        <section className="card no-print border-accent/50 p-5" aria-labelledby="fu-h">
-          <h2 id="fu-h" className="text-base font-bold">
-            Нэмэлт мэдээлэл өгвөл бичгийг сайжруулна
-          </h2>
-          <p className="mt-1 text-[13px] text-muted">Нэг удаа үнэгүй. Мэдэж байгаа асуултдаа л хариулаарай.</p>
-          <div className="mt-3 space-y-3">
-            {r.followUps.map((q, i) => (
-              <label key={q} className="block">
-                <span className="text-[14px] font-semibold">{q}</span>
-                <input
-                  className="field mt-1"
-                  value={answers[i] ?? ""}
-                  maxLength={1000}
-                  onChange={(e) => setAnswers((a) => a.map((x, j) => (j === i ? e.target.value : x)))}
-                />
-              </label>
-            ))}
-          </div>
-          {error && (
-            <p className="mt-3 rounded-lg border border-tertiary/40 bg-tertiary/10 p-3 text-[15px]" role="alert">
-              {error}
-            </p>
-          )}
-          <button type="button" className="btn-primary mt-4" disabled={busy} onClick={() => void sendFollowUps()}>
-            {busy ? "Илгээж байна…" : "Нэмээд дахин бичүүлэх — үнэгүй"}
-          </button>
-        </section>
-      )}
-
-      {revisionAvailable && (
-        <section className="card no-print space-y-3 p-5">
-          {editing ? (
-            <Wizard priceMnt={priceMnt} door={input.door} mode="revise" type={input.type} token={token} initial={reviseInput} onDone={onRevised} />
-          ) : (
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-[15px]">Хариултаа нэмэх, засах зүйл байна уу? Нэг удаа үнэгүй засаад дахин бичүүлж болно.</p>
-              <button type="button" className="btn-ghost" onClick={() => setEditing(true)}>
-                Хариултаа засах
-              </button>
-            </div>
-          )}
-        </section>
-      )}
 
       <p className="no-print text-[13px] leading-relaxed text-muted">
         AI-ийн бичсэн загвар — хуулийн зөвлөгөө биш. Илгээх, өгөхөөсөө өмнө баримт, дүн, огноог өөрөө шалгаарай. Хуулийн ишлэлийг програм legalinfo.mn-ийн тексттэй

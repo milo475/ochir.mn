@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { faqCategories } from "@/data/faq";
 import { FAQ_EXAMPLES } from "@/lib/faq-search";
-import { allQuestions } from "@/lib/gomdol/v2/questions";
-import { DOOR_TYPES } from "@/lib/gomdol/types";
+import { FLOW_KEYS, flowOf } from "@/lib/gomdol/v3/flow";
 import { CONTRACTS } from "@/lib/bichuuleh/registry";
 import { arrival, type Arrival } from "@/lib/stats/arrival";
 import { eventKeys, type StatEvent } from "@/lib/stats/events";
@@ -32,7 +31,8 @@ describe("eventKeys", () => {
     expect(keys({ t: "start", v: "gomdol", y: "<script>", s: "x" })).toEqual(["gomdol:start"]);
   });
   it("алхам, алдаа, гүн, холбоо", () => {
-    expect(keys({ t: "step", v: "gomdol", f: "party", n: "q.problem" })).toEqual(["pass:gomdol:party", "reach:gomdol:q.problem"]);
+    expect(keys({ t: "step", v: "margaan", f: "kind", n: "q.lent" })).toEqual(["pass:margaan:kind", "reach:margaan:q.lent"]);
+    expect(keys({ t: "step", v: "gomdol", f: "kind", n: "q.lent" })).toEqual(["pass:gomdol:kind", "reach:gomdol:q.lent"]);
     expect(keys({ t: "block", v: "margaan", n: "contract" })).toEqual(["block:margaan:contract"]);
     expect(keys({ t: "depth", p: "/", d: [50, 25, 33] })).toEqual(["depth:/:25", "depth:/:50"]);
     expect(keys({ t: "contact", c: "phone", p: "/faq" })).toEqual(["contact:phone", "contactat:/faq"]);
@@ -60,10 +60,10 @@ describe("cleanSearch — хүний мэдээлэл хадгалахгүй", (
 
 describe("FORM_STEPS — маягттай зөрөхгүй", () => {
   it("маягт дээр гарч болох асуулт бүр жагсаалтад бий, давхардсан алхамгүй", () => {
-    for (const [svc, door] of [["margaan", "signed"], ["gomdol", "none"]] as const) {
-      const ids = FORM_STEPS[svc].map((s) => s.id);
-      for (const t of DOOR_TYPES[door]) for (const q of allQuestions(t, door)) expect(ids).toContain(`q.${q.id}`);
-    }
+    const margaan = FORM_STEPS.margaan.map((s) => s.id);
+    for (const k of FLOW_KEYS) for (const q of flowOf(k)!.questions) expect(margaan).toContain(`q.${q.id}`);
+    const gomdol = FORM_STEPS.gomdol.map((s) => s.id);
+    for (const k of FLOW_KEYS) for (const q of flowOf(k)!.questions) expect(gomdol).toContain(`q.${q.id}`);
     const draft = FORM_STEPS.bichuuleh.map((s) => s.id);
     for (const c of CONTRACTS) for (const q of c.questions) expect(draft).toContain(`q.${q.id}`);
     for (const s of Object.values(FORM_STEPS)) expect(new Set(s.map((x) => x.id)).size).toBe(s.length);

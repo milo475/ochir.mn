@@ -57,6 +57,7 @@ export function explainError(error: string | null): string {
   if (error === DOC_DELETED) return "Хариулахаас өмнө бичиг нь устсан тул хуульч хариулах боломжгүй. Төлбөрийг нь буцаах эсэхээ шийднэ үү.";
   if (error.startsWith(ACCOUNT_ERROR)) return "Anthropic-ийн түлхүүр, үлдэгдлээ шалгаарай. Засмагц захиалга өөрөө үргэлжилнэ.";
   if (error.startsWith("AiOutputError")) return "AI ашиглах боломжтой хариу өгөөгүй.";
+  if (error.startsWith("LawChanged")) return "Энэ бичгийн эшилсэн хууль өөрчлөгдсөн эсвэл сангаас уншигдахгүй байна. «Гэрээ бичүүлэх», «Гомдол бичих» хуудаснаас аль заалт болохыг хараарай. Засмагц өөрөө үргэлжилнэ.";
   if (error.startsWith("LawLibrary")) return "Хуулийн сан дутуу байна. Гэрээ шалгалт хуудаснаас сангаа шинэчлээрэй.";
   if (/ (429|5\d\d)$/.test(error) || /Connection|Timeout/i.test(error)) return "Anthropic түр завгүй эсвэл холболт тасарсан.";
   return `Алдаа: ${error}.`;

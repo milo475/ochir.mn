@@ -1,4 +1,4 @@
-import { ordinalSuffix } from "@/lib/geree/mn";
+import { atNumber, ordinalSuffix } from "@/lib/geree/mn";
 import type { VerifiedLawRef } from "@/lib/geree/types";
 import { fullQuote } from "@/lib/gomdol/quote";
 import type { ComplaintResult } from "@/lib/gomdol/types";
@@ -40,7 +40,7 @@ export function lawGenitive(title: string): string {
 /** «Иргэний хуулийн 254 дүгээр зүйлийн 254.1-д» эсвэл «… 104 дүгээр зүйлд» */
 export function citationLead(law: Pick<VerifiedLawRef, "lawTitle" | "articleNumber">, paragraph: string): string {
   const article = `${law.articleNumber} ${ordinalSuffix(law.articleNumber)} зүйл`;
-  return paragraph ? `${lawGenitive(law.lawTitle)} ${article}ийн ${paragraph}-д` : `${lawGenitive(law.lawTitle)} ${article}д`;
+  return paragraph ? `${lawGenitive(law.lawTitle)} ${article}ийн ${atNumber(paragraph)}` : `${lawGenitive(law.lawTitle)} ${article}д`;
 }
 
 /** «2026 оны 12 дугаар сарын 15» (Улаанбаатарын цагаар) */

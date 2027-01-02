@@ -1,10 +1,12 @@
 import { z } from "zod";
+import type { CheckKey } from "@/lib/geree/check/kinds";
 import { NAME_MAX, cleanName, nameError } from "@/lib/pick";
 import { CONTRACT_TYPE_LABEL, type ContractType } from "@/lib/geree/types";
 
 /**
- * «Гэрээ хийх гэж байна» (хаалга 1, 2026-12-16): шалгахаас өмнөх 4 асуулт — хэнтэй, хүн аль тал нь, гэрээний дүн,
- * юунд санаа зовж байна. Бүгд заавал биш; AI шинжилгээг тэр рүү төвлөрүүлнэ, өөрчлөлтийн саналын хүлээн авагч болно.
+ * «Гэрээ хийх гэж байна» (хаалга 1, 2026-12-16): шалгахаас өмнөх асуултууд — хэнтэй, хүн аль тал нь, юунд санаа зовж байна.
+ * Бүгд заавал биш. Тал, нөгөө тал хэн болох нь дүрэмд, санаа зовнил нь тайлангийн эхэнд холбогдох заалтыг гаргахад,
+ * нөгөө талын нэр өөрчлөлтийн саналын хүлээн авагчид хэрэглэгдэнэ.
  */
 
 export interface CheckContext {
@@ -13,8 +15,10 @@ export interface CheckContext {
   party: string;
   partyKind: "org" | "person" | "";
   side: string;
-  amountMnt: number | null;
   worry: string;
+  /** Тайлан гарсны дараа хүний сольсон дүрмийн багц, сольсон тоо. Маягтаас авахгүй, сервер тавина */
+  rules?: CheckKey;
+  switched?: number;
 }
 
 export const CONTEXT_LIMITS = { kind: NAME_MAX, party: 200, side: 60, worry: 1000 } as const;
@@ -32,12 +36,11 @@ export const checkContextZ = z.object({
   party: z.string().trim().max(CONTEXT_LIMITS.party).default(""),
   partyKind: z.enum(["org", "person", ""]).default(""),
   side: z.string().trim().max(CONTEXT_LIMITS.side).default(""),
-  amountMnt: z.number().int().min(0).max(1e13).nullable().default(null),
   worry: z.string().trim().max(CONTEXT_LIMITS.worry).default(""),
 });
 
 /** Хүний байдлын тухай юу ч хэлээгүй (гэрээний нэр энд хамаарахгүй) */
-export const noSituation = (c: CheckContext): boolean => !c.party && !c.side && c.amountMnt === null && !c.worry;
+export const noSituation = (c: CheckContext): boolean => !c.party && !c.side && !c.worry;
 export const isEmptyContext = (c: CheckContext): boolean => !c.kind && noSituation(c);
 
 /** Хүнд харуулах нэр: «Малчин ажиллуулах гэрээ», эсвэл төрлийнх нь нэр */

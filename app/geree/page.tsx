@@ -24,7 +24,7 @@ export default async function GereeUploadPage({ searchParams }: { searchParams: 
       <InAppHint type={type} />
       <FormIntro
         title="Гэрээгээ шалгуулах"
-        lead="Гарын үсэг зурахаас өмнө гэрээнийхээ хуудсуудыг зураг авч оруулаарай. AI заалт бүрийг уншиж, юунд анхаарах, юуг яаж засуулахыг хэлж өгнө."
+        lead="Гарын үсэг зурахаас өмнө гэрээнийхээ хуудсуудыг зураг авч оруулаарай. AI гэрээг уншиж заалтуудыг олно. Юунд анхаарах, юуг яаж засуулахыг хуультай тулгасан тогтсон дүрмээр гаргана."
         price={`${tg(d.pricing.baseMnt)} (${tierLabels(d.pricing).large} бол ${tg(d.pricing.largeMnt)})`}
         time="Төлсний дараа ихэвчлэн хэдэн минут"
         get={gereeConfig().v2 ? "Тайлан, гэрээг засуулах санал" : "Тайлан"}

@@ -1,4 +1,4 @@
-import { headingOf, type ClauseModel, type ContractModel } from "@/lib/bichuuleh/build";
+import { headingOf, type ClauseModel, type ContractModel } from "@/lib/bichuuleh/compose";
 
 function Sign({ role, name }: { role: string; name: string }) {
   return (
@@ -33,8 +33,8 @@ export function ContractDocument({ m }: { m: ContractModel }) {
           <div className="doc-letterhead">
             {m.head.to && <p className="doc-to">{m.head.to}</p>}
             <dl>
-              {m.head.parties.map(([k, v]) => (
-                <div key={k} className="doc-kv">
+              {m.head.parties.map(([k, v], i) => (
+                <div key={i} className="doc-kv">
                   <dt>{k}:</dt>
                   <dd>{v}</dd>
                 </div>

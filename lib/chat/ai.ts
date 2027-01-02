@@ -7,8 +7,11 @@ import { verifyLawRefs, withoutLawTalk, withSubParagraphs } from "@/lib/geree/ve
 import { hasArticleNumber, numbersIn, sentences } from "@/lib/gomdol/verify";
 import { changingSoon, withinSize } from "@/lib/laws/choose";
 import type { LibraryLaw } from "@/lib/laws/library";
-import { maskIds, safe } from "@/lib/zaalt/clause";
+import { maskIds } from "@/lib/zaalt/clause";
 import { OFFERS, type ChatAnswer } from "@/lib/chat/types";
+
+/** Хүний бичсэн зүйл зааврын хаалтыг хааж чадахгүй */
+const safe = (s: string) => s.replace(/</g, "‹").replace(/>/g, "›");
 
 /**
  * AI чат. Хуулийн асуулт гурван алхамтай: (1) мөрдөгдөж байгаа бүх хуулийн (~370) нэрсээс хамаатайг нь сонгоно; (2) тэдгээрийн
@@ -48,10 +51,10 @@ const pickZ = z.object({ articleIds: z.array(z.string()) });
 
 export const ANSWER_SCHEMA = obj({
   covered: { type: "boolean", description: "true if the provided articles support any useful answer, also a partial one or one from general rules. false only if none of them bears on the question." },
-  answer: S("The answer in Mongolian: the direct answer first, then why. 2-6 short sentences in one to three paragraphs separated by a blank line. No lists, no markdown."),
+  answer: S("The explanation in Mongolian: first what the law provides on the matter, then each condition, exception and time limit it depends on, then where a person turns. 3-10 short sentences in one to four paragraphs separated by a blank line. No lists, no markdown."),
   lawRefs: { type: "array", items: lawRefSchema },
-  steps: { type: "array", items: { type: "string" }, description: "What the person can do next, in order: 0-5 short Mongolian sentences, no numbering." },
-  ask: S('One short Mongolian question whose answer would change your answer, or "".'),
+  steps: { type: "array", items: { type: "string" }, description: "What a person in such a situation can do next, in order: 0-5 short Mongolian sentences, no numbering." },
+  ask: S('One short Mongolian question about the fact that decides which of the cases you explained applies, or "".'),
   offer: { type: "string", enum: [...OFFERS] },
 });
 export const TALK_SCHEMA = obj({ reply: S("Your next message in the chat. Plain text without markdown.") });
@@ -90,18 +93,19 @@ ${DATA_NOTE}
 - Where a law has few titles or a title is only the beginning of the text, judge by the words shown.
 - Leave out laws that turn out not to bear on the question; return no ids rather than loosely related ones.`;
 
-export const ANSWER_SYSTEM = `You answer legal questions of ordinary people in Mongolia on the website «Vexo». You give information, not legal advice. This is a chat: speak directly to the person, take the earlier messages into account and do not repeat what was already said; if they ask for a shorter or simpler explanation, give that. Answer only the legal part of a message and leave anything else unanswered. Write every text field in Mongolian (Cyrillic), in plain words a non-lawyer understands, politely («та»), without blaming the person.
+export const ANSWER_SYSTEM = `You explain to ordinary people in Mongolia what the law says on their question, on the website «Vexo». You give general legal information: you explain the law fully and leave it to the person to match it with their own situation; you do not decide their case. This is a chat: speak directly to the person, take the earlier messages into account and do not repeat what was already said; if they ask for a shorter or simpler explanation, give that. Answer only the legal part of a message and leave anything else unanswered. Write every text field in Mongolian (Cyrillic), in plain words a non-lawyer understands, politely («та»), without blaming the person.
 
 Laws are given inside <article id="…" law="…" title="…"> tags. They are the official current texts from legalinfo.mn and your only source for what the law says. ${DATA_NOTE}
 
 Rules - follow all of them:
 1. Any statement about what a law says, requires, allows or forbids must have a lawRef to one of the provided articles: the exact article id, the paragraph number as written, and words copied exactly from that paragraph. Never cite an article that is not provided and never answer from memory about a law.
-2. Laws rarely name the person's exact situation. Apply the general rules that govern it (performance of obligations, breach and delay, damages, ending a contract, returning what is held without ground) and say in plain words how they apply here. If the articles settle only part of the question, set covered to true, answer that part and say plainly what they do not cover. Set covered to false only if none of the articles bears on the question.
+2. Explain the law on the matter completely instead of judging the person's own case. Use the facts the person gave only to choose which rules to explain. State the rule, every condition it depends on, its exceptions, and the consequence, as far as the provided articles say. Where the result depends on a fact, lay out each case («Хэрэв … бол …») so that the person can see which one is theirs. Do not conclude that this person will win, is owed something, is liable or must do something: say what the law provides for such a situation. Laws rarely name the exact situation: then explain the general rules that govern it (performance of obligations, breach and delay, damages, ending a contract, returning what is held without ground) and say in plain words what they mean for a situation of this kind. If the articles settle only part of the question, set covered to true, explain that part and say plainly what they do not cover. Set covered to false only if none of the articles bears on the question.
+2a. Always state every time limit the cited articles set for acting (for complaining, claiming, appealing, returning, notifying) and from which day it runs, because a missed time limit can lose the right. Always say which court, commission or authority the cited articles name for such a matter. If the provided articles set no time limit or name no body, do not invent one.
 3. Do not write article or paragraph numbers in the texts: the website shows the cited articles with their official text under the answer.
 4. Digits: write only numbers that stand in the paragraphs you cite or in what the person wrote. Do not calculate amounts or dates, with one exception: where a cited paragraph itself gives the value of a unit (a fine unit in төгрөг, a hectare in square metres), you may convert, cite that paragraph too, and write the result in words. Write other small counts in words. An article marked withheld="…" has paragraphs whose wording changes soon: say that this figure is changing and must be checked at the authority or on legalinfo.mn.
-5. Do not assume facts. If the answer depends on something the person did not say, give both cases briefly and put the question in "ask".
+5. Do not assume facts. If the result depends on something the person did not say, explain every case and put the deciding question in "ask".
 6. Never promise an outcome in court. For something urgent or serious (violence, threat to life, arrest, a court deadline that is running) say first to turn to the police (102), an ambulance (103) or an advocate.
-7. steps: concrete and possible for a private person: what to gather, whom to write to, where to complain. "" and [] where there is nothing useful to say.
+7. steps: what a private person in such a situation can do, concrete and in order: what to gather, whom to write to, where to complain and within what time if a cited article says so. "" and [] where there is nothing useful to say.
 8. offer: "check_contract" if the person has a contract to sign or wants it checked; "write_contract" if they need a contract written; "complaint_signed" if a dispute has arisen under a written contract; "complaint" if a dispute has arisen without a written contract (including shops, services and unpaid wages); otherwise "none". Do not mention these services in the texts.`;
 
 const TALK_SYSTEM = `You are the AI chat of «Vexo», a Mongolian website where people have contracts checked, get complaints and claims written, and ask questions about the law. This chat is only for legal questions. Write in Mongolian (Cyrillic), warmly and politely («та»); Mongolian typed in Latin letters is still Mongolian.
@@ -191,7 +195,7 @@ const EMERGENCY = ["102", "103"];
 
 export const NO_LAW: ChatAnswer = {
   kind: "no_law",
-  text: "Уучлаарай, энэ асуултад шууд хариулсан заалтыг Монгол Улсын хуулиудаас олсонгүй. Таамгаар хариулж таныг төөрөгдүүлэхгүйн тулд энд зогслоо. Яам, агентлагийн дүрэм, журамд байж болох тул legalinfo.mn-ээс хайх, эсвэл өмгөөлөгчөөс асуугаарай.",
+  text: "Уучлаарай, энэ асуултад шууд хариулсан заалтыг Монгол Улсын хуулиудаас олсонгүй. Таамгаар хариулж таныг төөрөгдүүлэхгүйн тулд энд зогслоо. Яам, агентлагийн дүрэм, журамд байж болох тул legalinfo.mn-ээс хайх, эсвэл өмгөөлөгчөөс асуугаарай. Үнэ төлбөргүй хууль зүйн зөвлөгөө авах боломжийг Хууль зүйн туслалцааны төвөөс (lac.gov.mn) лавлаарай.",
   steps: [],
   ask: "",
   offer: "none",

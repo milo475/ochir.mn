@@ -57,6 +57,7 @@ export function Answer({ t, offers, fresh = false }: { t: ChatTurn; offers: Offe
             )}
             {a.ask && <p>{a.ask}</p>}
             {a.kind === "advice" && <p className="text-[14px] text-muted">Энэ хариуг хуулийн заалттай тулгаж чадаагүй тул ерөнхий зөвлөмж гэж ойлгоорой.</p>}
+            {a.kind === "law" && <p className="text-[14px] text-muted">Энэ бол хуульд юу гэж заасны тайлбар. Аль тохиолдол танд хамаарахыг дээрх нөхцөлүүдтэй тулгаж үзээрэй. Ишилсэн заалт бүрийг доороос эх бичвэрээр нь уншиж болно.</p>}
             {a.law.length > 0 && (
               <details className="group rounded-xl border border-line bg-surface px-4">
                 <summary className="flex min-h-[48px] cursor-pointer list-none items-center justify-between gap-3 text-[15px] font-semibold [&::-webkit-details-marker]:hidden">

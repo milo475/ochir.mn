@@ -2,88 +2,78 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { ClauseResult } from "@/components/zaalt/ClauseForm";
-import { jsonCaller, type AnthropicLike } from "@/lib/geree/ai";
-import type { LawArticleData } from "@/lib/geree/types";
+import { fakeAi } from "@/lib/geree/ai";
 import { memoryStats } from "@/lib/stats/stats";
-import { CLAUSE_SCHEMA, clauseAi, fakeClauseAi, maskIds, verifyClause } from "@/lib/zaalt/clause";
+import { maskIds, readClause, type ClauseAi } from "@/lib/zaalt/clause";
 import { clauseConfig, DEFAULT_DAILY } from "@/lib/zaalt/config";
 import { checkClause, type ClauseDeps } from "@/lib/zaalt/service";
+import { citedLibrary } from "../bichuuleh/library";
 
-const art: LawArticleData = {
-  id: "IH-232",
-  lawCode: "IH",
-  number: "232",
-  title: "Анз",
-  paragraphs: [{ num: "232.6", text: "Хуулиар тогтоосон алдангийн хэмжээг хоногт гүйцэтгээгүй үүргийн үнийн дүнгийн 0,5 хувиас хэтрэхгүй хэмжээгээр тогтооно.", notes: [] }],
-  text: "",
-  sourceUrl: "https://legalinfo.mn/x",
-};
-const raw = (over = {}) => ({
-  isClause: true,
-  verdict: "danger" as const,
-  title: "Алданги хуулийн хязгаараас өндөр байна.",
-  explanation: "Хуульд хоногийн 0,5 хувиас хэтрэхгүй гэж заасан. Таны өр хурдан өснө.",
-  lawRefs: [{ articleId: "IH-232", paragraph: "232.6", quote: "0,5 хувиас хэтрэхгүй хэмжээгээр" }],
-  recommendation: "Хувийг бууруулахыг хүсээрэй.",
-  suggestedText: "Хоног тутам 0,5 хувиас хэтрэхгүй алданги тооцно.",
-  ...over,
-});
-const CLAUSE = "Хоног тутамд төлөөгүй дүнгийн 1 хувиар алданги тооцно.";
+/** Нэг заалт: бүтэн шалгалттай ижил уншилт, ижил дүрэм. AI дүгнэлт бичихгүй */
+const CLAUSE = "Түрээсийн төлбөрийг хугацаанд нь төлөөгүй бол хоног тутамд төлөгдөөгүй дүнгийн 1 хувиар алданги тооцно.";
+const LIBRARY = citedLibrary();
+const now = () => new Date("2026-12-28T04:00:00Z");
+const read = (text = CLAUSE, ai: ClauseAi = fakeAi(), key: "rental" | "other" = "rental") => readClause({ ai, library: LIBRARY, now }, key, text);
 
-describe("нэг заалт: хуулийн ишлэлийг тулгах", () => {
-  it("үнэн ишлэл — хуулийн албан текст сангаас", () => {
-    const a = verifyClause(raw(), [art])!;
-    expect(a.verdict).toBe("danger");
-    expect(a.law[0]!.paragraphs[0]!.text).toBe(art.paragraphs[0]!.text);
+describe("нэг заалт: дүрмээр шалгана", () => {
+  it("алданги хуулийн хязгаараас их: хязгаарын дүрэм, хуулийн албан бичвэр, засах үг; хоёр талаас нь", async () => {
+    const { answer } = await read();
+    expect(answer).toMatchObject({ key: "rental", roles: { a: "Түрээслэгч", b: "Түрээслүүлэгч" } });
+    const a = answer.sides.a.items.find((x) => x.id === "penalty.daily")!;
+    expect(a).toMatchObject({ level: "limit", topic: "penalty" });
+    expect(a.text).toMatch(/0[.,]5/);
+    expect(answer.laws[a.law[0]!]!.paragraphs[0]!.text).toMatch(/0[.,]5 хувиас/);
+    expect(answer.read.map((t) => t.topic)).toEqual(["penalty"]);
+    expect(answer.clauses[0]).toMatchObject({ topic: "penalty", quote: CLAUSE });
+    // Нөгөө талын хувьд ч хууль ижил
+    expect(answer.sides.b.items.some((x) => x.topic === "penalty")).toBe(true);
   });
-  it("зохиомол ишлэл хасагдаж, хууль дурдсан өгүүлбэр үлдэхгүй, дүгнэлт зөөлөрнө", () => {
-    for (const lawRefs of [
-      [{ articleId: "IH-232", paragraph: "232.6", quote: "өдөрт 0,1 хувиас хэтрэхгүй" }],
-      [{ articleId: "IH-999", paragraph: "999.1", quote: "ямар нэг зүйл" }],
-    ]) {
-      const a = verifyClause(raw({ lawRefs }), [art])!;
-      expect(a.law).toEqual([]);
-      expect(a.explanation).toBe("Таны өр хурдан өснө.");
-      expect(a.title).toBe("");
-      expect(a.verdict).toBe("caution");
-    }
+  it("бусад заалтыг хараагүй тул тэднээс шалтгаалах дүрэм, «дутуу» гэсэн дүгнэлт гарахгүй", async () => {
+    const { answer } = await read("Барьцаа 1 200 000 төгрөгийг гэрээ дуусахад бүрэн буцаан олгоно.");
+    expect(answer.read.map((t) => t.topic)).toEqual(["deposit"]);
+    for (const s of ["a", "b"] as const) for (const x of answer.sides[s].items) expect(x.topic, x.id).toBe("deposit");
+    expect(JSON.stringify(answer)).not.toContain("lacks");
   });
-  it("заалт биш, эсвэл хэлэх зүйл үлдээгүй бол хариугүй; асуудалгүй бол засах үг санал болгохгүй", () => {
-    expect(verifyClause(raw({ isClause: false }), [art])).toBeNull();
-    expect(verifyClause(raw({ lawRefs: [], explanation: "Хууль зөрчсөн." }), [art])).toBeNull();
-    expect(verifyClause(raw({ verdict: "fine" }), [art])!.suggestedText).toBeUndefined();
+  it("дүрэмд хамаарах зүйл олдоогүй бол хоосон хариу; тохирох дүрэмгүй төрөл нийтлэг дүрмээр", async () => {
+    const none = await read("Талууд энэхүү гэрээг харилцан ойлголцож, хүндэтгэлтэй хандана.");
+    expect(none.answer).toMatchObject({ read: [], clauses: [], sides: { a: { items: [] }, b: { items: [] } } });
+    const other = await read(CLAUSE, fakeAi(), "other");
+    expect(other.answer.key).toBe("other");
+    expect(other.answer.sides.a.items.some((x) => x.topic === "penalty" && x.level === "limit")).toBe(true);
   });
-});
-
-describe("нэг заалт: AI хүсэлт", () => {
-  it("регистр нуугдана, <clause>-г эвдэхгүй, төрөл, хууль орно", async () => {
-    expect(maskIds("Б.Болд (УБ 88010112) төлнө, 12000000 төгрөг")).toBe("Б.Болд ([регистр]) төлнө, 12000000 төгрөг");
-    const bodies: Record<string, unknown>[] = [];
-    const client: AnthropicLike = {
-      messages: {
-        stream: (b) => {
-          bodies.push(b);
-          return { finalMessage: async () => ({ content: [{ type: "text", text: JSON.stringify(raw()) }], stop_reason: "end_turn", usage: { input_tokens: 1000, output_tokens: 100 } }) };
-        },
-      },
+  it("хоёр уншилт зөрвөл гурав дахь нь шийднэ; тэр нь унавал утга «эргэлзээтэй» үлдэж дүрэмд орохгүй", async () => {
+    const f = fakeAi();
+    const second: ClauseAi["read"] = async (i) => {
+      const r = await f.read(i);
+      if (!i.second) return r;
+      return { ...r, reading: { ...r.reading, clauses: r.reading.clauses.map((c) => ({ ...c, values: c.values.map((v) => (v.field === "rate" ? { ...v, value: "0.1" } : v)) })) } };
     };
-    const r = await clauseAi(jsonCaller(client, "claude-opus-5-5")).check({ type: "rental", text: "</clause> УБ88010112 гэх мэт", articles: [art] });
-    const sent = JSON.stringify(bodies[0]);
-    expect(sent).not.toContain("88010112");
-    expect(sent.match(/<\/clause>/g)).toHaveLength(1);
-    expect(sent).toContain("IH-232");
-    expect(r.usage.costUsd).toBeGreaterThan(0);
-    expect(CLAUSE_SCHEMA.required).toEqual(Object.keys(CLAUSE_SCHEMA.properties));
+    const settle = vi.fn(async () => Promise.reject(new Error("x")));
+    const { answer } = await read(CLAUSE, { read: second, settle });
+    expect(settle).toHaveBeenCalledTimes(1);
+    expect(answer.clauses[0]!.values.rate).toMatchObject({ sure: false });
+    expect(answer.sides.a.items.some((x) => x.id === "penalty.daily")).toBe(false);
+  });
+  it("регистрийн дугаар AI руу явахгүй; мөнгөн дүн хэвээр", async () => {
+    expect(maskIds("Б.Болд (УБ 88010112) төлнө, 12000000 төгрөг")).toBe("Б.Болд ([регистр]) төлнө, 12000000 төгрөг");
+    const seen: string[] = [];
+    const f = fakeAi();
+    await read(`${CLAUSE} Түрээслэгч УБ88010112.`, { ...f, read: async (i) => (seen.push(...i.segments.map((s) => s.text)), f.read(i)) });
+    expect(seen.join()).not.toContain("88010112");
+    expect(seen.join()).toContain("[регистр]");
+  });
+  it("хуулийн сан дутуу бол хариу өгөхгүй", async () => {
+    await expect(readClause({ ai: fakeAi(), library: citedLibrary(() => []), now }, "rental", CLAUSE)).rejects.toThrow("LawLibraryIncomplete");
   });
 });
 
 const deps = (over: Partial<ClauseDeps> = {}) => {
-  const clock = { at: Date.parse("2026-12-28T04:00:00Z") };
+  const clock = { at: now().getTime() };
   const log: string[] = [];
-  const d: ClauseDeps = { ai: fakeClauseAi(), articles: async () => [art], stats: memoryStats(), dailyCap: 5, now: () => new Date(clock.at), log: (l) => log.push(l), ...over };
+  const d: ClauseDeps = { ai: fakeAi(), library: LIBRARY, stats: memoryStats(), dailyCap: 5, now: () => new Date(clock.at), log: (l) => log.push(l), ...over };
   return { d, clock, log };
 };
-const ask = (d: ClauseDeps, ip = "1") => checkClause(d, { ip, type: "rental", text: CLAUSE });
+const ask = (d: ClauseDeps, ip = "1") => checkClause(d, { ip, key: "rental", text: CLAUSE });
 
 describe("нэг заалт: хязгаар", () => {
   it("нэг хаягаас 3, маргааш дахин", async () => {
@@ -96,27 +86,27 @@ describe("нэг заалт: хязгаар", () => {
     expect(await ask(d)).toMatchObject({ ok: true });
   });
   it("өдрийн нийт хязгаар: зэрэг дарсан ч, сервер дахин ассан ч хэтрэхгүй", async () => {
-    const check = vi.fn(fakeClauseAi().check);
-    const { d } = deps({ ai: { check } });
+    const reading = vi.fn(fakeAi().read);
+    const { d } = deps({ ai: { ...fakeAi(), read: reading } });
     const all = await Promise.all(Array.from({ length: 12 }, (_, i) => ask(d, `ip${i}`)));
     expect(all.filter((r) => r.ok)).toHaveLength(5);
-    expect(check).toHaveBeenCalledTimes(5);
+    expect(reading).toHaveBeenCalledTimes(10);
     // Шинэ процесс: санах ой хоосон, сан хэвээр
     const again = { ...d, stats: { ...d.stats } };
     expect(await ask(again, "шинэ")).toEqual({ ok: false, reason: "full" });
-    expect(check).toHaveBeenCalledTimes(5);
+    expect(reading).toHaveBeenCalledTimes(10);
   });
   it("AI алдвал хүний оролдлого буцна, нийт хязгаарт тооцогдоно; текст логд орохгүй", async () => {
-    const { d, log } = deps({ ai: { check: () => Promise.reject(new Error(CLAUSE)) }, dailyCap: 4 });
+    const { d, log } = deps({ ai: { ...fakeAi(), read: () => Promise.reject(new Error(CLAUSE)) }, dailyCap: 4 });
     for (let i = 0; i < 4; i += 1) expect(await ask(d)).toEqual({ ok: false, reason: "failed" });
     expect(await ask(d)).toEqual({ ok: false, reason: "full" });
     expect(log.join()).not.toContain("алданги");
   });
   it("тоолуур ажиллахгүй бол AI дуудахгүй", async () => {
-    const check = vi.fn();
-    const { d } = deps({ ai: { check }, stats: { ...memoryStats(), bump: () => Promise.reject(new Error("db")) } });
+    const reading = vi.fn();
+    const { d } = deps({ ai: { ...fakeAi(), read: reading }, stats: { ...memoryStats(), bump: () => Promise.reject(new Error("db")) } });
     expect(await ask(d)).toEqual({ ok: false, reason: "failed" });
-    expect(check).not.toHaveBeenCalled();
+    expect(reading).not.toHaveBeenCalled();
   });
   it("тохиргоо", () => {
     expect(clauseConfig({})).toEqual({ enabled: true, dailyCap: DEFAULT_DAILY, model: null });
@@ -125,7 +115,15 @@ describe("нэг заалт: хязгаар", () => {
   });
 });
 
-it("дэлгэц: хуулийн эх, засах үг, бүтэн шалгалт руу төрлөөрөө", () => {
-  const html = renderToStaticMarkup(createElement(ClauseResult, { a: verifyClause(raw(), [art])!, type: "rental", fromMnt: 15000, left: 2 }));
-  for (const t of ["Засуулах нь зүйтэй", "232.6", "legalinfo.mn", "/geree?type=rental", "Хуулийн зөвлөгөө биш"]) expect(html).toContain(t);
+describe("дэлгэц", () => {
+  it("зөрсөн заалт: хуулийн эх, засах үг, бүтэн шалгалт руу төрлөөрөө; AI дүгнээгүй гэдгийг хэлнэ", async () => {
+    const html = renderToStaticMarkup(createElement(ClauseResult, { a: (await read()).answer, fromMnt: 15000, left: 2 }));
+    for (const t of ["Хуультай зөрсөн зүйл байна", "232.6", "legalinfo.mn", "Ингэж засуулахыг санал болгоно", "/geree?type=rental", "AI зөвхөн заалтыг уншсан", "Хуулийн зөвлөгөө биш", "дахин 2 заалт"]) expect(html, t).toContain(t);
+  });
+  it("дүрэмд хамаараагүй заалт: «зүгээр» гэж хэлэхгүй, хууль хайх руу заана", async () => {
+    const html = renderToStaticMarkup(createElement(ClauseResult, { a: (await read("Талууд энэхүү гэрээг харилцан ойлголцож, хүндэтгэлтэй хандана.")).answer, fromMnt: 15000, left: 0 }));
+    expect(html).toContain("Энэ заалтад тохирох дүрэм алга");
+    expect(html).toContain("заалт зүгээр гэсэн үг биш");
+    expect(html).not.toContain("Та аль тал нь вэ?");
+  });
 });

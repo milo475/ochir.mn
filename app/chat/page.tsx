@@ -75,7 +75,7 @@ export default async function ChatPage({ searchParams }: { searchParams: Promise
         <details className="mt-4 text-[15px] leading-relaxed">
           <summary className="link inline-flex min-h-[44px] cursor-pointer items-center">Ямар хуулиас хайдаг вэ?</summary>
           <p className="mt-1">
-            legalinfo.mn дээрх, одоо мөрдөгдөж байгаа {laws.length} хууль, тогтоолоос хайна. Иш татсан заалт бүрийг албан тексттэй нь программ тулгана. Яам, агентлаг, нутгийн байгууллагын дүрэм,
+            legalinfo.mn дээрх, одоо мөрдөгдөж байгаа {laws.length} хууль, тогтоолоос хайна. Иш татсан заалт бүрийг албан тексттэй нь програм тулгана. Яам, агентлаг, нутгийн байгууллагын дүрэм,
             журам, шүүхийн тайлбар энд ороогүй. Хариулах заалт олдохгүй бол таамаглахгүй, шууд хэлнэ.
           </p>
           <ul className="mt-3 max-h-72 list-disc space-y-1 overflow-y-auto pl-5">

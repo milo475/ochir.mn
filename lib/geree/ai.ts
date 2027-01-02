@@ -1,33 +1,30 @@
 import "server-only";
-import type { CheckContext } from "@/lib/geree/context";
 import Anthropic from "@anthropic-ai/sdk";
 import type { z } from "zod";
-import { pdfPageCount, splitPdf } from "@/lib/geree/pdf";
+import type { CheckKey } from "@/lib/geree/check/kinds";
 import {
-  ANALYZE_SYSTEM,
-  REPORT_SCHEMA,
-  REVIEW_SCHEMA,
-  REVIEW_SYSTEM,
-  TRANSCRIBE_SYSTEM,
-  TRANSCRIPT_SCHEMA,
-  UNREADABLE,
-  analyzeTask,
-  articleBlocks,
-  reportZ,
-  reviewTask,
-  reviewZ,
-  transcriptZ,
-} from "@/lib/geree/prompts";
+  KIND_SYSTEM,
+  READ_SYSTEM,
+  SETTLE_SCHEMA,
+  SETTLE_SYSTEM,
+  kindSchema,
+  kindTask,
+  kindZ,
+  readSchema,
+  readTask,
+  readZ,
+  settleTask,
+  settleZ,
+  type KindInput,
+  type Question,
+  type RawReading,
+  type RawSettle,
+  type ReadInput,
+} from "@/lib/geree/check/read";
+import { pdfPageCount, splitPdf } from "@/lib/geree/pdf";
+import { TRANSCRIBE_SYSTEM, TRANSCRIPT_SCHEMA, transcriptZ } from "@/lib/geree/prompts";
 import type { StoredMime } from "@/lib/geree/store";
-import type {
-  ContractType,
-  LawArticleData,
-  RawReport,
-  Segment,
-  TranscriptPage,
-  Usage,
-  VerifiedFinding,
-} from "@/lib/geree/types";
+import { UNREADABLE, type TranscriptPage, type Usage } from "@/lib/geree/types";
 import { addUsage, callCostUsd, ZERO_USAGE as ZERO } from "@/lib/geree/usage";
 
 export interface AiFile {
@@ -42,25 +39,25 @@ export interface TranscribeResult {
   usage: Usage;
 }
 
-export interface ReviewDecision {
-  findingId: string;
-  action: "keep" | "drop" | "fix";
-  explanation?: string;
-  recommendation?: string;
-}
-
 export type BatchMemo = Map<number, Pick<TranscribeResult, "language" | "isContract"> & { pages: { page: number; text: string }[] }>;
 
-/** `signal` — шалгалт устгагдвал ажиллаж буй дуудлагыг тасалж, дараагийнхыг эхлүүлэхгүй (зардал хэмнэнэ) */
+/** Шалгалт устгагдвал ажиллаж буй дуудлагыг тасалж, дараагийнхыг эхлүүлэхгүй (зардал хэмнэнэ) */
+interface Signal {
+  signal?: AbortSignal;
+}
+
 export interface GereeAi {
   /**
    * `onBatch` — багц бүрийн дараа (ажлын lease сунгахад). `done` — уншсан багцууд: дундуур нь тасарвал дараагийн
    * оролдлогод дахин уншуулж (төлж) байхгүйн тулд дуудагч хадгалж байгаад буцааж өгнө.
    */
   transcribe(files: AiFile[], opts?: { onBatch?: () => Promise<void>; signal?: AbortSignal; done?: BatchMemo }): Promise<TranscribeResult>;
-  /** `context` — шалгахаас өмнөх асуултын хариу (хаалга 1): шинжилгээг хүний тал, санаа зовнил руу төвлөрүүлнэ */
-  analyze(i: { type: ContractType; segments: Segment[]; articles: LawArticleData[]; checklist: string[]; context?: CheckContext; signal?: AbortSignal }): Promise<{ report: RawReport; usage: Usage }>;
-  review(i: { findings: VerifiedFinding[]; segments: Segment[]; articles: LawArticleData[]; signal?: AbortSignal }): Promise<{ decisions: ReviewDecision[]; usage: Usage }>;
+  /** Гэрээ мөн үү, аль төрлийнх вэ. Гэрээ биш бол `key` нь null */
+  kind(i: KindInput & Signal): Promise<{ key: CheckKey | null; usage: Usage }>;
+  /** Тогтсон сэдвүүдийн заалтыг олж хуулна (lib/geree/check/read.ts). `second` — хоёр дахь, бие даасан уншилт */
+  read(i: ReadInput & Signal & { second?: boolean }): Promise<{ reading: RawReading; usage: Usage }>;
+  /** Хоёр уншилт таараагүй хэсгийг гурав дахь удаа */
+  settle(i: ReadInput & Signal & { questions: readonly Question[] }): Promise<{ answers: RawSettle; usage: Usage }>;
 }
 
 /** AI-ийн гаралт 2 оролдлогоор ч хэлбэрт таараагүй */
@@ -116,13 +113,14 @@ export interface AnthropicLike {
 /** Нэг дуудлагад илгээх хуудасны дээд тоо */
 export const PAGES_PER_CALL = 5;
 /** Opus 5.5-д thinking үргэлж асаалттай — max_tokens түүнийг ч багтаана */
-const MAX_TOKENS = { transcribe: 32_000, analyze: 32_000, review: 16_000 } as const;
+const MAX_TOKENS = { transcribe: 32_000, kind: 8_000, read: 32_000, settle: 16_000 } as const;
 const MAX_TOKENS_CAP = 64_000;
 
 const b64 = (bytes: Uint8Array) => Buffer.from(bytes).toString("base64");
 const countUnreadable = (t: string) => t.split(UNREADABLE).length - 1;
 
 export type Block = Record<string, unknown>;
+const say = (text: string): Block[] => [{ type: "text", text }];
 
 export interface JsonCallArgs<S extends z.ZodTypeAny> {
   system: string;
@@ -298,49 +296,25 @@ export function anthropicAi(o: { apiKey: string; model: string; client?: Anthrop
       return { pages, language, isContract, usage };
     },
 
-    async analyze(i) {
-      const r = await callJson({
-        system: ANALYZE_SYSTEM,
-        content: [
-          { type: "text", text: `Laws:\n\n${articleBlocks(i.articles)}`, cache_control: { type: "ephemeral" } },
-          { type: "text", text: analyzeTask(i.type, i.checklist, i.segments, i.context) },
-        ],
-        schema: REPORT_SCHEMA,
-        zod: reportZ,
-        maxTokens: MAX_TOKENS.analyze,
-        effort: "high",
-        signal: i.signal,
-      });
-      return { report: r.data, usage: r.usage };
+    async kind(i) {
+      const r = await callJson({ system: KIND_SYSTEM, content: say(kindTask(i)), schema: kindSchema(i.defs), zod: kindZ, maxTokens: MAX_TOKENS.kind, effort: "low", signal: i.signal });
+      return { key: r.data.contract ? r.data.kind : null, usage: r.usage };
     },
 
-    async review(i) {
-      const cited = new Set(i.findings.flatMap((f) => f.law.map((l) => l.articleId)));
-      const articles = i.articles.filter((a) => cited.has(a.id));
-      const r = await callJson({
-        system: REVIEW_SYSTEM,
-        content: [
-          { type: "text", text: articles.length ? `Laws:\n\n${articleBlocks(articles)}` : "Laws: none cited." },
-          { type: "text", text: reviewTask(i.findings, i.segments) },
-        ],
-        schema: REVIEW_SCHEMA,
-        zod: reviewZ,
-        maxTokens: MAX_TOKENS.review,
-        effort: "high",
-        signal: i.signal,
-      });
-      return { decisions: r.data.decisions, usage: r.usage };
+    async read(i) {
+      const r = await callJson({ system: READ_SYSTEM, content: say(readTask(i, i.second)), schema: readSchema(i.topics), zod: readZ, maxTokens: MAX_TOKENS.read, effort: "high", signal: i.signal });
+      return { reading: r.data, usage: r.usage };
     },
+
+    async settle(i) {
+      const r = await callJson({ system: SETTLE_SYSTEM, content: say(settleTask(i, i.questions)), schema: SETTLE_SCHEMA, zod: settleZ, maxTokens: MAX_TOKENS.settle, effort: "high", signal: i.signal });
+      return { answers: r.data, usage: r.usage };
+    },
+
   };
 }
 
 // ───────────────────────── Локал/тестийн fake ─────────────────────────
-
-export interface FakeAiScript {
-  transcribe: GereeAi["transcribe"];
-  analyze: GereeAi["analyze"];
-  review: GereeAi["review"];
-}
 
 /** Жишээ түрээсийн гэрээ — локалд зураг оруулахад «уншсан» текст */
 const SAMPLE_PAGES = [
@@ -358,17 +332,25 @@ const SAMPLE_PAGES = [
 Түрээслүүлэгч: ${UNREADABLE}            Түрээслэгч: Б.Болд`,
 ];
 
-/** Сегментээс (эхнээс нь, үгийн заагаар) ишлэл тасдах */
-function quoteFrom(text: string, max = 110): string {
-  const t = text.replace(/\s+/g, " ").trim();
-  if (t.length <= max) return t;
-  const cut = t.slice(0, max);
-  const sp = cut.lastIndexOf(" ");
-  return sp > 20 ? cut.slice(0, sp) : cut;
-}
+/** Жишээ гэрээнээс «уншсан» нь: сэдэв, түүний заалт, утгууд */
+const SAMPLE_CLAUSES: readonly { topic: string; find: RegExp; values?: Readonly<Record<string, string>> }[] = [
+  { topic: "object", find: /орон сууцыг/, values: { what: "home" } },
+  { topic: "owner", find: /өмчлөлийн/ },
+  { topic: "term", find: /сарын хугацаагаар/ },
+  { topic: "price", find: /Түрээсийн төлбөр сард/, values: { sum: "1200000", day: "5", when: "month" } },
+  { topic: "penalty", find: /алданги/, values: { who: "a", form: "daily", rate: "1" } },
+  { topic: "end", find: /цуцлах эрхтэй/, values: { who: "b", ground: "free", notice: "0" } },
+  { topic: "deposit", find: /Барьцаа/, values: { sum: "1200000", back: "full" } },
+];
+const SAMPLE_DUTIES: readonly { who: "a" | "b"; kind: "pay" | "do" | "not"; find: RegExp }[] = [
+  { who: "a", kind: "pay", find: /Түрээсийн төлбөр сард/ },
+  { who: "b", kind: "do", find: /түрээслүүлнэ/ },
+  { who: "b", kind: "pay", find: /Барьцаа/ },
+];
+const oneLine = (t: string) => t.replace(/\s+/g, " ").trim();
 
-export function fakeAi(script: Partial<FakeAiScript> = {}): GereeAi {
-  const base: FakeAiScript = {
+export function fakeAi(script: Partial<GereeAi> = {}): GereeAi {
+  const base: GereeAi = {
     async transcribe(files) {
       const pages: TranscriptPage[] = files.map((_, i) => {
         const text = SAMPLE_PAGES[i % SAMPLE_PAGES.length]!;
@@ -376,60 +358,31 @@ export function fakeAi(script: Partial<FakeAiScript> = {}): GereeAi {
       });
       return { pages, language: "mn", isContract: true, usage: ZERO };
     },
-    async analyze(i) {
-      const findings: RawReport["findings"] = [];
-      const penalty = i.segments.find((s) => /алданги/i.test(s.text)) ?? i.segments[0];
-      const a232 = i.articles.find((a) => a.id === "IH-232");
-      const p = a232?.paragraphs.find((x) => x.num === "232.6");
-      if (penalty) {
-        findings.push({
-          id: "F1",
-          title: "Алдангийн хэмжээг шалгах",
-          severity: "high",
-          quotes: [{ segmentId: penalty.id, text: quoteFrom(penalty.text) }],
-          explanation: "Энэ заалт хоцорсон төлбөрт хоног тутам алданги тооцно. Хэмжээ нь өндөр бол нийт дүн хурдан өснө.",
-          lawRefs: p ? [{ articleId: "IH-232", paragraph: "232.6", quote: quoteFrom(p.text, 60) }] : [],
-          recommendation: "Алдангийн хувийг бууруулж, дээд хязгаар тогтоохыг санал болгоорой.",
-        });
-      }
-      const cancel = i.segments.find((s) => /цуцла/i.test(s.text));
-      if (cancel) {
-        findings.push({
-          id: "F2",
-          title: "Нэг тал дангаараа цуцлах эрхтэй",
-          severity: "medium",
-          quotes: [{ segmentId: cancel.id, text: quoteFrom(cancel.text) }],
-          explanation: "Нөгөө тал гэрээг хүссэн үедээ цуцалж чадвал та гэнэт байргүй болж болзошгүй.",
-          lawRefs: [],
-          recommendation: "Цуцлахаас 30 хоногийн өмнө бичгээр мэдэгдэх нөхцөл нэмүүлээрэй.",
-          suggestedText: "Талууд гэрээг цуцлахаас 30 хоногийн өмнө нөгөө талдаа бичгээр мэдэгдэнэ.",
-        });
-      }
+    async kind(i) {
+      return { key: i.chosen === "other" && i.defs.some((d) => d.key === "rental") && i.segments.some((s) => /түрээс/i.test(s.text)) ? "rental" : i.chosen, usage: ZERO };
+    },
+    async read(i) {
+      const topics = new Map(i.topics.map((t) => [t.id, t]));
+      const at = (find: RegExp) => i.segments.find((s) => find.test(s.text));
       return {
-        report: {
-          isContract: true,
-          findings,
-          missing: [
-            {
-              id: "M1",
-              title: "Маргаан шийдвэрлэх журам",
-              why: "Санал зөрөлдвөл хэрхэн шийдэх нь тодорхойгүй байна.",
-              searchTerms: ["маргаан"],
-              lawRefs: [],
-              suggestedText: "Гэрээтэй холбоотой маргааныг талууд эхлээд харилцан тохиролцож шийдвэрлэнэ.",
-            },
-          ],
-          questions: ["Барьцааг ямар нөхцөлд суутгах вэ?"],
-          notChecked: ["Байрны өмчлөлийн гэрчилгээ"],
+        reading: {
+          roles: { a: "Түрээслэгч", b: "Түрээслүүлэгч" },
+          clauses: SAMPLE_CLAUSES.flatMap((c) => {
+            const seg = at(c.find);
+            const topic = topics.get(c.topic);
+            return seg && topic ? [{ topic: c.topic, segmentId: seg.id, quote: oneLine(seg.text), values: (topic.fields ?? []).map((f) => ({ field: f.id, value: c.values?.[f.id] ?? "" })) }] : [];
+          }),
+          duties: SAMPLE_DUTIES.flatMap(({ who, kind, find }) => {
+            const seg = at(find);
+            return seg ? [{ who, kind, segmentId: seg.id, quote: oneLine(seg.text) }] : [];
+          }),
+          worry: i.worry && topics.has("deposit") ? ["deposit"] : [],
         },
         usage: ZERO,
       };
     },
-    async review(i) {
-      return {
-        decisions: i.findings.map((f) => ({ findingId: f.id, action: f.needsReview ? ("drop" as const) : ("keep" as const) })),
-        usage: ZERO,
-      };
+    async settle() {
+      return { answers: { answers: [] }, usage: ZERO };
     },
   };
   return { ...base, ...script };

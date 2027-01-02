@@ -1,6 +1,6 @@
 import { loadSaved as loadDrafts, forgetDraft, unlistDraft } from "@/components/bichuuleh/storage";
 import { forgetCheck, loadSaved as loadChecks } from "@/components/geree/storage";
-import { forgetComplaint, loadSaved as loadComplaints } from "@/components/gomdol/storage";
+import { forgetComplaint, loadSaved as loadComplaints, unlistComplaint } from "@/components/gomdol/storage";
 import { DOC_PATH, type DocKind } from "@/lib/account/kinds";
 
 export const SERVICE: Record<DocKind, string> = { geree: "Гэрээ шалгах", gomdol: "Гомдол бичих", bichuuleh: "Гэрээ бичүүлэх" };
@@ -24,9 +24,9 @@ export function allSaved(): SavedDoc[] {
 
 /** Бүртгэлд орсон бичгийг төхөөрөмжийн жагсаалтаас хасна */
 export function unlist(kind: DocKind, id: string): void {
-  ({ geree: forgetCheck, gomdol: forgetComplaint, bichuuleh: unlistDraft })[kind](id);
+  ({ geree: forgetCheck, gomdol: unlistComplaint, bichuuleh: unlistDraft })[kind](id);
 }
-/** Бичиг устсан: гэрээнд бөглөсөн нэр, хаяг ч хамт арилна */
+/** Бичиг устсан: бөглөсөн нэр, хаяг ч хамт арилна */
 export function forget(kind: DocKind, id: string): void {
-  ({ geree: forgetCheck, gomdol: forgetComplaint, bichuuleh: (x: string) => forgetDraft(x) })[kind](id);
+  ({ geree: forgetCheck, gomdol: (x: string) => forgetComplaint(x), bichuuleh: (x: string) => forgetDraft(x) })[kind](id);
 }

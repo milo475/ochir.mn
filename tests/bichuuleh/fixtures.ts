@@ -1,3 +1,5 @@
+// Серверийнх шиг бүх төрлийг бүртгэнэ (хөтөч бүлгээр нь татдаг: lib/bichuuleh/load.ts)
+import "@/lib/bichuuleh/registry";
 import { draftInputZ } from "@/lib/bichuuleh/input";
 import type { DraftInput, DraftType } from "@/lib/bichuuleh/types";
 
@@ -91,7 +93,8 @@ export const WORK_ANSWERS: Record<string, string> = {
   penalty: "Тийм",
   penaltyRate: "0,1",
 };
-export const SAMPLES: Record<DraftType, Record<string, string>> = { loan: FULL_ANSWERS, rental: RENTAL_ANSWERS, vehicle: VEHICLE_ANSWERS, work: WORK_ANSWERS, free: { doc: "Шүүхэд өгөх нэхэмжлэл" } };
+/** Хуулийн онцлогийг нь тусад нь шалгадаг анхны дөрвөн гэрээ. Бусдыг нь all.test.ts */
+export const SAMPLES = { loan: FULL_ANSWERS, rental: RENTAL_ANSWERS, vehicle: VEHICLE_ANSWERS, work: WORK_ANSWERS } satisfies Partial<Record<DraftType, Record<string, string>>>;
 
 export const parse = (answers: Record<string, string>, situation = "", type: DraftType = "loan") => draftInputZ.safeParse({ v: 1, type, answers, situation });
 export const make = (answers: Record<string, string>, situation = "", type: DraftType = "loan"): DraftInput => draftInputZ.parse({ v: 1, type, answers, situation });

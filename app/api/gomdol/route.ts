@@ -3,9 +3,9 @@ import { NextResponse } from "next/server";
 import { parseUpload } from "@/lib/geree/upload";
 import { getGomdolDeps } from "@/lib/gomdol/deps";
 import { createComplaint, gomdolOpen, type GomdolDeps } from "@/lib/gomdol/service";
-import { complaintInputZ, inputError, type ComplaintInputAny, type ComplaintType } from "@/lib/gomdol/types";
-import { complaintInputV2Z, inputErrorV2 } from "@/lib/gomdol/v2/input";
-import { CLOSED, errorResponse, json, readJson } from "./http";
+import { complaintInputV3Z, inputErrorV3 } from "@/lib/gomdol/v3/input";
+import { kindProblems } from "@/lib/gomdol/v3/make";
+import { CLOSED, OLD_PAGE, PAUSED, errorResponse, json, readJson } from "./http";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -32,7 +32,7 @@ function created201(id: string, token: string, priceMnt: number, ip: string, now
   return res;
 }
 
-/** «Гэрээ хийсэн» хаалга (/margaan): multipart — `input` (v2 JSON, door "signed"), `consent`, `files` (гэрээ) */
+/** «Гэрээ хийсэн» хаалга (/margaan): multipart — `input` (JSON, door "signed"), `consent`, `files` (гэрээ) */
 async function createSigned(req: Request, d: GomdolDeps, ip: string, now: number): Promise<NextResponse> {
   if (!(await gomdolOpen(d, "signed")).open) return json({ error: CLOSED_SIGNED }, 503);
   let form: FormData;
@@ -50,12 +50,14 @@ async function createSigned(req: Request, d: GomdolDeps, ip: string, now: number
     body = null;
   }
   if (!body || typeof body !== "object") return json({ error: "Буруу хүсэлт" }, 400);
-  const p = complaintInputV2Z.safeParse(body);
-  if (!p.success) return json({ error: inputErrorV2(p.error, (body as { type?: ComplaintType }).type) }, 400);
+  if ((body as { v?: unknown }).v !== 3) return json({ error: OLD_PAGE }, 409);
+  const p = complaintInputV3Z.safeParse(body);
+  if (!p.success) return json({ error: inputErrorV3(p.error) }, 400);
   if (p.data.door !== "signed") return json({ error: "Буруу хүсэлт" }, 400);
   const up = await parseUpload(form);
   if (!up.ok) return json({ error: up.error }, up.status);
   try {
+    if ((await kindProblems(d.library, p.data.kind, d.now())).length) return json({ error: PAUSED }, 503);
     const { id, token, priceMnt } = await createComplaint(d, { accountId: (await currentAccount(req.headers))?.id, input: p.data, files: up.files, pageCount: up.pageCount });
     return created201(id, token, priceMnt, ip, now);
   } catch (e) {
@@ -76,24 +78,15 @@ export async function POST(req: Request) {
   const body = await readJson(req);
   if (!body || typeof body !== "object") return json({ error: "Буруу хүсэлт" }, 400);
   if ((body as { consent?: unknown }).consent !== true) return json({ error: "Нөхцөлийг зөвшөөрч тэмдэглэнэ үү" }, 400);
-  // Олон нийтэд нэг л хувилбар (GOMDOL_V2) — хуучин хуудаснаас ирвэл дахин ачаалуулна
-  const wantsV2 = (body as { v?: unknown }).v === 2;
-  if (wantsV2 !== !!d.v2) return json({ error: "Хуудас шинэчлэгдсэн байна. Хуудсаа дахин ачаалаад илгээнэ үү." }, 409);
-  let input: ComplaintInputAny;
-  if (wantsV2) {
-    const p = complaintInputV2Z.safeParse(body);
-    if (!p.success) return json({ error: inputErrorV2(p.error, (body as { type?: ComplaintType }).type) }, 400);
-    // Гэрээ хийсэн хаалга зөвхөн гэрээний файлтай (multipart)
-    if (p.data.door === "signed") return json({ error: "Гэрээгээ хавсаргаж илгээнэ үү" }, 400);
-    input = p.data;
-  } else {
-    const p = complaintInputZ.safeParse(body);
-    if (!p.success) return json({ error: inputError(p.error) }, 400);
-    input = p.data;
-  }
+  // Хуучин нээлттэй үлдсэн хуудас
+  if ((body as { v?: unknown }).v !== 3) return json({ error: OLD_PAGE }, 409);
+  const p = complaintInputV3Z.safeParse(body);
+  if (!p.success) return json({ error: inputErrorV3(p.error) }, 400);
+  if (p.data.door !== "none") return json({ error: "Гэрээгээ хавсаргаж илгээнэ үү" }, 400);
 
   try {
-    const { id, token, priceMnt } = await createComplaint(d, { accountId: (await currentAccount(req.headers))?.id, input });
+    if ((await kindProblems(d.library, p.data.kind, d.now())).length) return json({ error: PAUSED }, 503);
+    const { id, token, priceMnt } = await createComplaint(d, { accountId: (await currentAccount(req.headers))?.id, input: p.data });
     return created201(id, token, priceMnt, ip, now);
   } catch (e) {
     return errorResponse(e, "create");

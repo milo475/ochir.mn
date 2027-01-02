@@ -1,69 +1,32 @@
-import type { VerifiedReport } from "@/lib/geree/types";
+import "server-only";
+import { fakeAi } from "@/lib/geree/ai";
+import { checkDefByKey } from "@/lib/geree/check";
+import { compare, finish, type ReadInput } from "@/lib/geree/check/read";
+import { buildReport, reportRefs, topicsOf } from "@/lib/geree/check/report";
+import type { CheckReport } from "@/lib/geree/check/types";
+import { segmentTranscript } from "@/lib/geree/verify";
+import { citedArticles, lawTexts } from "@/lib/laws/cited";
 
 /**
- * Танилцуулгын ЖИШЭЭ тайлан — ЗОХИОМОЛ түрээсийн гэрээн дээр.
- * Хуулийн текстийг legalinfo.mn-ийн албан ёсны хуудаснаас хуулж, 2026-12-14-нд
- * Chrome-оор `includes()` хийж шалгасан (Иргэний хууль, 232.4, 232.6).
+ * Танилцуулгын жишээ тайлан: зохиомол түрээсийн гэрээг жинхэнэ дүрмээр нь шалгасан. Гэрээ, уншилт нь локал туршилтынхтай нэг
+ * (lib/geree/ai.ts), хуулийн текст нь legalinfo.mn-тэй тулгасан хуулбараас (lib/laws/cited.json).
  */
-const IH_URL = "https://legalinfo.mn/mn/detail?lawId=299";
+async function build(): Promise<CheckReport> {
+  const ai = fakeAi();
+  const blank = { mime: "image/jpeg" as const, bytes: Buffer.alloc(0) };
+  const { pages } = await ai.transcribe([blank, blank]);
+  const def = checkDefByKey("rental")!;
+  const segments = segmentTranscript(pages);
+  const worry = "Хугацаанаас өмнө гарвал барьцаагаа буцааж авч чадах уу?";
+  const input: ReadInput = { def, topics: topicsOf(def), segments, worry };
+  const [one, two] = await Promise.all([ai.read(input), ai.read({ ...input, second: true })]);
+  const reading = finish(input, compare(input, one.reading, two.reading), null);
+  const report = buildReport({ def, type: "rental", guessed: false, like: null, reading, pages, segments, side: "a", askSide: false, org: null, worry, closed: new Set() });
+  const known = citedArticles();
+  return { ...report, laws: await lawTexts({ articles: async (ids) => known.filter((a) => ids.includes(a.id)) }, reportRefs(report)) };
+}
 
-export const SAMPLE_REPORT: VerifiedReport = {
-  version: 1,
-  riskLevel: "high",
-  top: ["Алданги хуульд заасан хэмжээнээс их", "Түрээслүүлэгч мэдэгдэлгүй цуцалж болно"],
-  findings: [
-    {
-      id: "F1",
-      title: "Алданги хуульд заасан хэмжээнээс их",
-      severity: "high",
-      quotes: [{ segmentId: "S7", page: 1, text: "хугацаандаа төлөөгүй бол хоног тутамд төлбөрийн 1 хувиар алданги тооцно" }],
-      explanation:
-        "Алдангийг хоног тутам гүйцэтгээгүй үүргийн дүнгийн 0,5 хувиас хэтрүүлэхгүй тогтоох ёстой. Энэ заалт 1 хувь буюу хоёр дахин их байна. Мөн анзын нийт дүн 50 хувиас хэтэрч болохгүй.",
-      basis: "law",
-      law: [
-        {
-          articleId: "IH-232",
-          lawTitle: "Иргэний хууль",
-          articleNumber: "232",
-          articleTitle: "Анз",
-          paragraphs: [
-            { num: "232.4", text: "Анз нь торгууль, алданги гэсэн төрөлтэй байна. Анзын нийт дүн гүйцэтгээгүй үүргийн үнийн дүнгийн 50 хувиас хэтэрч болохгүй.", notes: [] },
-            {
-              num: "232.6",
-              text: "Хууль болон гэрээнд заасан хугацаа хэтрүүлсэн тал нь хоног тутамд гүйцэтгээгүй үүргийн үнийн дүнгийн 0,5 хувиас хэтрэхгүй хэмжээгээр төлөхөөр тогтоосон анзыг алданги гэнэ.",
-              notes: [],
-            },
-          ],
-          sourceUrl: IH_URL,
-        },
-      ],
-      recommendation: "Алдангийг хоногт 0,5 хувь хүртэл бууруулж, нийт дүнг төлөгдөөгүй төлбөрийн 50 хувиар хязгаарлуулаарай.",
-      suggestedText:
-        "Түрээслэгч төлбөрөө хугацаанд нь төлөөгүй бол хэтэрсэн хоног тутамд төлөгдөөгүй дүнгийн 0,5 хувиар алданги төлөх бөгөөд алдангийн нийт дүн төлөгдөөгүй дүнгийн 50 хувиас хэтрэхгүй.",
-    },
-    {
-      id: "F2",
-      title: "Түрээслүүлэгч мэдэгдэлгүй цуцалж болно",
-      severity: "medium",
-      quotes: [{ segmentId: "S9", page: 2, text: "гэрээг хүссэн үедээ мэдэгдэлгүйгээр цуцлах эрхтэй" }],
-      explanation: "Нөгөө тал хүссэн үедээ гэрээг цуцалж чадвал та нүүх хугацаагүйгээр байргүй болж болзошгүй.",
-      basis: "advice",
-      law: [],
-      recommendation: "Цуцлахаас 30 хоногийн өмнө бичгээр мэдэгдэх, урьдчилж төлсөн төлбөр, барьцааг буцаах нөхцөл нэмүүлээрэй.",
-      suggestedText: "Талууд гэрээг цуцлахаас 30 хоногийн өмнө нөгөө талдаа бичгээр мэдэгдэх бөгөөд урьдчилж төлсөн төлбөр, барьцааг 7 хоногийн дотор буцаана.",
-    },
-  ],
-  missing: [
-    {
-      id: "M1",
-      title: "Байр хүлээлгэж өгсөн акт",
-      why: "Байр, тавилгын байдлыг гэрээнд хавсралтаар тэмдэглээгүй бол гэрээ дуусахад барьцаанаас суутгах эсэх дээр маргаан гарна.",
-      basis: "advice",
-      law: [],
-      suggestedText: "Байрыг хүлээлгэн өгөхдөө тавилга, эд хогшлын жагсаалт, байдлыг зурагтай актаар баталгаажуулж, гэрээний хавсралт болгоно.",
-    },
-  ],
-  questions: ["Барьцааг ямар нөхцөлд, хэдэн хоногт буцаах вэ?", "Цахилгаан, дулаан, СӨХ-ийн төлбөрийг хэн төлөх вэ?"],
-  notChecked: ["Түрээслүүлэгч байрны өмчлөгч мөн эсэх (гэрчилгээ)"],
-  dropped: { findings: 0, quotes: 0, lawRefs: 0, missing: 0 },
-};
+let made: Promise<CheckReport> | undefined;
+export const sampleReport = (): Promise<CheckReport> => (made ??= build());
+/** Жишээ гэрээ хоёр хуудастай */
+export const SAMPLE_PAGES = 2;

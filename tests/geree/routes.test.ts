@@ -3,7 +3,7 @@ import { POST as create } from "@/app/api/geree/route";
 import { DELETE as del, GET as view } from "@/app/api/geree/[token]/route";
 import { POST as pay } from "@/app/api/geree/[token]/pay/route";
 import { getDeps } from "@/lib/geree/deps";
-import { requiredArticleIds } from "@/lib/geree/laws/selection";
+import { requiredArticleIds } from "@/lib/geree/laws/sync";
 import type { LawArticleData, LawCode } from "@/lib/geree/types";
 
 const jpeg = () => new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 4, 0, 0, 0xff, 0xc0, 0, 11, 8, 0, 100, 0, 100, 3, 0, 0, 0, 0xff, 0xd9]);

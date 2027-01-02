@@ -1,3 +1,4 @@
+import { LABELS } from "@/lib/bichuuleh/catalog";
 import { SIGNING, YES, YES_NO, num, other, penaltyQuestions } from "@/lib/bichuuleh/contracts/common";
 import type { Answers, BuildContext, ContractDef, DraftQuestion, Note } from "@/lib/bichuuleh/types";
 import { BLANK_DATE, LINE, addMonths, byDayMn, dayMn, daysBetween, interestFor, monthlyDayMn, monthsBetween, mnt, mntWords, orLine, percent } from "@/lib/bichuuleh/text";
@@ -183,8 +184,7 @@ function repayment(c: BuildContext): { key: string; text: string; law?: string[]
 
 export const loan: ContractDef = {
   type: "loan",
-  label: "Мөнгө зээлэх гэрээ",
-  hint: "Танил, найз, хамаатан хоорондоо мөнгө зээлэхэд",
+  ...LABELS.loan,
   title: "ЗЭЭЛИЙН ГЭРЭЭ",
   basis: "Иргэний хуулийн 281, 282 дугаар зүйлийг",
   roles,
@@ -213,8 +213,7 @@ export const loan: ContractDef = {
     ...(a.handover === TRANSFER ? [{ key: "borrowerAccount", label: "Зээлдэгчийн данс (мөнгө авах)", placeholder: "Банк, дансны дугаар" }] : []),
     { key: "lenderAccount", label: "Зээлдүүлэгчийн данс (буцааж төлөх)", placeholder: "Банк, дансны дугаар" },
   ],
-  articles: ["IH-64", "IH-75", "IH-76", "IH-82", "IH-189", "IH-195", "IH-211", "IH-216", "IH-219", "IH-222", "IH-232", "IH-281", "IH-282", "IH-283", "IH-284"],
-  coded: "interest, penalties, the loan amount, when or in what parts the loan is repaid, pledge or guarantee",
+  sample: { side: LEND, amount: "5000000", handover: TRANSFER, handoverDate: "2027-01-10", repay: MONTHLY, dueDate: "2027-07-10", callback: NO_CALLBACK, callbackDays: "10", months: "6", firstPay: "2027-02-10", recall: "30 хоног", interest: YES, regular: "Үгүй", rate: "2.5", interestFrom: FROM_START, freeMonths: "2", interestPay: EACH_MONTH, early: EARLY_FREE, defer: "Үгүй", deferMonths: "2", deferNotice: "7", deferInterest: "Үгүй", penalty: YES, penaltyRate: "0.1" },
   situationExamples: ["Мөнгийг зөвхөн машин засварлуулахад зарцуулна.", "Намайг гадаадад байхад ах маань миний өмнөөс төлбөрийг хүлээж авч болно."],
 
   sections(c) {
@@ -473,8 +472,6 @@ export const loan: ContractDef = {
     return out;
   },
   /** «Таны зээлсэн мөнгө» гэвэл зээлдүүлэгчийг зээлдэгч болгож ойлгуулна */
-  wording: (text, side) => (side === "a" ? text.replace(/(?<!\p{L})(та|таны|танай)(\s+)зээлсэн(?!\p{L})/giu, "$1$2зээлдүүлсэн") : text.replace(/(?<!\p{L})(та|таны|танай)(\s+)зээлдүүлсэн(?!\p{L})/giu, "$1$2зээлсэн")),
-  noteLaws: ["75.2.1", "76.4", "82.1", "222.5", "222.6", "222.8", "232.6", "232.7", "232.8", "282.2", "282.3", "284.1"],
 
   beforeSigning(c) {
     const how = c.get("handover");

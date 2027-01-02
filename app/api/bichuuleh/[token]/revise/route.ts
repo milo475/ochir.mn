@@ -6,7 +6,7 @@ import { CLOSED, errorResponse, json, readJson } from "../../http";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** Төлсөн гэрээний нөхцөлийг засах (олон нийтэд хаалттай үед ч ажиллана). `redraft: true` — AI-аар дахин найруулуулах */
+/** Төлсөн бичгийн нөхцөлийг засах (олон нийтэд хаалттай үед ч ажиллана) */
 export async function POST(req: Request, { params }: { params: Promise<{ token: string }> }) {
   const d = getDraftDeps();
   if (!d.configured) return json({ error: CLOSED }, 503);
@@ -15,7 +15,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
   const p = draftInputZ.safeParse(body);
   if (!p.success) return json({ error: draftInputError(p.error) }, 400);
   try {
-    await reviseDraft(d, (await params).token, p.data, (body as { redraft?: unknown }).redraft === true);
+    await reviseDraft(d, (await params).token, p.data);
     return json({ ok: true }, 202);
   } catch (e) {
     return errorResponse(e, "revise");

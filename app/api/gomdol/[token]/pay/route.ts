@@ -9,9 +9,9 @@ export async function POST(_req: Request, { params }: { params: Promise<{ token:
   const { token } = await params;
   const d = getGomdolDeps();
   try {
-    if (!(await gomdolOpen(d)).open) {
-      return (await viewByToken(d, token)) ? json({ error: CLOSED }, 503) : json({ error: "Гомдол олдсонгүй" }, 404);
-    }
+    const v = await viewByToken(d, token);
+    if (!v) return json({ error: "Гомдол олдсонгүй" }, 404);
+    if (!(await gomdolOpen(d, v.door)).open) return json({ error: CLOSED }, 503);
     return json(await startPayment(d, token));
   } catch (e) {
     return errorResponse(e, "pay");

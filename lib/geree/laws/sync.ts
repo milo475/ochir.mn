@@ -1,8 +1,9 @@
 import { parseLawHtml } from "@/lib/geree/laws/parse";
-import { requiredArticleIds } from "@/lib/geree/laws/selection";
 import { LAW_SOURCES, lawSource } from "@/lib/geree/laws/sources";
 import type { GereeStore, LawSourceRecord } from "@/lib/geree/store";
 import type { LawArticleData, LawCode } from "@/lib/geree/types";
+import { refsOf } from "@/lib/laws/cited";
+import { parseCite } from "@/lib/laws/cite";
 
 /**
  * Хуулийн санг legalinfo.mn-ээс шинэчлэх. Хуудас дутуу/өөрчлөгдсөн бол
@@ -31,6 +32,15 @@ const MIN_BYTES = 50_000;
 const UA = "OchirGereeBot/1.0 (+https://ochirservice.com)";
 
 class Rejected extends Error {}
+
+/**
+ * Ямар ч гэрээнд хэрэглэдэг нийтлэг дүрмүүдийн эшилсэн зүйлсээс энэ санд (LAW_SOURCES) байх ёстой нь: эдгээргүй бол гэрээ шалгахгүй,
+ * хуудсыг нь буруу уншсан гэж үзнэ. Бусад хууль нь тусдаа санд (lib/laws), эшлэл нь алга бол тухайн дүрэм ажиллахгүй (check/make.ts)
+ */
+export const requiredArticleIds = (): string[] => {
+  const ids = new Set((refsOf("check:other") ?? []).map(parseCite).filter((c) => !!lawSource(c.code as LawCode)).map((c) => c.articleId));
+  return [...ids];
+};
 
 export async function syncLaws(d: LawSyncDeps, codes: LawCode[] = LAW_SOURCES.map((s) => s.code)): Promise<LawSyncResult[]> {
   const required = requiredArticleIds();

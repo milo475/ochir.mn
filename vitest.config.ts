@@ -16,5 +16,7 @@ export default defineConfig({
   test: {
     include: ["tests/**/*.test.ts"],
     environment: "node",
+    // Бичиг бүрийг олон зуун хариултаар угсарч шалгадаг тестүүд ачаалалтай үед 5 секундэд багтдаггүй
+    testTimeout: 30_000,
   },
 });

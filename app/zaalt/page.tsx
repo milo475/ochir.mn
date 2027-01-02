@@ -10,7 +10,7 @@ import { clauseOpen } from "@/lib/zaalt/deps";
 
 export const dynamic = "force-dynamic";
 
-const description = "Гэрээнийхээ эргэлзэж байгаа нэг заалтыг хуулж тавиарай. AI хуультай тулгаж, юунд анхаарах, яаж засуулахыг үнэгүй хэлж өгнө.";
+const description = "Гэрээнийхээ эргэлзэж байгаа нэг заалтыг хуулж тавиарай. Хуультай тулгасан дүрмээр шалгаж, юунд анхаарах, яаж засуулахыг үнэгүй хэлж өгнө.";
 export const metadata: Metadata = {
   title: "Гэрээний нэг заалтаа үнэгүй шалгуулах",
   description,

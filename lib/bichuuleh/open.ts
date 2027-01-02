@@ -1,12 +1,11 @@
 import "server-only";
 import { getDraftDeps } from "@/lib/bichuuleh/deps";
-import { draftOpen, freeOpen } from "@/lib/bichuuleh/service";
+import { draftOpen } from "@/lib/bichuuleh/service";
 
-/** Дурын сэдвийн бичиг бичүүлэх хэсэг нээлттэй эсэх. Энэ нь зөвхөн холбоос харуулах эсэхийг шийднэ: алдаа маягтыг унагахгүй */
+/** Гэрээ, бичиг бичүүлэх үйлчилгээ нээлттэй эсэх. Энэ нь зөвхөн холбоос харуулах эсэхийг шийднэ: алдаа маягтыг унагахгүй */
 export async function papersOpen(): Promise<boolean> {
   try {
-    const d = getDraftDeps();
-    return (await draftOpen(d)).open && (await freeOpen(d));
+    return (await draftOpen(getDraftDeps())).open;
   } catch {
     return false;
   }

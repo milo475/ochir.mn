@@ -1,5 +1,6 @@
 import { lawHeading } from "@/lib/geree/mn";
 import type { VerifiedLawRef } from "@/lib/geree/types";
+import { hrefOfArticleId } from "@/lib/laws/open";
 
 /** Тулгагдсан хуулийн заалтууд, албан текстээрээ */
 export function LawCards({ law }: { law: VerifiedLawRef[] }) {
@@ -12,9 +13,14 @@ export function LawCards({ law }: { law: VerifiedLawRef[] }) {
           {p.text}
         </p>
       ))}
-      <a href={l.sourceUrl} target="_blank" rel="noopener noreferrer" className="link mt-1 inline-block py-1 text-[14px]">
-        legalinfo.mn дээр харах
-      </a>
+      <p className="mt-1 flex flex-wrap gap-x-4 text-[14px]">
+        <a href={hrefOfArticleId(l.articleId)} target="_blank" rel="noopener" className="link inline-block py-1">
+          Зүйлийг бүтнээр нь унших
+        </a>
+        <a href={l.sourceUrl} target="_blank" rel="noopener noreferrer" className="link inline-block py-1">
+          legalinfo.mn дээр харах
+        </a>
+      </p>
     </div>
   ));
 }

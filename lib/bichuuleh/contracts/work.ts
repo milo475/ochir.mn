@@ -1,3 +1,4 @@
+import { LABELS } from "@/lib/bichuuleh/catalog";
 import { SIGNING, YES, YES_NO, num, other, penaltyQuestions, rows } from "@/lib/bichuuleh/contracts/common";
 import { BLANK_DATE, LINE, SHORT_LINE, byDayMn, dayMn, mnt, mntWords, orLine, percent } from "@/lib/bichuuleh/text";
 import type { Answers, AttachmentSource, BuildContext, ClauseSource, ContractDef, DraftQuestion, Note } from "@/lib/bichuuleh/types";
@@ -83,8 +84,7 @@ const MATERIALS: Record<string, ClauseSource[]> = {
 
 export const work: ContractDef = {
   type: "work",
-  label: "Ажил гүйцэтгэх гэрээ",
-  hint: "Засвар, угсралт, эд зүйл хийлгэх зэрэг нэг удаагийн ажилд",
+  ...LABELS.work,
   title: "АЖИЛ ГҮЙЦЭТГЭХ ГЭРЭЭ",
   basis: "Иргэний хуулийн 343 дугаар зүйлийг",
   roles,
@@ -103,8 +103,7 @@ export const work: ContractDef = {
     ...(a.pay === PAY_STAGE ? [{ key: "stage", label: "Дундуур төлөхөөс өмнө дуусах ажил", placeholder: "Ж: Сантехникийн шугам, шалны хольц" }] : []),
     { key: "contractorAccount", label: "Гүйцэтгэгчийн данс (хөлс авах)", placeholder: "Банк, дансны дугаар" },
   ],
-  articles: ["IH-75", "IH-82", "IH-189", "IH-211", "IH-219", "IH-222", "IH-225", "IH-226", "IH-227", "IH-232", "IH-343", "IH-344", "IH-345", "IH-346", "IH-347", "IH-348", "IH-349", "IH-350", "IH-351", "IH-352", "IH-353", "IH-354", "IH-355", "IH-356", "IH-357"],
-  coded: "the pay, when and in what parts it is paid, who provides the materials, the start and finish dates, the acceptance of the work, the warranty, late penalties",
+  sample: { side: ORDER, form: RESULT, kind: BUILDING, materials: MAT_BILLED, price: "3000000", pay: PAY_STAGE, advance: "1000000", middle: "500000", payDays: "3", start: "2027-02-01", end: "2027-02-28", checkDays: "3", warranty: YES, warrantyMonths: "12", sub: SUB_CONSENT, penalty: YES, penaltyRate: "0.1" },
   situationExamples: ["Гүйцэтгэгч ажлын хог хаягдлаа өөрөө гаргаж хаяна.", "Ажлыг зөвхөн ажлын өдөр, 9–18 цагийн хооронд хийнэ."],
 
   sections(c) {
@@ -269,7 +268,6 @@ export const work: ContractDef = {
     }
     return out;
   },
-  noteLaws: ["232.7", "232.8", "345.2", "345.3", "349.1", "349.2", "350.1.3", "351.2", "352.4", "355.6", "356.1", "357.1"],
 
   beforeSigning(c) {
     return [

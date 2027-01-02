@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PdfButtons } from "@/components/PdfButtons";
 import { LetterDocument } from "@/components/gomdol/LetterDocument";
-import { SAMPLE_V2_COURT, SAMPLE_V2_INPUT, SAMPLE_V2_ME, SAMPLE_V2_RESULT } from "@/components/gomdol/landing/sample-v2";
+import { SAMPLE_V2_COURT, SAMPLE_V2_INPUT, SAMPLE_V2_ME, SAMPLE_V2_RESULT } from "../gomdol/v2/sample-v2";
 import { ClaimDocument } from "@/components/gomdol/v2/ClaimDocument";
 import { claimModel, demandLetter, EMPTY_ME } from "@/lib/gomdol/v2/docs";
 import type { ComplaintResultV2 } from "@/lib/gomdol/v2/types";

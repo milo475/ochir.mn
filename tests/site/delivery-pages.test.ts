@@ -27,6 +27,7 @@ const check: CheckView = {
   report: null,
   transcript: null,
   context: null,
+  switches: 0,
   createdAt: "2026-12-23T02:00:00.000Z",
   deleteAt: null,
   inAccount: false,
@@ -41,7 +42,9 @@ const complaint: ComplaintView = {
   status: "WRITING",
   priceMnt: 15000,
   revisionAvailable: false,
+  kindFixed: false,
   reading: false,
+  transcript: null,
   pageCount: 0,
   reuploadAvailable: false,
   delayed: false,
@@ -67,10 +70,15 @@ describe("захиалгын дугаар хэрэглэгчид харагда�
 
 describe("удааширвал хэрэглэгчийг орхихгүй", () => {
   it("дахин оролдож байгааг хэлнэ, хуудсаа хааж болохыг хэлнэ", () => {
-    for (const html of [checkHtml({ delayed: true }), complaintHtml({ delayed: true })]) {
+    for (const html of [checkHtml({ delayed: true }), complaintHtml({ delayed: true, door: "signed" })]) {
       expect(html).toMatch(/Ердийнхөөс удаж байна/);
       expect(html).toMatch(/бэлэн болтол/);
     }
+    // Бэлэн заалтаас гардаг бичиг удаах ганц шалтгаан: хууль өөрчлөгдсөнийг шалгаж байна
+    const law = complaintHtml({ delayed: true });
+    expect(law).toMatch(/Ердийнхөөс удаж байна/);
+    expect(law).toMatch(/legalinfo\.mn-тэй дахин тулгаж байна/);
+    expect(law).toMatch(/дахин төлбөр авахгүй/);
     expect(checkHtml({})).not.toMatch(/Ердийнхөөс удаж байна/);
   });
 
@@ -82,9 +90,9 @@ describe("удааширвал хэрэглэгчийг орхихгүй", () =>
     expect(complaintHtml({ status: "NEEDS_REVISION", revisionAvailable: false, message: "x" })).toMatch(/Messenger/);
   });
 
-  it("мэдээлэл нь устсан гомдолд асуулгыг төрлөөр нь шинээр бөглүүлнэ (хуучин нэг хуудас маягт биш)", () => {
-    const html = complaintHtml({ status: "NEEDS_REVISION", revisionAvailable: true, message: "Төлбөр тань орсон байна." });
-    expect(html).toMatch(/Хэнтэй маргаантай байна вэ/);
+  it("мэдээлэл нь устсан бол асуултуудыг шинээр бөглүүлнэ", () => {
+    expect(complaintHtml({ status: "NEEDS_REVISION", revisionAvailable: true, message: "Төлбөр тань орсон байна." })).toContain('id="problem-name"');
+    expect(complaintHtml({ status: "NEEDS_REVISION", revisionAvailable: true, door: "signed", message: "Төлбөр тань орсон байна." })).toContain('id="problem-name"');
   });
 
   it("дахин бичиж чадаагүй бол өмнөх бичиг дээр нь шалтгааныг хэлнэ", () => {

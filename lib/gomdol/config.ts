@@ -4,8 +4,7 @@
  *  - GOMDOL_ENABLED=1 — олон нийтэд нээх (анхдагч хаалттай: production-д туршсаны дараа асаана)
  *  - GOMDOL_PRICE_MNT — нэг гомдлын үнэ (анхдагч 15 000₮ — тайлан + шаардлага + нэхэмжлэл, хэрэглэгчийн шийдвэр 2026-12-16;
  *    өмнө нь 10 000₮)
- *  - GOMDOL_V2=0 — олон нийтэд хуучин нэг хуудас маягт (v1) руу буцаах (анхдагч v2 — алхам алхмаар асуулт)
- *  - GOMDOL_MODEL — эсвэл GEREE_MODEL
+ *  - GOMDOL_MODEL — эсвэл GEREE_MODEL («Гэрээ хийсэн» маргаанд; гэрээ хийгээгүйд AI хэрэглэхгүй)
  *  - MARGAAN_ENABLED=0 — «Гэрээ хийсэн» хаалгыг (/margaan) олон нийтэд хаах (анхдагч нээлттэй — нийтэлсэн 2026-12-19)
  *  - MARGAAN_PRICE_MNT — «Гэрээ хийсэн» хаалганы үнэ (анхдагч 25 000₮, 20 хүртэл хуудас — хэрэглэгчийн шийдвэр 2026-12-16)
  */
@@ -18,8 +17,6 @@ export interface GomdolConfig {
   priceMnt: number;
   enabled: boolean;
   model: string;
-  /** Олон нийтэд алхам алхмаар асуулттай v2 (тайлан + шаардлага + нэхэмжлэл); GOMDOL_V2=0 бол v1 */
-  v2: boolean;
   /** «Гэрээ хийсэн» хаалга (/margaan) */
   signedPriceMnt: number;
   margaanEnabled: boolean;
@@ -42,6 +39,5 @@ export function gomdolConfig(env: Env = process.env): GomdolConfig {
     margaanEnabled: str(env, "MARGAAN_ENABLED") !== "0",
     enabled: str(env, "GOMDOL_ENABLED") === "1",
     model: str(env, "GOMDOL_MODEL") ?? str(env, "GEREE_MODEL") ?? DEFAULT_MODEL,
-    v2: str(env, "GOMDOL_V2") !== "0",
   };
 }

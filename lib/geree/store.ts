@@ -1,3 +1,4 @@
+import type { AnyReport, CheckWork } from "@/lib/geree/check/types";
 import type { CheckContext } from "@/lib/geree/context";
 import type {
   CheckStatus,
@@ -6,7 +7,6 @@ import type {
   LawCode,
   TranscriptPage,
   Usage,
-  VerifiedReport,
 } from "@/lib/geree/types";
 
 /** Гэрээ шалгалтын бичлэг (DB) — гэрээний файл тусдаа (`files`) */
@@ -25,7 +25,8 @@ export interface CheckRecord {
   attempts: number;
   lockedUntil: Date | null;
   transcript: TranscriptPage[] | null;
-  report: VerifiedReport | null;
+  /** Бэлэн тайлан, эсвэл дуусаагүй ажлын завсрын байдал */
+  report: AnyReport | CheckWork | null;
   /** Шалгахаас өмнөх асуултын хариу (хаалга 1) — 30 хоногийн дараа null */
   context: CheckContext | null;
   /** Хэрэглэгчид харуулах тайлбар (жишээ нь «зураг уншигдсангүй») */

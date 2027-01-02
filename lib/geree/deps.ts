@@ -1,12 +1,10 @@
 import "server-only";
 import { notifyText } from "@/lib/notify";
 import { SITE_URL } from "@/lib/site";
-import { PICK_MODEL, lawChooser, moreLaws } from "@/lib/laws/choose";
 import { getLibrary } from "@/lib/laws/deps";
-import { anthropicAi, anthropicClient, fakeAi, jsonCaller, type GereeAi } from "@/lib/geree/ai";
+import { anthropicAi, fakeAi, type GereeAi } from "@/lib/geree/ai";
 import { gereeConfig } from "@/lib/geree/config";
 import { missingKeyError } from "@/lib/geree/delivery";
-import { CHECKLISTS, RELEVANT_ARTICLES } from "@/lib/geree/laws/selection";
 import { fetchLegalinfo } from "@/lib/geree/laws/sync";
 import type { GereeDeps } from "@/lib/geree/service";
 import { seedDevLibrary } from "@/lib/geree/dev-seed";
@@ -26,8 +24,9 @@ import { getStats } from "@/lib/stats/deps";
 /** Түлхүүргүй үед — шалгалт хүлээж авахгүй (configured=false) тул дуудагдах ёсгүй */
 const unconfiguredAi: GereeAi = {
   transcribe: () => Promise.reject(missingKeyError()),
-  analyze: () => Promise.reject(missingKeyError()),
-  review: () => Promise.reject(missingKeyError()),
+  kind: () => Promise.reject(missingKeyError()),
+  read: () => Promise.reject(missingKeyError()),
+  settle: () => Promise.reject(missingKeyError()),
 };
 
 const g = globalThis as unknown as { __gereeDeps?: GereeDeps; __gereeFakeWire?: ReturnType<typeof fakeWire> };
@@ -43,8 +42,9 @@ function slowed(ai: GereeAi, ms: number): GereeAi {
   const wait = () => new Promise((r) => setTimeout(r, ms));
   return {
     transcribe: async (f, o) => (await wait(), ai.transcribe(f, o)),
-    analyze: async (i) => (await wait(), ai.analyze(i)),
-    review: async (i) => (await wait(), ai.review(i)),
+    kind: async (i) => (await wait(), ai.kind(i)),
+    read: async (i) => (await wait(), ai.read(i)),
+    settle: async (i) => (await wait(), ai.settle(i)),
   };
 }
 
@@ -75,11 +75,10 @@ export function getDeps(): GereeDeps {
     notify: (t) => notifyText(t),
     siteUrl: SITE_URL,
     pricing: c.pricing,
-    checklists: CHECKLISTS,
-    relevant: RELEVANT_ARTICLES,
-    ...(c.ai !== "fake" && c.anthropicKey
-      ? { more: { choose: moreLaws(lawChooser(jsonCaller(anthropicClient(c.anthropicKey), c.model)), getLibrary, lawChooser(jsonCaller(anthropicClient(c.anthropicKey), PICK_MODEL))), articles: (ids: string[]) => getLibrary().articles(ids) } }
-      : {}),
+    // Хуулийн сан өөрөө энэ объектоос шалтгаалдаг тул анх хэрэглэх үед нь үүснэ
+    get library() {
+      return getLibrary();
+    },
     configured: (c.ai === "fake" || !!c.anthropicKey) && (c.wire === "fake" || !!c.wireKey),
     fetchHtml: c.store === "memory" ? undefined : fetchLegalinfo,
     stats: getStats(),

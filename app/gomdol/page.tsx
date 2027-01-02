@@ -1,43 +1,38 @@
 import { FormIntro } from "@/components/FormIntro";
 import { InAppHint } from "@/components/InAppHint";
-import { ComplaintForm } from "@/components/gomdol/ComplaintForm";
-import { Wizard } from "@/components/gomdol/v2/Wizard";
+import { Wizard } from "@/components/gomdol/v3/Wizard";
 import { SavedComplaints } from "@/components/gomdol/SavedComplaints";
 import { PassHint } from "@/components/pass/PassHint";
 import { tg } from "@/data/prices";
 import { gomdolConfig } from "@/lib/gomdol/config";
 import { getGomdolDeps } from "@/lib/gomdol/deps";
-import { gomdolOpen } from "@/lib/gomdol/service";
+import { gomdolClosed, gomdolOpen } from "@/lib/gomdol/service";
 import { papersOpen } from "@/lib/bichuuleh/open";
 import { passOffer } from "@/lib/pass/offer";
-import { complaintTypeParam, type TypeQuery } from "@/lib/home/type-param";
+import { complaintParam, type TypeQuery } from "@/lib/home/type-param";
 
 export const dynamic = "force-dynamic";
 
 export default async function GomdolFormPage({ searchParams }: { searchParams: TypeQuery }) {
   const d = getGomdolDeps();
-  const [{ open }, offer, papers] = await Promise.all([gomdolOpen(d), passOffer(), papersOpen()]);
-  const type = complaintTypeParam((await searchParams).type, "none");
+  const [{ open }, offer, papers, shut] = await Promise.all([gomdolOpen(d), passOffer(), papersOpen(), gomdolClosed(d)]);
+  const pick = complaintParam(await searchParams);
   return (
     <div className="mx-auto max-w-3xl space-y-8">
-      <InAppHint type={type} />
+      <InAppHint type={pick?.card} name={pick?.name} />
       <FormIntro
-        title={d.v2 ? "Гэрээ хийгээгүй, асуудал гарсан" : "Гомдол бичүүлэх"}
-        lead={
-          d.v2
-            ? "Юу болсныг асуултад нэг нэгээр нь хариулж хэлээрэй. AI хуулийн үндэслэлтэй бичгүүдийг бэлдэж өгнө. Та уншиж шалгаад, өөрөө өгөөрэй."
-            : "Юу болсноо энгийнээр бичээд төлбөрөө төлөхөд AI хуулийн үндэслэлтэй албан гомдол бэлдэнэ. Та уншаад, засаад өөрөө илгээгээрэй."
-        }
+        title="Гэрээ хийгээгүй, асуудал гарсан"
+        lead="Юу болсныг асуултад нэг нэгээр нь хариулж хэлээрэй. Бичгүүдийг тань хуультай тулгасан бэлэн заалтаас шууд гаргана, өдөр шөнийн аль ч цагт. Та уншиж шалгаад, өөрөө өгөөрэй."
         price={tg(d.priceMnt)}
-        time={d.v2 ? "Асуултад 10 орчим минут, бичихэд 2–4 минут" : "Төлсний дараа хэдэн минут"}
-        get={d.v2 ? "Тайлан, нөгөө талд өгөх шаардлага, шүүхэд өгөх нэхэмжлэл" : "Албан гомдол"}
-        wrong={d.v2 && gomdolConfig().margaanEnabled ? { q: "Бичгээр хийсэн гэрээтэй юу?", href: "/margaan", label: "«Гэрээ хийсэн» хэсэг рүү" } : undefined}
+        time="Асуултад 10 орчим минут. Төлмөгц бичиг тань шууд гарна"
+        get="Тайлан, нөгөө талд өгөх шаардах бичиг, шүүхэд өгөх нэхэмжлэл. Хэрэгтэй бол байгууллагад өгөх гомдол"
+        wrong={gomdolConfig().margaanEnabled ? { q: "Бичгээр хийсэн гэрээтэй юу?", href: "/margaan", label: "«Гэрээ хийсэн» хэсэг рүү" } : undefined}
         more="/services/gomdol"
       />
       {open && <PassHint offer={offer} />}
       {open ? (
         <div className="card p-5 sm:p-8">
-          {d.v2 ? <Wizard priceMnt={d.priceMnt} preset={type} papers={papers} inPass={offer.left > 0} /> : <ComplaintForm priceMnt={d.priceMnt} inPass={offer.left > 0} />}
+          <Wizard mode="create" priceMnt={d.priceMnt} pick={pick} closed={shut.map(({ kind, option, from }) => ({ kind, option, from }))} papers={papers} inPass={offer.left > 0} />
         </div>
       ) : (
         <div className="card p-5 sm:p-8" role="status">

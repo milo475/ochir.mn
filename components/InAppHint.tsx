@@ -17,13 +17,14 @@ export const useInAppBrowser = (): boolean =>
 
 /**
  * Messenger, Instagram дотор нээсэн хүнд: хөтчөөр нээх заавар. Зөвхөн сануулна — хаахгүй, шилжүүлэхгүй.
- * `type` — нүүрнээс сонгосон төрөл (`?type=`): хуулсан линк яг ижил хуудсыг нээнэ. fbclid, paid мэт нэмэлт орохгүй.
+ * `type`, `name` — нүүр, холбоосоос сонгосон төрөл (`?type=…&name=…`): хуулсан линк яг ижил хуудсыг нээнэ. fbclid, paid мэт нэмэлт орохгүй.
  */
-export function InAppHint({ type = null }: { type?: string | null }) {
+export function InAppHint({ type = null, name }: { type?: string | null; name?: string }) {
   const inApp = useInAppBrowser();
   const [failed, setFailed] = useState(false);
   if (!inApp) return null;
-  const link = pageLink(location) + (type ? `?type=${encodeURIComponent(type)}` : "");
+  const query = new URLSearchParams({ ...(type ? { type } : {}), ...(name ? { name } : {}) }).toString();
+  const link = pageLink(location) + (query && `?${query}`);
   return (
     <aside className="no-print rounded-lg border border-accent/50 bg-accent-soft p-3 text-[14px] leading-snug text-ink" aria-label="Хөтчөөр нээх заавар">
       <div className="flex items-center gap-3">

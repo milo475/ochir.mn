@@ -1,3 +1,4 @@
+import { LABELS } from "@/lib/bichuuleh/catalog";
 import { freeKind, FREE_KINDS } from "@/lib/bichuuleh/free/kinds";
 import type { ContractDef } from "@/lib/bichuuleh/types";
 
@@ -13,11 +14,10 @@ const BEFORE: Record<"letter" | "deed", string[]> = {
   deed: ["Бичгээ эхнээс нь дуустал уншаарай. Таны хэлснээс илүү эрх, амлалт орсон эсэхийг шалгаарай.", FILL, "Хүлээн авах газраас нь энэ бичгийг нотариатаар гэрчлүүлэх шаардлагатай эсэхийг урьдчилан асуугаарай."],
 };
 
-/** Дурын сэдвийн бичиг. Бичвэр нь `DraftResult.doc`-оос гардаг тул заалт, тайлбар энд байхгүй */
+/** Хуучин: AI-аар бичүүлсэн дурын бичиг. Шинээр захиалахгүй; бичвэр нь `DraftResult.doc`-оос гардаг тул заалт, тайлбар энд байхгүй */
 export const free: ContractDef = {
   type: "free",
-  label: "Өөр гэрээ, бичиг",
-  hint: "Нэхэмжлэл, гомдол, өргөдөл, итгэмжлэл, бусад төрлийн гэрээ",
+  ...LABELS.free,
   title: "БИЧИГ",
   basis: "",
   roles: { a: "Та", b: "Нөгөө тал" },
@@ -25,14 +25,12 @@ export const free: ContractDef = {
   check: () => null,
   side: () => "a",
   privateFields: () => [],
-  articles: [],
-  coded: "",
+  sample: { doc: FREE_KINDS[1]!.label },
   situationExamples: [],
   sections: () => [],
   attachments: () => [],
   explain: () => [],
   warnings: () => [],
-  noteLaws: [],
   beforeSigning: (c) => {
     const { form } = freeKind(c.get("doc"));
     return form === "contract"

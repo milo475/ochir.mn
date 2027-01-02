@@ -34,6 +34,10 @@ export interface LawsStore {
   saveError(id: string, error: string, now: Date): Promise<void>;
   titles(codes: string[]): Promise<ArticleTitle[]>;
   articles(ids: string[]): Promise<LawArticleData[]>;
+  /** Үг бүрийг (язгуураар нь) гарчиг, бичвэртээ агуулсан зүйлс. Эрэмбэлэхгүй: дуудагч нь эрэмбэлнэ */
+  search(words: readonly string[], limit: number): Promise<LawArticleData[]>;
+  /** Гэрээ шалгалтын 7 хуулийн зүйлс энэ хайлтад орсон эсэх (нэг хүснэгтэд байдаг бол тийм) */
+  searchesCore: boolean;
 }
 
 /** Гарчиггүй хуучин хуулийн зүйлийг эхний үгсээр нь танина */

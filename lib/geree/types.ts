@@ -84,6 +84,9 @@ export interface LawArticleData {
   sourceUrl: string;
 }
 
+/** Гэрээний уншилтад тод гараагүй үгийн оронд бичигдэнэ */
+export const UNREADABLE = "[уншигдахгүй]";
+
 export interface TranscriptPage {
   page: number;
   text: string;

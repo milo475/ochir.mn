@@ -1,32 +1,13 @@
 import { titleOfLaw } from "@/lib/geree/laws/sources";
-import type {
-  LawArticleData,
-  LawRef,
-  RawReport,
-  Segment,
-  Severity,
-  TranscriptPage,
-  VerifiedFinding,
-  VerifiedLawRef,
-  VerifiedMissing,
-  VerifiedReport,
-} from "@/lib/geree/types";
+import type { LawArticleData, LawRef, Segment, TranscriptPage, VerifiedLawRef } from "@/lib/geree/types";
 
 /**
- * ҮНЭН ЗӨВ БАЙДЛЫН ДАВХАРГА (код, AI биш). AI-ийн түүхий шинжилгээнээс
- * зөвхөн шалгагдсан зүйлийг үлдээнэ:
- *  - гэрээний ишлэл бүр гэрээний текстэд яг байх ёстой (нормчилсны дараа,
- *    үгийн хилээр, ≥ 12 тэмдэгт) — олдохгүй ишлэлийг хаяна, ишлэлгүй эрсдэлийг хаяна;
- *  - хуулийн лавлагаа нь шинжилгээнд өгсөн зүйл, байгаа хэсэг, (ишлэлтэй бол)
- *    тэр хэсгийн текстэд яг байх ёстой — эс бөгөөс лавлагааг хаяж «Зөвлөмж» болгоно;
- *  - хуулийн үндэслэлгүй атлаа хууль дурдсан тайлбарыг needsReview болгоно;
- *  - «дутуу» зүйлийн хайсан үг гэрээнд байвал тэр зүйлийг хаяна.
- * Тайланд харуулах хуулийн текст нь САНГААС (AI-ийн үг биш).
+ * ҮНЭН ЗӨВ БАЙДЛЫН ДАВХАРГА (код, AI биш). AI-ийн заасан ишлэл бүр эх бичвэртээ яг байх ёстой (нормчилсны дараа, үгийн хилээр):
+ * гэрээний заалт нь уншсан гэрээнд (lib/geree/check), хуулийн лавлагаа нь мөрдөгдөж байгаа хуулийн санд. Олдохгүй бол хасагдана,
+ * хүнд үргэлж эх бичвэрийг нь харуулна.
  */
 
-const MIN_QUOTE = 12;
 const MIN_LAW_QUOTE = 8;
-const MIN_TERM = 4;
 
 /** Хуулийн үндэслэлгүй үед тайлбарт байх ёсгүй үгс («хуулж» — хуулах, хуулбар орохгүй) */
 export const LAW_WORDS = /хууль|хуулий|хуулиа|хуульч|зөрч|хүчин\s*төгөлдөр\s*бус/i;
@@ -129,9 +110,7 @@ export function segmentTranscript(pages: TranscriptPage[]): Segment[] {
   return out;
 }
 
-const SEVERITY_RANK: Record<Severity, number> = { high: 0, medium: 1, low: 2 };
-
-/** Хуулийн лавлагааг сангийн тексттэй тулгана (гомдол бичих ч хэрэглэнэ) */
+/** Хуулийн лавлагааг сангийн тексттэй тулгана */
 export function verifyLawRefs(refs: LawRef[], articles: Map<string, LawArticleData>, dropped: { lawRefs: number }): VerifiedLawRef[] {
   const out: VerifiedLawRef[] = [];
   const seen = new Set<string>();
@@ -178,110 +157,10 @@ export function withSubParagraphs(law: VerifiedLawRef, articles: Map<string, Law
   return kids.length ? { ...law, paragraphs: [p, ...kids] } : law;
 }
 
-/** Хуулийн ишлэл баталгаажаагүй бол хууль дурдсан өгүүлбэрийг хасна (бүтэн тайланд 2 дахь AI хийдэг ажил) */
+/** Хуулийн ишлэл баталгаажаагүй бол хууль дурдсан өгүүлбэрийг хасна */
 export const withoutLawTalk = (s: string) =>
   s
     .split(/(?<=[.!?])\s+/)
     .filter((x) => !LAW_WORDS.test(x))
     .join(" ")
     .trim();
-
-/** Тайланд харуулах лавлагаа: «:»-ээр төгссөн хэсгийг дэд заалттай нь, тэнд аль хэдийн орсон дэд заалтыг давтахгүй */
-function shownLawRefs(refs: LawRef[], articles: Map<string, LawArticleData>, dropped: { lawRefs: number }): VerifiedLawRef[] {
-  const laws = verifyLawRefs(refs, articles, dropped).map((l) => withSubParagraphs(l, articles));
-  const covered = new Set(laws.flatMap((l) => (l.paragraphs.length > 1 ? l.paragraphs.slice(1).map((p) => `${l.articleId}|${p.num}`) : [])));
-  return laws.filter((l) => l.paragraphs.length !== 1 || !covered.has(`${l.articleId}|${l.paragraphs[0]!.num}`));
-}
-
-function clip(list: string[], max: number, maxLen = 400): string[] {
-  return list
-    .map((s) => s.trim())
-    .filter(Boolean)
-    .slice(0, max)
-    .map((s) => s.slice(0, maxLen));
-}
-
-export function verifyReport(raw: RawReport, segments: Segment[], articleList: LawArticleData[]): VerifiedReport {
-  const dropped = { findings: 0, quotes: 0, lawRefs: 0, missing: 0 };
-  const articles = new Map(articleList.map((a) => [a.id, a]));
-  const normSegs = segments.map((s) => ({ seg: s, norm: normalizeForMatch(s.text) }));
-  const bySegId = new Map(normSegs.map((x) => [x.seg.id, x]));
-  const fullText = normSegs.map((x) => x.norm).join(" ");
-
-  const findings: VerifiedFinding[] = [];
-  for (const f of raw.findings) {
-    const quotes: VerifiedFinding["quotes"] = [];
-    const seenQuotes = new Set<string>();
-    for (const q of f.quotes) {
-      const nq = normalizeForMatch(q.text);
-      if (nq.length < MIN_QUOTE) {
-        dropped.quotes += 1;
-        continue;
-      }
-      const cited = bySegId.get(q.segmentId);
-      const hit = cited && containsAtWordBoundary(cited.norm, nq) ? cited : normSegs.find((x) => containsAtWordBoundary(x.norm, nq));
-      if (!hit) {
-        dropped.quotes += 1;
-        continue;
-      }
-      if (seenQuotes.has(nq)) continue;
-      seenQuotes.add(nq);
-      quotes.push({ segmentId: hit.seg.id, text: q.text.trim(), page: hit.seg.page });
-    }
-    if (!quotes.length) {
-      dropped.findings += 1;
-      continue;
-    }
-    const law = shownLawRefs(f.lawRefs, articles, dropped);
-    const basis = law.length ? "law" : "advice";
-    const finding: VerifiedFinding = {
-      id: f.id,
-      title: f.title.trim(),
-      severity: f.severity,
-      quotes,
-      explanation: f.explanation.trim(),
-      basis,
-      law,
-      recommendation: f.recommendation.trim(),
-      ...(f.suggestedText?.trim() ? { suggestedText: f.suggestedText.trim() } : {}),
-    };
-    if (basis === "advice" && (LAW_WORDS.test(finding.explanation) || LAW_WORDS.test(finding.recommendation))) {
-      finding.needsReview = true;
-    }
-    findings.push(finding);
-  }
-  findings.sort((a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity]);
-
-  const missing: VerifiedMissing[] = [];
-  for (const m of raw.missing) {
-    const terms = m.searchTerms.map(normalizeForMatch).filter((t) => t.length >= MIN_TERM);
-    if (!terms.length || terms.some((t) => containsAtWordBoundary(fullText, t))) {
-      dropped.missing += 1;
-      continue;
-    }
-    const law = shownLawRefs(m.lawRefs, articles, dropped);
-    const basis = law.length ? "law" : "advice";
-    const item: VerifiedMissing = {
-      id: m.id,
-      title: m.title.trim(),
-      why: m.why.trim(),
-      basis,
-      law,
-      ...(m.suggestedText?.trim() ? { suggestedText: m.suggestedText.trim() } : {}),
-    };
-    if (basis === "advice" && LAW_WORDS.test(item.why)) item.needsReview = true;
-    missing.push(item);
-  }
-
-  const riskLevel: Severity = findings[0]?.severity ?? "low";
-  return {
-    version: 1,
-    riskLevel,
-    top: findings.slice(0, 3).map((f) => f.title),
-    findings,
-    missing,
-    questions: clip(raw.questions, 10),
-    notChecked: clip(raw.notChecked, 8),
-    dropped,
-  };
-}

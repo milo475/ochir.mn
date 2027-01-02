@@ -1,15 +1,12 @@
 import Link from "next/link";
 import { ContractDocument } from "@/components/bichuuleh/ContractDocument";
-import { SAMPLE_CLAUSES, SAMPLE_DETAILS, SAMPLE_INPUT } from "@/components/bichuuleh/landing/sample";
+import { SAMPLE_DETAILS, SAMPLE_INPUT } from "@/components/bichuuleh/landing/sample";
 import { ReportView } from "@/components/geree/ReportView";
-import { SAMPLE_REPORT } from "@/components/geree/landing/sample";
-import { LetterDocument } from "@/components/gomdol/LetterDocument";
-import { SAMPLE_V2_COURT, SAMPLE_V2_INPUT, SAMPLE_V2_ME, SAMPLE_V2_RESULT } from "@/components/gomdol/landing/sample-v2";
-import { ClaimDocument } from "@/components/gomdol/v2/ClaimDocument";
+// Бүх төрлийн тодорхойлолтыг бүртгэнэ (серверт): buildContract үүнгүйгээр төрлөө олохгүй
+import "@/lib/bichuuleh/registry";
 import { buildContract } from "@/lib/bichuuleh/build";
-import { claimModel, demandLetter } from "@/lib/gomdol/v2/docs";
-
-const DATE = new Date("2026-12-16T03:00:00Z");
+import type { ContractModel } from "@/lib/bichuuleh/compose";
+import type { CheckReport } from "@/lib/geree/check/types";
 
 /**
  * Жинхэнэ бичгийн эхний хэсгийг жижигрүүлж харуулна (640px хуудас, 0.5 дахин). Зөвхөн зураг мэт: дэлгэц уншигч,
@@ -25,7 +22,7 @@ function Thumb({ children }: { children: React.ReactNode }) {
 }
 
 /** «Та юу авах вэ?» — бичиг бүр юу болох, хэнд өгөхийг энгийн үгээр, жинхэнэ жишээтэй нь */
-export function DocSamples({ drafting }: { drafting: boolean }) {
+export function DocSamples({ drafting, report, papers }: { drafting: boolean; report: CheckReport; papers: { letter: ContractModel; claim: ContractModel } }) {
   const docs = [
     {
       name: "Тайлан",
@@ -33,7 +30,7 @@ export function DocSamples({ drafting }: { drafting: boolean }) {
       text: "Юунд анхаарах, хууль юу гэж заасан, дараа нь юу хийхийг энгийн үгээр тайлбарлана.",
       href: "/services/geree#sample",
       link: "Бүтэн тайлан үзэх",
-      doc: <ReportView report={SAMPLE_REPORT} transcript={null} typeLabel="Байр түрээс" date="2026-12-14T03:00:00Z" pages={2} />,
+      doc: <ReportView report={report} transcript={null} typeLabel="Байр түрээс" date="2026-12-14T03:00:00Z" pages={2} />,
     },
     ...(drafting
       ? [
@@ -43,15 +40,15 @@ export function DocSamples({ drafting }: { drafting: boolean }) {
             text: "Тохирсон дүн, хугацаа, нөхцөлийг тань бичсэн гэрээ. Хавсралт, гарын үсэг зурахаас өмнө шалгах зүйлсийн жагсаалттай.",
             href: "/services/geree-bichuuleh#sample",
             link: "Бүтэн гэрээ үзэх",
-            doc: <ContractDocument m={{ ...buildContract(SAMPLE_INPUT, SAMPLE_CLAUSES, SAMPLE_DETAILS), attachments: [] }} />,
+            doc: <ContractDocument m={{ ...buildContract(SAMPLE_INPUT, null, SAMPLE_DETAILS), attachments: [] }} />,
           },
         ]
       : []),
     {
-      name: "Шаардлага",
+      name: "Шаардах бичиг",
       who: "Нөгөө талд",
       text: "Дэлгүүр, компани, түрээслүүлэгчид өгөх албан бичиг. Юу болсон, юу хүсэж байгаа, хэзээ хариу өгөхийг бичнэ.",
-      doc: <LetterDocument m={demandLetter(SAMPLE_V2_RESULT, SAMPLE_V2_ME, DATE)} />,
+      doc: <ContractDocument m={papers.letter} />,
     },
     {
       name: "Нэхэмжлэл",
@@ -59,7 +56,7 @@ export function DocSamples({ drafting }: { drafting: boolean }) {
       text: "Нөгөө тал зөвшөөрөхгүй бол шүүхэд өгөх бичиг. Шүүхийн шаарддаг хэсгүүдийн дарааллаар бичигдэнэ.",
       href: "/services/gomdol#sample",
       link: "Бүтэн нэхэмжлэл үзэх",
-      doc: <ClaimDocument m={claimModel(SAMPLE_V2_RESULT, SAMPLE_V2_INPUT, SAMPLE_V2_ME, DATE, SAMPLE_V2_COURT)} />,
+      doc: <ContractDocument m={papers.claim} />,
     },
   ];
   return (
@@ -85,7 +82,7 @@ export function DocSamples({ drafting }: { drafting: boolean }) {
       </ul>
       <p className="mt-4 max-w-3xl text-[14px] leading-relaxed text-muted">
         Жишээнүүд зохиомол хүн, дэлгүүр, гэрээтэй. Гэрээ шалгуулахад тайлангийн хажууд гэрээгээ засуулахаар нөгөө талд өгөх санал гарна. Ажил
-        олгогчтой маргаанд нэхэмжлэлийн оронд хөдөлмөрийн маргааны комисс, хороонд өгөх өргөдөл гарна.
+        олгогчтой маргаанд хөдөлмөрийн маргаан таслах комисст өгөх гомдол гарна.
       </p>
     </>
   );

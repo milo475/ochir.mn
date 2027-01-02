@@ -20,7 +20,6 @@ import type {
   LawParagraph,
   TranscriptPage,
   Usage,
-  VerifiedReport,
 } from "@/lib/geree/types";
 
 /** Сайтын Postgres (Prisma) — production adapter */
@@ -43,7 +42,7 @@ function toRecord(c: ContractCheck): CheckRecord {
     lockedUntil: c.lockedUntil,
     transcript: (c.transcript as unknown as TranscriptPage[] | null) ?? null,
     context: (c.context as unknown as CheckContext | null) ?? null,
-    report: (c.report as unknown as VerifiedReport | null) ?? null,
+    report: (c.report as unknown as CheckRecord["report"]) ?? null,
     message: c.message,
     error: c.error,
     test: c.test,

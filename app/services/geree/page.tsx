@@ -6,7 +6,7 @@ import { ServiceFaq } from "@/components/ServiceFaq";
 import { TalkEnd } from "@/components/TalkEnd";
 import { ReportView } from "@/components/geree/ReportView";
 import { FinePrint } from "@/components/geree/landing/FinePrint";
-import { SAMPLE_REPORT } from "@/components/geree/landing/sample";
+import { SAMPLE_PAGES, sampleReport } from "@/components/geree/landing/sample";
 import { tg } from "@/data/prices";
 import { tierLabels } from "@/lib/geree/price";
 import { gereeConfig } from "@/lib/geree/config";
@@ -15,7 +15,7 @@ import { clauseConfig } from "@/lib/zaalt/config";
 
 const title = "Гэрээ шалгах";
 const description =
-  "Гэрээгээ гарын үсэг зурахаас өмнө утсаараа шалгуулаарай: AI заалт бүрийг уншиж эрсдэлтэй заалт, дутуу зүйл, засах саналыг хуулийн албан ёсны тексттэй нь гаргана.";
+  "Гэрээгээ гарын үсэг зурахаас өмнө утсаараа шалгуулаарай: AI гэрээг тань уншиж заалтуудыг олно, эрсдэлтэй заалт, дутуу зүйл, засах найруулгыг хуультай тулгасан тогтсон дүрмээр, хуулийн албан ёсны тексттэй нь гаргана.";
 
 export const metadata: Metadata = {
   title,
@@ -31,11 +31,11 @@ const STEPS = [
 ];
 
 const TRUST = [
-  { t: "Бүх хуулиас хайна", d: "AI гэрээг тань уншаад, мөрдөгдөж байгаа бүх хуулиас тухайн гэрээнд хамаарах заалтыг хайж олно." },
-  { t: "Гэрээний ишлэл бүрийг тулгана", d: "Тайлангийн «Гэрээнд» хэсгийн үг бүрийг таны гэрээний уншсан тексттэй програм тулгадаг. Олдоогүй ишлэлтэй зүйл тайланд орохгүй." },
-  { t: "Хуулийн текстийг AI бичдэггүй", d: "Хуулийн заалтыг legalinfo.mn-ийн албан ёсны текстээс шууд харуулна. AI аль заалт гэдгийг л заадаг — тэр нь ч заалтын үгтэй таарч байж тайланд орно." },
-  { t: "Хууль, зөвлөмж хоёрыг ялгана", d: "Хуулийн үндэслэлтэйг «Хуульд заасан», бусдыг «Зөвлөмж» гэж тусад нь тэмдэглэнэ." },
-  { t: "Хоёр дахь удаа нягтална", d: "Хоёр дахь AI шалгалт тайлбар бүрийг ишлэлтэй нь дахин тулгаж, батлагдаагүйг хасна." },
+  { t: "AI зөвхөн уншина", d: "AI гэрээг тань уншиж, заалтуудыг сэдвээр нь олно. Хоёр удаа бие даан уншуулж, зөрсөн хэсгийг гурав дахь удаа нягтална. Дүгнэлтийг AI гаргахгүй." },
+  { t: "Гэрээний ишлэл бүрийг тулгана", d: "Тайланд орсон гэрээний үг бүрийг таны гэрээний уншсан тексттэй програм тулгадаг. Олдоогүй ишлэлтэй зүйл тайланд орохгүй." },
+  { t: "Дүгнэлтийг тогтсон дүрмээр гаргана", d: "Аль заалт хуультай зөрж байгаа, юунд анхаарахыг хуулийн заалттай нэг бүрчлэн тулгаж бичсэн тогтсон дүрмээр гаргана. Ижил заалтад үргэлж ижил хариу гарна." },
+  { t: "Хуулийн текстийг AI бичдэггүй", d: "Хуулийн заалтыг legalinfo.mn-ийн албан ёсны текстээс шууд харуулна. Хуулийн үг өөрчлөгдвөл тэр дүрэм дахин шалгагдах хүртэл өөрөө хаагдана." },
+  { t: "Буруу уншсаныг өөрөө засна", d: "AI заалтыг юу гэж уншсаныг тайлан дээр харуулна. Буруу уншсан бол та өөрөө засаж, тайлангаа шинэчилнэ." },
 ];
 
 const NOT_DO = [
@@ -45,8 +45,9 @@ const NOT_DO = [
   "Одоогоор зөвхөн монгол хэлээрх гэрээ шалгана.",
 ];
 
-export default function GereeServicePage() {
+export default async function GereeServicePage() {
   const { pricing } = gereeConfig();
+  const sample = await sampleReport();
   const tiers = tierLabels(pricing);
   return (
     <>
@@ -57,7 +58,7 @@ export default function GereeServicePage() {
             <div>
               <h1 className="text-balance text-[clamp(27px,8.8vw,38px)] font-bold leading-[1.08] tracking-tight sm:text-5xl xl:text-[52px]">Гарын үсэг зурахаасаа өмнө гэрээгээ шалгуулаарай</h1>
               <p className="mt-5 max-w-xl text-[17px] leading-relaxed text-text sm:text-lg">
-                Гэрээнийхээ хуудсыг утсаараа зураг авч оруулаарай. AI ихэвчлэн хэдэн минутад эрсдэлтэй заалт, дутуу зүйлийг олж, яаж засуулахыг хуулийн албан ёсны тексттэй нь хэлнэ.
+                Гэрээнийхээ хуудсыг утсаараа зураг авч оруулаарай. Ихэвчлэн хэдэн минутад эрсдэлтэй заалт, дутуу зүйл, яаж засуулахыг хуулийн албан ёсны тексттэй нь тайланд гаргана.
               </p>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row">
                 <Link href="/geree" className="btn-primary">
@@ -116,7 +117,7 @@ export default function GereeServicePage() {
           </h2>
           <p className="mt-3 inline-flex rounded-full border border-ink px-3 py-1 text-[13px] font-semibold text-ink">Жишээ — зохиомол гэрээ</p>
           <div className="mt-8">
-            <ReportView report={SAMPLE_REPORT} transcript={null} typeLabel="Байр түрээс" date="2026-12-14T03:00:00Z" pages={2} />
+            <ReportView report={sample} transcript={null} typeLabel="Байр түрээс" date="2026-12-14T03:00:00Z" pages={SAMPLE_PAGES} />
           </div>
         </div>
       </section>

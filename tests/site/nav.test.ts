@@ -8,11 +8,13 @@ import { SITE_URL } from "@/lib/site";
 const REMOVED = /^\/(pricing|order)(\/|$)|^\/services\/(delivery|fleet|subscription|web|system|automation|huvi-hund)(\/|$)/;
 
 describe("цэс — зөвхөн хувь хүнд (12/19)", () => {
-  it("үндсэн цэс: Нүүр · Гэрээ шалгах · Гомдол бичих · Миний бичгүүд · Асуулт", () => {
+  it("үндсэн цэс: Нүүр · Гэрээ шалгах · Гомдол бичих · Хууль · Заавар · Миний бичгүүд · Асуулт", () => {
     expect(mainNav(false).map(({ href, label }) => ({ href, label }))).toEqual([
       { href: "/", label: "Нүүр" },
       { href: "/services/geree", label: "Гэрээ шалгах" },
       { href: "/services/gomdol", label: "Гомдол бичих" },
+      { href: "/huuli", label: "Хууль" },
+      { href: "/zaavar", label: "Заавар" },
       { href: "/minii-bichig", label: "Миний бичгүүд" },
       { href: "/faq", label: "Асуулт" },
     ]);
@@ -49,9 +51,10 @@ describe("цэс — зөвхөн хувь хүнд (12/19)", () => {
 });
 
 describe("sitemap", () => {
-  it("зөвхөн одоо байгаа хуудсууд", () => {
-    expect(sitemap().map((e) => e.url)).toEqual(
-      ["/", "/services/geree", "/services/gomdol", "/zaalt", "/chat", "/faq", "/privacy", "/terms"].map((p) => `${SITE_URL}${p}`),
-    );
+  it("зөвхөн одоо байгаа хуудсууд, дээр нь хууль бүрийн хуудас", async () => {
+    const urls = (await sitemap()).map((e) => e.url);
+    const fixed = ["/", "/services/geree", "/services/gomdol", "/zaalt", "/chat", "/huuli", "/zaavar", "/faq", "/privacy", "/terms"].map((p) => `${SITE_URL}${p}`);
+    expect(urls.slice(0, fixed.length)).toEqual(fixed);
+    for (const u of urls.slice(fixed.length)) expect(u.startsWith(`${SITE_URL}/huuli/`)).toBe(true);
   });
 });

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { numbersIn } from "@/lib/gomdol/verify";
-import { COMPLAINT_TYPES, DEMANDS, DEMANDS_FOR, DOOR_TYPES, DOORS, type ComplaintType, type Demand } from "@/lib/gomdol/types";
+import { COMPLAINT_TYPES, DEMANDS, DEMANDS_FOR, DOORS, type ComplaintType, type Demand } from "@/lib/gomdol/types";
 import { UB_DISTRICTS } from "@/lib/gomdol/v2/courts";
 import { parseMoney } from "@/lib/gomdol/v2/money";
 import { cleanName, nameError } from "@/lib/pick";
@@ -73,10 +73,6 @@ export const complaintInputV2Z = z
   .superRefine((v, ctx) => {
     const bad = nameError(v.name);
     if (bad) ctx.addIssue({ code: "custom", path: ["name"], message: bad });
-    if (!DOOR_TYPES[v.door].includes(v.type)) {
-      ctx.addIssue({ code: "custom", path: ["type"], message: "door" });
-      return;
-    }
     const visible = visibleQuestions(v.type, v.answers, v.door);
     for (const qn of visible) {
       const raw = v.answers[qn.id] ?? "";

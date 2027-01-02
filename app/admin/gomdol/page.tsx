@@ -2,18 +2,21 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Logo } from "@/components/Logo";
+import { Wizard } from "@/components/gomdol/v3/Wizard";
 import { tg } from "@/data/prices";
 import { isAdmin } from "@/lib/auth";
 import { gereeConfig } from "@/lib/geree/config";
 import { gomdolConfig } from "@/lib/gomdol/config";
 import { getGomdolDeps } from "@/lib/gomdol/deps";
-import { gomdolOpen, libraryStatus } from "@/lib/gomdol/service";
+import { gomdolClosed, gomdolOpen } from "@/lib/gomdol/service";
+import { FLOW_KEYS } from "@/lib/gomdol/v3/flow";
 import { COMPLAINT_TYPE_LABEL, type ComplaintStatus } from "@/lib/gomdol/types";
 import { usdMntRate } from "@/lib/geree/usage";
 import { orderNo } from "@/lib/order-no";
 import { AiCostCell, AiCostNote } from "../AiCost";
 import { OrderActions } from "../OrderActions";
-import { TestForm } from "./TestForm";
+import { Shut } from "../Shut";
+import { SignedTest } from "./TestForm";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Гомдол бичих — админ", robots: { index: false, follow: false } };
@@ -30,7 +33,7 @@ const STATUS: Record<ComplaintStatus, string> = {
   DELETED: "Устгасан",
 };
 
-const REASON = { config: "түлхүүр дутуу", disabled: "GOMDOL_ENABLED=1 биш", library: "хуулийн сан дутуу" } as const;
+const REASON = { config: "түлхүүр дутуу", disabled: "GOMDOL_ENABLED=1 биш", library: "хуулийн сан дутуу, өөрчлөгдсөн" } as const;
 
 const fmt = new Intl.DateTimeFormat("mn-MN", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Ulaanbaatar" });
 const when = (d: Date | null) => (d ? fmt.format(d) : "—");
@@ -43,7 +46,9 @@ export default async function GomdolAdminPage() {
   const c = gomdolConfig();
   const d = getGomdolDeps();
   const rate = usdMntRate();
-  const [open, lib, rows] = await Promise.all([gomdolOpen(d), libraryStatus(d, true), d.store.listRecent(100)]);
+  const [shut, rows] = await Promise.all([gomdolClosed(d, true), d.store.listRecent(100)]);
+  const [open, signed] = await Promise.all([gomdolOpen(d), gomdolOpen(d, "signed")]);
+  const state = (x: typeof open) => (x.open ? "Нээлттэй" : `Хаалттай (${x.reason ? REASON[x.reason] : ""})`);
 
   return (
     <div className="container-page min-h-dvh space-y-8 py-8">
@@ -65,26 +70,31 @@ export default async function GomdolAdminPage() {
       </header>
 
       <section className="card space-y-2 p-5 text-sm">
-        <p className="text-base font-bold text-ink">Төлөв: {open.open ? "Нээлттэй" : `Хаалттай (${open.reason ? REASON[open.reason] : ""})`}</p>
+        <p className="text-base font-bold text-ink">Гэрээ хийгээгүй маргаан: {state(open)}</p>
+        <p>
+          Бэлэн {FLOW_KEYS.length} төрлөөс захиалж болох нь {FLOW_KEYS.length - shut.length}. AI хэрэглэхгүй. Заалт бүрийн эшилсэн хуулийг legalinfo.mn-ээс татсан сантай автоматаар тулгана.
+        </p>
+        <Shut items={shut.map((x) => ({ ...x, name: x.option }))} />
+        <p className="pt-2 text-base font-bold text-ink">Гэрээ хийсэн маргаан: {state(signed)}</p>
         <p>
           ANTHROPIC_API_KEY: {gc.ai === "fake" ? "fake" : yes(!!gc.anthropicKey)} · WIRE_API_KEY: {gc.wire === "fake" ? "fake" : yes(!!gc.wireKey)} · Загвар: {c.model} · Үнэ:{" "}
           {tg(c.priceMnt)} · GOMDOL_ENABLED: {c.enabled ? "1" : "—"}
         </p>
-        <p>
-          Хуулийн сан: {lib.ready ? "бүрэн" : `${lib.missing.length} зүйл дутуу — ${lib.missing.join(", ")}`} (сангаа{" "}
-          <Link href="/admin/geree" className="link">
-            Гэрээ шалгалт
-          </Link>{" "}
-          хуудаснаас шинэчилнэ)
-        </p>
+        <p>AI зөвхөн гэрээг уншиж, заалтын байрыг олно. Дүгнэлт нь тогтсон дүрмээр, бичгүүд нь дээрх бэлэн заалтаас гарна.</p>
       </section>
 
       <section className="card p-5">
-        <h2 className="text-base font-bold">Туршилт (төлбөргүй, жинхэнэ AI)</h2>
-        <p className="mt-1 text-sm text-muted">Хаалттай үед ч ажиллана. Anthropic-ийн зардал гарна.</p>
+        <h2 className="text-base font-bold">Туршилт (төлбөргүй)</h2>
+        <p className="mt-1 text-sm text-muted">Хаалттай үед ч ажиллана. AI хэрэглэхгүй тул зардал гарахгүй.</p>
         <div className="mt-4 max-w-2xl">
-          <TestForm />
+          <Wizard mode="test" closed={shut.map(({ kind, option, from }) => ({ kind, option, from }))} />
         </div>
+        <details className="mt-6 max-w-2xl border-t border-line pt-4">
+          <summary className="cursor-pointer text-[15px] font-semibold text-ink">«Гэрээ хийсэн» маргааны туршилт (жинхэнэ AI, зардал гарна)</summary>
+          <div className="mt-3">
+            <SignedTest />
+          </div>
+        </details>
       </section>
 
       <section>

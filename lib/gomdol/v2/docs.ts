@@ -8,7 +8,6 @@ import { COURTS_SOURCE, SIMPLIFIED_NOTE } from "@/lib/gomdol/v2/courts";
 import { FEE_SOURCE } from "@/lib/gomdol/v2/fee";
 import type { ComplaintInputV2 } from "@/lib/gomdol/v2/input";
 import type { ComplaintResultV2, ContractTerm, ProcedureKey } from "@/lib/gomdol/v2/types";
-import { CONTRACT_COPY } from "@/lib/gomdol/v2/verify";
 
 /**
  * Гомдол v2-ийн гурван бичгийн загвар (харах, хэвлэх, хуулах гурвуулаа үүнийг ашиглана; хөтөч, тест хоёул).
@@ -57,11 +56,13 @@ export function shortName(me: Me): string {
 /** «… тухай хууль» → «… тухай хуулиар» */
 const lawInstrumental = (title: string) => title.replace(/хууль$/u, "хуулиар");
 
-const law = (l: VerifiedLawRef, paragraph = "") => citationLead(l, paragraph).replace(/-д$/, "").replace(/д$/, "");
+const law = (l: VerifiedLawRef, paragraph = "") => citationLead(l, paragraph).replace(/-[дт]$/, "").replace(/д$/, "");
 
 // ───────────────────────── Шаардлага (албан бичиг) ─────────────────────────
 
 /** Шүүхэд л хамаарах хавсралт — шаардлагын бичигт оруулахгүй (гэрээ нөгөө талд аль хэдийн бий) */
+/** Гэрээ хийсэн маргаанд программ өөрөө нэмдэг байсан хавсралт */
+export const CONTRACT_COPY = "Гэрээний хуулбар";
 const COURT_ONLY = new Set(["Шаардлага хүргүүлсэн бичгийн хуулбар", "Улсын тэмдэгтийн хураамж төлсөн баримт", CONTRACT_COPY]);
 
 // ───────────────────────── Гэрээний заалт (хаалга 2) ─────────────────────────

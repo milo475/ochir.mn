@@ -21,6 +21,8 @@ export interface Library {
   titles(codes: string[]): Promise<ArticleTitle[]>;
   /** Мөрдөгдөж байгаа заалтуудаараа, өгсөн дарааллаар */
   articles(ids: string[]): Promise<LawArticleData[]>;
+  /** Үг бүрийг агуулсан, өнөөдөр мөрдөгдөж байгаа зүйлс (эрэмбэлээгүй). Нээлттэй хуулийн сангийн хайлтад */
+  search?(words: readonly string[], limit: number): Promise<LawArticleData[]>;
 }
 
 const isCore = (code: string): code is LawCode => LAW_SOURCES.some((s) => s.code === code);
@@ -48,8 +50,25 @@ export function lawLibrary(d: { store: LawsStore; core: GereeStore; now: () => D
     cached = { at: now.getTime(), laws: [...core, ...rest] };
     return cached.laws;
   };
+  const inUse = async (list: LawArticleData[]): Promise<LawArticleData[]> => {
+    const by = new Map((await laws()).map((l) => [l.code as string, l]));
+    return inForce(
+      list.flatMap((x) => {
+        const law = by.get(x.lawCode);
+        return law ? [{ ...x, lawTitle: law.title, ...(law.nextAt ? { lawNextAt: law.nextAt } : {}) }] : [];
+      }),
+      d.now(),
+    );
+  };
   return {
     laws,
+    async search(words, limit) {
+      const hits = await d.store.search(words, limit);
+      if (d.store.searchesCore) return inUse(hits);
+      // Локал туршилтын санд гэрээ шалгалтын хуулиуд тусдаа хадгалагддаг
+      const core = await d.core.articles((await d.core.articleTitles(LAW_SOURCES.map((s) => s.code))).map((t) => t.id));
+      return inUse([...core.filter((a) => words.every((w) => `${a.title}\n${a.text}`.toLowerCase().includes(w))), ...hits].slice(0, limit));
+    },
     async titles(codes) {
       const [a, b] = await Promise.all([d.core.articleTitles(codes.filter(isCore)), d.store.titles(codes.filter((c) => !isCore(c)))]);
       const order = new Map(codes.map((c, i) => [c, i]));

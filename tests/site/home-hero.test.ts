@@ -1,11 +1,10 @@
 import { existsSync } from "node:fs";
-import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import HomePage from "@/app/page";
 import GereeServicePage from "@/app/services/geree/page";
 import { CONTRACT_PERCENT, LEGAL_PERCENT, percentText } from "@/components/geree/landing/late-fee";
-import { SAMPLE_REPORT } from "@/components/geree/landing/sample";
+import { sampleReport } from "@/components/geree/landing/sample";
 import { phone, phoneHref } from "@/lib/site";
 
 /** Эхний дэлгэц (2026-12-30): хөшөөтэй хар хөх толгой, үйлчилгээний самбар (үнэтэй), гурван баталгаа, утас */
@@ -15,6 +14,7 @@ const heroOf = (s: string) => s.slice(0, s.indexOf('id="songolt"'));
 const link = (s: string, href: string) => text(new RegExp(`<a[^>]*href="${href}"[^>]*>[\\s\\S]*?</a>`).exec(s)?.[0] ?? "");
 const panel = (s: string, name: string) => new RegExp(`<li[^>]*data-panel="${name}"[\\s\\S]*?</li>`).exec(s)?.[0] ?? "";
 const hero = heroOf(await render());
+const page = renderToStaticMarkup(await GereeServicePage());
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -57,12 +57,12 @@ describe("нүүр: эхний дэлгэцийн самбар", () => {
 });
 
 describe("нүүр: баталгаа, утас", () => {
-  it("гурван мөр, AI-ийн тухай өгүүлбэр, залгадаг дугаар", () => {
+  it("гурван мөр, загвар гэдгийг хэлсэн өгүүлбэр, залгадаг дугаар", () => {
     for (const x of [
       "Хуулийн ишлэл бүрийг legalinfo.mn-тэй тулгадаг",
       "Бичиг гарахгүй бол бидэнд хэлээрэй, төлбөрийг буцаана",
       "Бичиг тань 30 хоногийн дараа устна",
-      "AI-ийн бэлдсэн загвар, хуулийн зөвлөгөө биш",
+      "Програмын бүрдүүлсэн загвар, хуулийн зөвлөгөө биш",
     ])
       expect(text(hero)).toContain(x);
     expect(link(hero, phoneHref.replace("+", "\\+"))).toBe(phone);
@@ -70,18 +70,18 @@ describe("нүүр: баталгаа, утас", () => {
 });
 
 describe("«Гэрээ шалгах» танилцуулга: жишээ гэрээний дүгнэлт", () => {
-  const page = renderToStaticMarkup(createElement(GereeServicePage));
   it("шошго, дүгнэлт харагдана", () => {
     const cap = /<figcaption>([\s\S]*?)<\/figcaption>/.exec(page)?.[1] ?? "";
     expect(text(cap)).toContain("Жишээ гэрээ");
     expect(text(cap)).toContain("30 хоног хоцорвол 360 000₮. Хуулиар хамгийн ихдээ 180 000₮");
   });
 
-  it("хувь нь зурган дахь заалт, жишээ тайлан, хуулийн үгтэй таарна", () => {
-    const f = SAMPLE_REPORT.findings[0]!;
+  it("хувь нь зурган дахь заалт, жишээ тайлан, хуулийн үгтэй таарна", async () => {
+    const r = await sampleReport();
+    const f = r.items.find((x) => x.id === "penalty.daily")!;
     expect(text(page)).toContain(`төлбөрийн ${percentText(CONTRACT_PERCENT)} хувиар алданги`);
     expect(text(page)).toContain("сард 1 200 000 төгрөг");
-    expect(f.quotes[0]!.text).toContain(`${percentText(CONTRACT_PERCENT)} хувиар`);
-    expect(f.law[0]!.paragraphs.find((p) => p.num === "232.6")!.text).toContain(`${percentText(LEGAL_PERCENT)} хувиас хэтрэхгүй`);
+    expect(r.reading.clauses.find((c) => f.clauses.includes(c.id))!.quote).toContain(`${percentText(CONTRACT_PERCENT)} хувиар`);
+    expect(f.law.flatMap((ref) => r.laws[ref]!.paragraphs).find((p) => p.num === "232.6")!.text).toContain(`${percentText(LEGAL_PERCENT)} хувиас хэтрэхгүй`);
   });
 });

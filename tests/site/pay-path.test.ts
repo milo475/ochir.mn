@@ -21,13 +21,13 @@ const common = { id: "a", orderNo: "A-1", priceMnt: 15000, pageCount: 1, reuploa
 
 const check = (status: CheckStatus) =>
   renderToStaticMarkup(
-    createElement(CheckPage, { token: "t", initial: { ...common, type: "rental", typeLabel: "Түрээс", status, report: null, transcript: null, context: null } satisfies CheckView }),
+    createElement(CheckPage, { token: "t", initial: { ...common, type: "rental", typeLabel: "Түрээс", status, report: null, transcript: null, context: null, switches: 0 } satisfies CheckView }),
   );
 const complaint = (status: ComplaintStatus, door: Door) =>
   renderToStaticMarkup(
     createElement(ComplaintPage, {
       token: "t",
-      initial: { ...common, door, type: "rental", typeLabel: "Түрээс", status, revisionAvailable: false, reading: false, input: null, reviseInput: null, result: null, doneAt: null } satisfies ComplaintView,
+      initial: { ...common, door, type: "rental", typeLabel: "Түрээс", status, revisionAvailable: false, kindFixed: false, reading: false, transcript: null, input: null, reviseInput: null, result: null, doneAt: null } satisfies ComplaintView,
     }),
   );
 const form = renderToStaticMarkup(createElement(UploadForm, { pricing: DEFAULT_PRICING, ask: true }));
@@ -89,6 +89,6 @@ describe("төлөх товчны доорх баталгаа, утас", () => 
   it("маягтууд: «энэ хуудас» биш «манай сайт»", () => {
     expect(text(form)).toContain(NOTE_BEFORE);
     // «Шалгаад илгээх» алхам хөтөчийн төлөвөөс хамаардаг тул кодыг нь шалгана
-    expect(readFileSync("components/gomdol/v2/Wizard.tsx", "utf8")).toContain('step.key === "review" && mode === "create" && <PayNote before />');
+    expect(readFileSync("components/gomdol/v3/Wizard.tsx", "utf8")).toContain('after={p.mode === "create" && <PayNote before />}');
   });
 });

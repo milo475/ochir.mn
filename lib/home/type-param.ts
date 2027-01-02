@@ -1,8 +1,12 @@
-import { FREE_KINDS } from "@/lib/bichuuleh/free/kinds";
-import { DRAFT_TYPES, type DraftType } from "@/lib/bichuuleh/types";
+import { CATALOG } from "@/lib/bichuuleh/catalog";
+import { typeOfFree } from "@/lib/bichuuleh/legacy";
+import type { Preset } from "@/lib/bichuuleh/start";
+import { DRAFT_TYPES } from "@/lib/bichuuleh/types";
 import { isContractType, type ContractType } from "@/lib/geree/types";
-import { DOOR_TYPES, type ComplaintType, type Door } from "@/lib/gomdol/types";
-import { cleanName, nameError } from "@/lib/pick";
+import { COMPLAINT_TYPES, type ComplaintType } from "@/lib/gomdol/types";
+import { PAPER_PROBLEMS } from "@/lib/gomdol/v2/options";
+import type { Pick } from "@/lib/gomdol/v3/start";
+import { cleanName, loose, nameError } from "@/lib/pick";
 
 /** `?type=` — нүүрний дүрстэй товчноос ирсэн төрөл. Тухайн маягтад байхгүй утгыг үл тооно. */
 export type TypeQuery = Promise<{ type?: string | string[]; doc?: string | string[]; name?: string | string[] }>;
@@ -11,18 +15,24 @@ export function contractTypeParam(v: unknown): ContractType | null {
   return isContractType(v) ? v : null;
 }
 
-export function draftTypeParam(v: unknown): DraftType | null {
-  return DRAFT_TYPES.find((t) => t === v) ?? null;
+const nameParam = (v: unknown): string => (typeof v === "string" && v.length <= 1000 && !nameError(v) ? cleanName(v) : "");
+
+/**
+ * `?type=claim&name=…` — нүүр, гомдлын маягт, чатаас дагуулсан бичиг. Буруу утгыг үл тооно.
+ * Хуучин `?type=free&doc=Гомдол&name=…` холбоосууд тохирох шинэ төрөл рүү очно.
+ */
+export function draftParam(q: { type?: unknown; doc?: unknown; name?: unknown }): Preset | null {
+  const name = nameParam(q.name);
+  const type = q.type === "free" ? (typeof q.doc === "string" ? typeOfFree(q.doc, name) : null) : (DRAFT_TYPES.find((t) => t === q.type) ?? null);
+  if (!type) return null;
+  const listed = CATALOG.find((o) => o.type === type && loose(o.label) === loose(name)) ?? PAPER_PROBLEMS.find((o) => o.paper === type && loose(o.label) === loose(name));
+  return { type, ...(name ? { name } : {}), ...(listed?.answers ? { answers: listed.answers } : {}) };
 }
 
-/** `?type=free&doc=…&name=…` — гомдлын маягтаас дагуулсан бичиг. Буруу утгыг үл тооно */
-export function freeParam(q: { doc?: unknown; name?: unknown }): { doc: string; name: string } | null {
-  const kind = FREE_KINDS.find((k) => k.label === q.doc);
-  if (!kind) return null;
-  const name = typeof q.name === "string" && q.name.length <= 1000 && !nameError(q.name) ? cleanName(q.name) : "";
-  return { doc: kind.label, name };
-}
+export const complaintTypeParam = (v: unknown): ComplaintType | null => COMPLAINT_TYPES.find((t) => t === v) ?? null;
 
-export function complaintTypeParam(v: unknown, door: Door): ComplaintType | null {
-  return DOOR_TYPES[door].find((t) => t === v) ?? null;
+/** «Гомдол бичих»: `?type=shop` — том товч, `?name=…` — жагсаалтын асуудал, эсвэл өөрийнх нь үг */
+export function complaintParam(q: { type?: unknown; name?: unknown }): Pick | null {
+  const [card, name] = [complaintTypeParam(q.type), nameParam(q.name)];
+  return name ? { name } : card && card !== "other" ? { card } : null;
 }

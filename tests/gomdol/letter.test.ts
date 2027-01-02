@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { LawArticleData } from "@/lib/geree/types";
-import { dateDots, letterModel, parseSender, renderLetter, type Sender } from "@/lib/gomdol/letter";
-import type { ComplaintInput, RawDraft } from "@/lib/gomdol/types";
-import { verifyDraft } from "@/lib/gomdol/verify";
+import type { VerifiedLawRef } from "@/lib/geree/types";
+import { citationLead, dateDots, dateMn, letterModel, parseSender, renderLetter, type Sender } from "@/lib/gomdol/letter";
+import type { ComplaintResult } from "@/lib/gomdol/types";
 
 /**
  * Гомдлын албан бичгийн бүрдэл, дараалал:
@@ -10,41 +9,43 @@ import { verifyDraft } from "@/lib/gomdol/verify";
  *  - Төрийн албан хэрэг хөтлөх үндсэн заавар — огноо «2007.03.06» (он.сар.өдөр, араб тоогоор), хавсралтын тэмдэглэл
  *    бичвэрийн дараа, гарын үсэг (албан тушаал, гарын үсэг, тайлал).
  */
-const art = (id: string, lawCode: LawArticleData["lawCode"], paras: [string, string][]): LawArticleData => ({
-  id,
-  lawCode,
-  number: id.split("-")[1]!,
-  title: "Туршилт",
-  paragraphs: paras.map(([num, text]) => ({ num, text, notes: [] })),
-  text: paras.map(([n, t]) => `${n}.${t}`).join("\n"),
-  sourceUrl: `https://legalinfo.mn/x/${id}`,
+const law = (articleId: string, lawTitle: string, num: string, text: string): VerifiedLawRef => ({
+  articleId,
+  lawTitle,
+  articleNumber: articleId.split("-")[1]!,
+  articleTitle: "Туршилт",
+  paragraphs: [{ num, text, notes: [] }],
+  sourceUrl: `https://legalinfo.mn/x/${articleId}`,
 });
-const articles = [
-  art("IH-254", "IH", [["254.1", "Худалдан авагч нь доголдолтой эд хөрөнгийн оронд доголдолгүй эд хөрөнгө шаардах эрхтэй."]]),
-  art("HEHT-8", "HEHT", [["8.1", "Хэрэглэгч өөрийн шаардлагыг хүлээн аваагүй бол шүүхэд нэхэмжлэл гаргах эрхтэй."]]),
-];
-const input: ComplaintInput = {
-  type: "shop",
-  recipient: "Гэрэл дэлгүүр",
-  facts: "12 сарын 1-нд 450 000 төгрөгөөр утас авсан. 3 хоногийн дараа дэлгэц нь асахаа больсон.",
-  demands: ["replace"],
-  demandOther: "",
-  evidence: "Төлбөрийн баримт, утасны хайрцаг",
-};
-const draft: RawDraft = {
-  ok: true,
-  reason: "",
+/** 2026-12-15-ны анхны хувилбараар бичигдсэн гомдол: санд хадгалагдсан хэвээрээ харагдана */
+const result: ComplaintResult = {
+  version: 1,
   docTitle: "ШААРДЛАГА",
   addressee: "«Гэрэл» дэлгүүрийн удирдлагад",
   subject: "Гэмтэлтэй утсыг солих тухай",
   facts: ["Би 12 сарын 1-нд 450 000 төгрөгөөр утас худалдаж авсан."],
-  legal: [{ claim: "Миний утас доголдолтой.", lawRef: { articleId: "IH-254", paragraph: "254.1", quote: "доголдолгүй эд хөрөнгө шаардах эрхтэй" } }],
+  legal: [
+    {
+      claim: "Миний утас доголдолтой.",
+      quote: "доголдолгүй эд хөрөнгө шаардах эрхтэй",
+      paragraph: "254.1",
+      law: law("IH-254", "Иргэний хууль", "254.1", "Худалдан авагч нь доголдолтой эд хөрөнгийн оронд доголдолгүй эд хөрөнгө шаардах эрхтэй."),
+    },
+  ],
   demands: ["Утсыг шинэ утсаар солихыг хүсье."],
   deadlineDays: 10,
-  escalation: [{ body: "шүүх", note: "Шаардлагыг хүлээн аваагүй бол.", lawRef: { articleId: "HEHT-8", paragraph: "8.1", quote: "шүүхэд нэхэмжлэл гаргах эрхтэй" } }],
+  escalation: [
+    {
+      body: "шүүх",
+      note: "Шаардлагыг хүлээн аваагүй бол.",
+      paragraph: "8.1",
+      law: law("HEHT-8", "Хэрэглэгчийн эрхийг хамгаалах тухай хууль", "8.1", "Хэрэглэгч өөрийн шаардлагыг хүлээн аваагүй бол шүүхэд нэхэмжлэл гаргах эрхтэй."),
+    },
+  ],
+  attachments: ["Төлбөрийн баримт", "Утасны хайрцаг"],
   missingInfo: [],
+  dropped: { lawRefs: 0, legal: 0, escalation: 0, numbers: 0, sentences: 0 },
 };
-const result = verifyDraft(draft, input, articles);
 const empty: Sender = { name: "", address: "", phone: "", email: "" };
 const date = new Date("2026-12-15T03:00:00Z");
 
@@ -124,5 +125,20 @@ describe("гомдлын албан бичгийн бүрдэл", () => {
     expect(parseSender({ name: "Б.Болд", phone: "99", contact: "БЗД 3-р хороо" })).toEqual({ name: "Б.Болд", address: "БЗД 3-р хороо", phone: "99", email: "" });
     expect(parseSender({ name: 5, address: "А", email: "e@x.mn" })).toEqual({ name: "", address: "А", phone: "", email: "e@x.mn" });
     expect(parseSender(null)).toEqual(empty);
+  });
+
+  it("хуулийн ишлэлийг кодоор, монгол нөхцөлтэй бичнэ", () => {
+    const ref = result.legal[0]!.law;
+    expect(citationLead(ref, "254.1")).toBe("Иргэний хуулийн 254 дүгээр зүйлийн 254.1-д");
+    expect(citationLead({ ...ref, lawTitle: "Хөдөлмөрийн тухай хууль", articleNumber: "104" }, "")).toBe("Хөдөлмөрийн тухай хуулийн 104 дүгээр зүйлд");
+    expect(citationLead({ ...ref, lawTitle: "Даатгалын тухай хууль", articleNumber: "82¹" }, "82¹.1")).toBe("Даатгалын тухай хуулийн 82¹ дүгээр зүйлийн 82¹.1-д");
+    expect(dateMn(date)).toBe("2026 оны 12 дугаар сарын 15");
+  });
+
+  it("мянгатын бүлэгтэй тоог мөрөөр тасдахгүй; «хандах болно» өгүүлбэр зөвхөн байгууллага нэрлэгдсэн үед", () => {
+    const text = renderLetter(result, empty, date);
+    expect(text).toContain("450\u00a0000 төгрөгөөр");
+    expect(text).toMatch(/холбогдох байгууллагад хандах болно/);
+    expect(renderLetter({ ...result, escalation: [] }, empty, date)).not.toMatch(/хандах болно/);
   });
 });

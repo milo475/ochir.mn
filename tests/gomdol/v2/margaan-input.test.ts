@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { gomdolConfig } from "@/lib/gomdol/config";
-import { GOMDOL_ARTICLES, gomdolRequiredIds } from "@/lib/gomdol/selection";
 import { memoryGomdolStore } from "@/lib/gomdol/store-memory";
-import { COMPLAINT_STATUSES, DOOR_TYPES, DEMANDS_FOR } from "@/lib/gomdol/types";
+import { COMPLAINT_STATUSES, DEMANDS_FOR } from "@/lib/gomdol/types";
 import { complaintInputV2Z } from "@/lib/gomdol/v2/input";
 import { CONTRACT_QUESTIONS, QUESTIONS, UNKNOWN, evidenceFor, visibleQuestions } from "@/lib/gomdol/v2/questions";
 
@@ -33,10 +32,7 @@ describe("хаалга 2 — «Гэрээ хийсэн» оролт", () => {
     expect(r.answers.contractDate).toBeUndefined();
   });
 
-  it("«purchase» төрөл зөвхөн хаалга 2-т", () => {
-    expect(DOOR_TYPES.none).not.toContain("purchase");
-    expect(DOOR_TYPES.signed).toContain("purchase");
-    expect(DOOR_TYPES.none).toHaveLength(9);
+  it("«purchase» төрөл: захиалгат орон сууцны асуулт, шаардлагатай", () => {
     const purchase = {
       ...rental(),
       type: "purchase",
@@ -45,7 +41,6 @@ describe("хаалга 2 — «Гэрээ хийсэн» оролт", () => {
       demands: [{ id: "perform", amount: null }],
     };
     expect(complaintInputV2Z.safeParse(purchase).success).toBe(true);
-    expect(complaintInputV2Z.safeParse({ ...purchase, door: "none" }).success).toBe(false);
     expect(DEMANDS_FOR.purchase).toEqual(["refund", "perform", "compensation", "discount", "repair", "cancel", "other"]);
     expect(QUESTIONS.purchase.map((q) => q.id)).toEqual(expect.arrayContaining(["object", "price", "paid", "dueDate", "handed", "problem", "contacted"]));
   });
@@ -62,13 +57,6 @@ describe("хаалга 2 — «Гэрээ хийсэн» оролт", () => {
     expect(evidenceFor("employment", "none")).toContain("Хөдөлмөрийн гэрээ");
     expect(evidenceFor("employment", "signed")).not.toContain("Хөдөлмөрийн гэрээ");
     expect(evidenceFor("employment", "signed").length).toBeGreaterThan(0);
-  });
-
-  it("хаалга 3-ын нээлттэй эсэх зөвхөн none төрлүүдээр; purchase-ийн зүйлс давхардалгүй", () => {
-    const none = new Set(gomdolRequiredIds());
-    for (const id of GOMDOL_ARTICLES.purchase) if (!Object.entries(GOMDOL_ARTICLES).some(([t, ids]) => t !== "purchase" && ids.includes(id))) expect(none.has(id)).toBe(false);
-    expect(new Set(GOMDOL_ARTICLES.purchase).size).toBe(GOMDOL_ARTICLES.purchase.length);
-    expect(GOMDOL_ARTICLES.purchase).toEqual(expect.arrayContaining(["IH-243", "IH-343", "IH-75"]));
   });
 
   it("NEEDS_REUPLOAD төлөв, үнэ 25 000₮, MARGAAN_ENABLED", () => {

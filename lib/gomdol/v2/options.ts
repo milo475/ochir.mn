@@ -1,9 +1,10 @@
-import { COMPLAINT_TYPE_LABEL, DOOR_TYPES, isV2Input, type ComplaintInputAny, type ComplaintType, type Door } from "@/lib/gomdol/types";
+import type { Answers, DraftType } from "@/lib/bichuuleh/types";
+import { COMPLAINT_TYPES, COMPLAINT_TYPE_LABEL, isV2Input, isV3Input, type ComplaintInputAny, type ComplaintType, type Door } from "@/lib/gomdol/types";
 import { loose, type PickOption } from "@/lib/pick";
 
 /**
- * «Гомдол бичих»-ийн асуудлын жагсаалт. `type` — асуулт, тогтсон зүйлс нь яг таардаг төрөл; таардаггүйг «other» болгоно:
- * тэр үед өөрийн үгээр ярьж, сайн загвар бүх хуулиас сонгодог.
+ * Асуудлын жагсаалт, хоёр хаалганд ижил. `type` нь «Гэрээ хийсэн» хаалганд: асуулт, тогтсон зүйлс нь яг таардаг төрөл; таардаггүйг
+ * «other» болгоно. Гэрээ хийгээгүй хаалганд асуудал бүр маргааны төрөлд буудаг: lib/gomdol/v3/problems.ts.
  */
 export interface ProblemOption extends PickOption {
   type: ComplaintType;
@@ -135,40 +136,38 @@ export const PROBLEM_GROUPS: readonly { title: string; options: readonly Problem
 
 export const PROBLEM_OPTIONS: readonly ProblemOption[] = PROBLEM_GROUPS.flatMap((g) => g.options);
 
-/** Гэрээгүй хаалганд «худалдан авалт»-ын асуулт (гэрээний үнэ, хүлээлгэн өгөх өдөр) байхгүй */
-const at = (door: Door, x: ProblemOption): ProblemOption => (DOOR_TYPES[door].includes(x.type) ? x : { ...x, type: "other" });
-export const problemGroups = (door: Door) => PROBLEM_GROUPS.map((g) => ({ title: g.title, options: g.options.map((x) => at(door, x)) }));
-
 /** Өөрөө бичсэн асуудал жагсаалтын нэртэй яг таарвал түүнийх нь төрөл; бусад нь «other» */
-export function problemTypeOf(name: string, door: Door): ComplaintType {
+export function problemTypeOf(name: string): ComplaintType {
   const s = loose(name);
-  return problemGroups(door).flatMap((g) => g.options).find((x) => loose(x.label) === s)?.type ?? "other";
+  return PROBLEM_OPTIONS.find((x) => loose(x.label) === s)?.type ?? "other";
 }
 
 /**
  * Нөгөө талд өгөх шаардлага, иргэний нэхэмжлэл биш ӨӨР бичиг хэрэгтэй асуудал (төр, цагдаа, гэр бүл, шүүхийн шийдвэр).
- * Энд бичвэл буруу бичиг гарах тул «Гэрээ бичүүлэх»-ийн дурын бичиг рүү төрөл, нэртэй нь дагуулна. `doc` — FREE_KINDS-ийн нэр.
+ * Энд бичвэл буруу бичиг гарах тул «Гэрээ, бичиг бичүүлэх»-ийн тохирох төрөл рүү дагуулна.
  */
 export interface PaperProblem extends PickOption {
-  doc: string;
+  paper: DraftType;
   /** Өөрийн үгээр бичсэнд эдгээр үг байвал санал болгоно */
   when?: readonly string[];
+  /** Нэрээс нь шууд тодорхой хариулт */
+  answers?: Answers;
 }
-const p = (label: string, doc: string, also?: string, when?: readonly string[]): PaperProblem => ({ label, doc, ...(also ? { also } : {}), ...(when ? { when } : {}) });
+const p = (label: string, paper: DraftType, also: string, when: readonly string[], answers?: Answers): PaperProblem => ({ label, paper, also, when, ...(answers ? { answers } : {}) });
 export const PAPER_PROBLEMS: readonly PaperProblem[] = [
-  p("Шүүхийн шийдвэрт гомдол гаргах", "Шүүхийн шийдвэрт гаргах гомдол", "давж заалдах хяналтын", ["шүүхийн шийдвэр", "давж заалдах", "шүүгчийн захирамж"]),
-  p("Намайг шүүхэд өгсөн, хариу тайлбар бичих", "Хариу тайлбар", "хариуцагч нэхэмжлэл", ["намайг шүүхэд", "хариу тайлбар", "хариуцагч болсон"]),
-  p("Гэрлэлтээ цуцлуулах", "Шүүхэд өгөх нэхэмжлэл", "салах гэр бүл эхнэр нөхөр", ["гэрлэлт", "гэр бүл", "нөхрөөсөө", "эхнэрээсээ", "салалт"]),
-  p("Хүүхдийн тэтгэлэг, асрамж", "Шүүхэд өгөх нэхэмжлэл", "гэр бүл салсан", ["хүүхдийн тэтгэлэг", "тэтгэлэг", "асрамж", "эцэг тогтоо"]),
-  p("Өвийн маргаан", "Шүүхэд өгөх нэхэмжлэл", "өвлөх өвлөгч гэрээслэл", ["өв ", "өвийн", "өвлөх", "өвлөгч"]),
-  p("Цагдаад өргөдөл, гомдол гаргах", "Гомдол", "залилан хулгай гэмт хэрэг дээрэм прокурор", ["цагдаа", "прокурор", "мөрдөгч", "залил", "хулгай", "дээрэм", "зодсон", "хүчирхийл", "гэмт хэрэг"]),
-  p("Торгууль, шийтгэлийг эсэргүүцэх", "Гомдол", "зөрчил замын цагдаа камер шийтгэлийн хуудас", ["шийтгэл", "зөрчлийн", "замын торгууль", "зогсоолын торгууль"]),
-  p("Төрийн байгууллага, албан хаагчийн шийдвэрт гомдол гаргах", "Гомдол", "захиргаа засаг дарга дүүрэг яам газрын алба зөвшөөрөл", ["төрийн", "захиргаа", "засаг дарга", "яам", "газрын алба", "албан хаагч", "улсын байцаагч"]),
-  p("Татварын акт, шийдвэрт гомдол гаргах", "Гомдол", "татварын алба торгууль", ["татвар"]),
-  p("Тэтгэвэр, тэтгэмж тогтоолгох маргаан", "Гомдол", "нийгмийн даатгалын газар группд", ["тэтгэвэр", "халамж", "нийгмийн даатгалын газар"]),
-  p("Шийдвэр гүйцэтгэгчийн ажиллагаанд гомдол гаргах", "Гомдол", "битүүмжлэл данс хаасан", ["шийдвэр гүйцэтг", "битүүмж"]),
+  p("Шүүхийн шийдвэрт гомдол гаргах", "appeal", "давж заалдах хяналтын", ["шүүхийн шийдвэр", "давж заалдах", "шүүгчийн захирамж"]),
+  p("Намайг шүүхэд өгсөн, хариу тайлбар бичих", "reply", "хариуцагч нэхэмжлэл", ["намайг шүүхэд", "хариу тайлбар", "хариуцагч болсон"]),
+  p("Гэрлэлтээ цуцлуулах", "claim", "салах гэр бүл эхнэр нөхөр", ["гэрлэлт", "гэр бүл", "нөхрөөсөө", "эхнэрээсээ", "салалт"], { about: "Гэрлэлтээ цуцлуулмаар байна" }),
+  p("Хүүхдийн тэтгэлэг, асрамж", "claim", "гэр бүл салсан", ["хүүхдийн тэтгэлэг", "тэтгэлэг", "асрамж", "эцэг тогтоо"]),
+  p("Өвийн маргаан", "claim", "өвлөх өвлөгч гэрээслэл", ["өв ", "өвийн", "өвлөх", "өвлөгч"], { about: "Өв хуваарилуулмаар байна" }),
+  p("Цагдаад өргөдөл, гомдол гаргах", "complaint", "залилан хулгай гэмт хэрэг дээрэм прокурор", ["цагдаа", "прокурор", "мөрдөгч", "залил", "хулгай", "дээрэм", "зодсон", "хүчирхийл", "гэмт хэрэг"], { about: "Гэмт хэрэг, зөрчлийг цагдаад мэдэгдэх" }),
+  p("Торгууль, шийтгэлийг эсэргүүцэх", "complaint", "зөрчил замын цагдаа камер шийтгэлийн хуудас", ["шийтгэл", "зөрчлийн", "замын торгууль", "зогсоолын торгууль"], { about: "Торгууль, шийтгэлийг эсэргүүцэх" }),
+  p("Төрийн байгууллага, албан хаагчийн шийдвэрт гомдол гаргах", "complaint", "захиргаа засаг дарга дүүрэг яам газрын алба зөвшөөрөл", ["төрийн", "захиргаа", "засаг дарга", "яам", "газрын алба", "албан хаагч", "улсын байцаагч"], { about: "Төрийн байгууллагын шийдвэр, татгалзал, хариу өгөхгүй байгаа" }),
+  p("Татварын акт, шийдвэрт гомдол гаргах", "complaint", "татварын алба торгууль", ["татвар"], { about: "Татварын акт, татварын албаны шийдвэр" }),
+  p("Тэтгэвэр, тэтгэмж тогтоолгох маргаан", "complaint", "нийгмийн даатгалын газар группд", ["тэтгэвэр", "халамж", "нийгмийн даатгалын газар"], { about: "Тэтгэвэр, тэтгэмж, нийгмийн даатгал, халамж" }),
+  p("Шийдвэр гүйцэтгэгчийн ажиллагаанд гомдол гаргах", "complaint", "битүүмжлэл данс хаасан", ["шийдвэр гүйцэтг", "битүүмж"], { about: "Шийдвэр гүйцэтгэгчийн ажиллагаа" }),
 ];
-export const paperHref = (x: { doc: string }, name: string): string => `/geree-bichuuleh?${new URLSearchParams({ type: "free", doc: x.doc, name })}`;
+export const paperHref = (x: { paper: DraftType }, name: string): string => `/geree-bichuuleh?${new URLSearchParams({ type: x.paper, name })}`;
 
 /** Өөрийн үгээр бичсэн асуудалд өөр бичиг тохирох уу. Хориг биш, зөвхөн санал: сонголт нь хүнийх */
 export function paperFor(name: string): PaperProblem | null {
@@ -177,4 +176,8 @@ export function paperFor(name: string): PaperProblem | null {
 }
 
 /** Хүнд харуулах нэр: сонгосон, эсвэл өөрийнх нь бичсэн асуудал; байхгүй бол төрлийнх нь нэр */
-export const complaintLabel = (type: ComplaintType, input: ComplaintInputAny | null): string => (isV2Input(input) && input.name) || COMPLAINT_TYPE_LABEL[type];
+export const complaintLabel = (type: ComplaintType, input: ComplaintInputAny | null): string => ((isV2Input(input) || isV3Input(input)) && input.name) || COMPLAINT_TYPE_LABEL[type];
+
+/** Том товчнууд: гэрээтэй маргаанд «Орон сууц, машин, газар» хамгийн түгээмэл тул эхэнд. «Бусад»-ын оронд өөрөө бичих талбар бий */
+export const typeChoices = (door: Door): ComplaintType[] =>
+  COMPLAINT_TYPES.filter((t) => t !== "other").sort((a, b) => (door === "signed" ? Number(b === "purchase") - Number(a === "purchase") : 0));

@@ -27,8 +27,7 @@ export async function POST(req: Request) {
     const v = form.get(k);
     return typeof v === "string" ? v : "";
   };
-  const amount = field("amount").replace(/төгрөг|₮|[\s  ,.]/giu, "");
-  const ctx = checkContextZ.safeParse({ kind: field("kind"), party: field("party"), side: field("side"), amountMnt: /^\d{1,13}$/.test(amount) ? Number(amount) : null, worry: field("worry") });
+  const ctx = checkContextZ.safeParse({ kind: field("kind"), party: field("party"), side: field("side"), worry: field("worry") });
   if (!ctx.success) return NextResponse.json({ error: "Асуултын хариу хэт урт" }, { status: 400 });
   // Гэрээний текстээр (уншилтгүй) — хуудсыг «---» мөрөөр
   const pages = field("contractText")

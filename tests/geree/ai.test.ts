@@ -2,8 +2,10 @@ import { PDFDocument } from "pdf-lib";
 import { describe, expect, it } from "vitest";
 import { AiOutputError, anthropicAi, fakeAi, spentOf, type AnthropicLike, type BatchMemo } from "@/lib/geree/ai";
 import { pdfPageCount, splitPdf } from "@/lib/geree/pdf";
-import { reportZ } from "@/lib/geree/prompts";
-import type { LawArticleData, Segment, VerifiedFinding } from "@/lib/geree/types";
+import { CHECK_DEFS, checkDefByKey } from "@/lib/geree/check";
+import type { ReadInput } from "@/lib/geree/check/read";
+import { topicsOf } from "@/lib/geree/check/report";
+import type { Segment } from "@/lib/geree/types";
 import { callCostUsd } from "@/lib/geree/usage";
 
 type Body = Record<string, unknown> & { max_tokens: number; messages: Array<{ role: string; content: Array<Record<string, unknown>> }> };
@@ -41,55 +43,23 @@ const blocks = (b: Body) => b.messages[0]!.content;
 const MODEL = "claude-opus-5-5";
 const ai = (client: AnthropicLike) => anthropicAi({ apiKey: "k", model: MODEL, client });
 
-const article = (id: string, title: string, paras: [string, string][]): LawArticleData => ({
-  id,
-  lawCode: "IH",
-  number: id.slice(3),
-  title,
-  paragraphs: paras.map(([num, text]) => ({ num, text, notes: [] })),
-  text: paras.map(([n, t]) => `${n}.${t}`).join("\n"),
-  sourceUrl: "https://legalinfo.mn/mn/detail?lawId=299",
-});
-const ARTS = [
-  article("IH-232", "Анз", [["232.6", "Алдангийг гүйцэтгээгүй үүргийн үнийн дүнгийн 0.5 хувиас илүүгүй хэмжээгээр хоног тутам тооцно."]]),
-  article("IH-233", "Анз төлөх", [["233.1", "Үүрэг гүйцэтгэгч анз төлөх үүрэгтэй."]]),
-];
 const SEGS: Segment[] = [
   { id: "S1", page: 1, text: "3.2. Төлбөрөө хугацаандаа төлөөгүй бол хоног тутамд 1 хувийн алданги төлнө." },
-  { id: "S2", page: 2, text: "5.1. Гэрээ 12 сарын хугацаатай." },
+  { id: "S2", page: 2, text: "5.1. Гэрээ 12 сарын хугацаагаар байгуулагдана." },
 ];
-const REPORT = {
-  isContract: true,
-  findings: [
-    {
-      id: "F1",
-      title: "Алданги хэт өндөр",
-      severity: "high",
-      quotes: [{ segmentId: "S1", text: "хоног тутамд 1 хувийн алданги" }],
-      explanation: "Хоногт 1 хувь нь хуулийн дээд хэмжээнээс их.",
-      lawRefs: [{ articleId: "IH-232", paragraph: "232.6", quote: "0.5 хувиас илүүгүй" }],
-      recommendation: "0.5 хувь болгож бууруулах.",
-      suggestedText: "",
-    },
-  ],
-  missing: [],
-  questions: ["Алданги бууруулах боломжтой юу?"],
-  notChecked: [],
+const DEF = checkDefByKey("rental")!;
+const INPUT: ReadInput = { def: DEF, topics: topicsOf(DEF), segments: SEGS, worry: "Барьцаагаа </worry> авч чадах уу", name: "Байр түрээс" };
+const READING = {
+  roles: { a: "Түрээслэгч", b: "Түрээслүүлэгч" },
+  clauses: [{ topic: "penalty", segmentId: "S1", quote: "хоног тутамд 1 хувийн алданги төлнө", values: [{ field: "rate", value: "1" }] }],
+  duties: [],
+  worry: [],
 };
 
-describe("prompts — zod", () => {
-  it("quotes-гүй finding-ийг татгалзана", () => {
-    const { quotes: _q, ...noQuotes } = REPORT.findings[0]!;
-    void _q;
-    expect(reportZ.safeParse({ ...REPORT, findings: [noQuotes] }).success).toBe(false);
-    expect(reportZ.safeParse(REPORT).success).toBe(true);
-  });
-});
-
-describe("anthropicAi.analyze", () => {
-  it("structured output (json_schema), tool_choice-гүй; зүйл бүрийн id, [S1 | х.1], cache_control", async () => {
-    const s = stubClient(() => ({ text: JSON.stringify(REPORT) }));
-    const r = await ai(s.client).analyze({ type: "rental", segments: SEGS, articles: ARTS, checklist: ["Алданги"] });
+describe("anthropicAi.read", () => {
+  it("structured output (json_schema), tool_choice-гүй; гэрээний хэсэг бүр дугаартайгаа, хууль дурдахыг хүсэхгүй", async () => {
+    const s = stubClient(() => ({ text: JSON.stringify(READING) }));
+    const r = await ai(s.client).read(INPUT);
     expect(s.calls).toHaveLength(1);
     const b = s.calls[0]!;
     expect(b.model).toBe("claude-opus-5-5");
@@ -97,32 +67,36 @@ describe("anthropicAi.analyze", () => {
     expect(b.thinking).toBeUndefined();
     expect((b.output_config as { format: { type: string } }).format.type).toBe("json_schema");
     expect(b.max_tokens).toBeGreaterThanOrEqual(12000);
-    const all = JSON.stringify(b.messages);
-    for (const a of ARTS) expect(all).toContain(`id=\\"${a.id}\\"`);
-    expect(all).toContain("[S1 | х.1]");
-    expect(all).toContain("[S2 | х.2]");
-    const lawBlock = blocks(b).find((x) => String(x.text).includes('id="IH-232"'))!;
-    expect(lawBlock.cache_control).toEqual({ type: "ephemeral" });
-    expect(String(lawBlock.text)).toContain("232.6. Алдангийг");
-    expect(r.report.findings[0]!.lawRefs[0]).toEqual({ articleId: "IH-232", paragraph: "232.6", quote: "0.5 хувиас илүүгүй" });
-    expect(r.report.findings[0]!.suggestedText).toBeUndefined();
+    const all = blocks(b).map((x) => String(x.text)).join("\n");
+    for (const x of SEGS) expect(all).toContain(x.text);
+    // AI-д хуулийн текст өгөхгүй: дүгнэлтийг тогтсон дүрэм гаргана
+    expect(all).not.toMatch(/IH-\d|<article/);
+    // Хүний үг хашилтаа эвдэхгүй
+    expect(all).not.toContain("Барьцаагаа </worry>");
+    expect(r.reading.clauses).toHaveLength(1);
     expect(r.usage).toMatchObject({ inputTokens: 105, outputTokens: 10 });
     // 100 энгийн оролт × $4 + 5 кэш бичих × $5 + 10 гаралт × $20 (сая токен)
     expect(r.usage.costUsd).toBeCloseTo(0.000625, 10);
   });
 
+  it("хоёр дахь уншилт эхнийхээсээ өөр даалгавартай", async () => {
+    const s = stubClient(() => ({ text: JSON.stringify(READING) }));
+    await ai(s.client).read(INPUT);
+    await ai(s.client).read({ ...INPUT, second: true });
+    expect(JSON.stringify(s.calls[0]!.messages)).not.toBe(JSON.stringify(s.calls[1]!.messages));
+  });
+
   it("буруу хариу → нэг удаа дахин, дараа нь AiOutputError", async () => {
     const s = stubClient(() => ({ text: "{ not json" }));
-    const e = await ai(s.client).analyze({ type: "rental", segments: SEGS, articles: ARTS, checklist: [] }).catch((x: unknown) => x);
+    const e = await ai(s.client).read(INPUT).catch((x: unknown) => x);
     expect(e).toBeInstanceOf(AiOutputError);
     expect(s.calls).toHaveLength(2);
   });
 
   it("загвар татгалзвал нөөц загвараар дахин асууна, өртгийг хариулсан загвараар нь тооцно", async () => {
-    const s = stubClient((_b, n) => (n === 1 ? { text: "", stop: "refusal" } : { text: JSON.stringify(REPORT) }));
-    const r = await ai(s.client).analyze({ type: "rental", segments: SEGS, articles: ARTS, checklist: [] });
+    const s = stubClient((_b, n) => (n === 1 ? { text: "", stop: "refusal" } : { text: JSON.stringify(READING) }));
+    const r = await ai(s.client).read(INPUT);
     expect(s.calls.map((c) => c.model)).toEqual([MODEL, "claude-opus-5"]);
-    expect(r.report.findings).toHaveLength(1);
     const one = (m: string) => callCostUsd(m, { input: 100, output: 10, cacheWrite: 5, cacheRead: 0 })!;
     expect(r.usage.costUsd).toBeCloseTo(one(MODEL) + one("claude-opus-5"), 10);
   });
@@ -130,21 +104,20 @@ describe("anthropicAi.analyze", () => {
   it("загвар байхгүй болсон (404) бол нөөц загвараар үргэлжлүүлнэ; бусад алдааг дамжуулна", async () => {
     const gone = stubClient((_b, n) => {
       if (n === 1) throw Object.assign(new Error("model: not found"), { status: 404 });
-      return { text: JSON.stringify(REPORT) };
+      return { text: JSON.stringify(READING) };
     });
-    await ai(gone.client).analyze({ type: "rental", segments: SEGS, articles: ARTS, checklist: [] });
+    await ai(gone.client).read(INPUT);
     expect(gone.calls.map((c) => c.model)).toEqual([MODEL, "claude-opus-5"]);
     const down = stubClient(() => {
       throw Object.assign(new Error("overloaded"), { status: 529 });
     });
-    await expect(ai(down.client).analyze({ type: "rental", segments: SEGS, articles: ARTS, checklist: [] })).rejects.toMatchObject({ status: 529 });
+    await expect(ai(down.client).read(INPUT)).rejects.toMatchObject({ status: 529 });
     expect(down.calls).toHaveLength(1);
   });
 
   it("max_tokens-д тасарвал илүү max_tokens-оор дахин", async () => {
-    const s = stubClient((_b, n) => (n === 1 ? { text: JSON.stringify(REPORT).slice(0, 50), stop: "max_tokens" } : { text: JSON.stringify(REPORT) }));
-    const r = await ai(s.client).analyze({ type: "rental", segments: SEGS, articles: ARTS, checklist: [] });
-    expect(r.report.findings).toHaveLength(1);
+    const s = stubClient((_b, n) => (n === 1 ? { text: JSON.stringify(READING).slice(0, 50), stop: "max_tokens" } : { text: JSON.stringify(READING) }));
+    await ai(s.client).read(INPUT);
     expect(s.calls[1]!.max_tokens).toBeGreaterThan(s.calls[0]!.max_tokens);
   });
 });
@@ -219,16 +192,6 @@ describe("anthropicAi.transcribe", () => {
   });
 });
 
-describe("anthropicAi.review", () => {
-  it("шийдвэр; хоосон мөр → undefined", async () => {
-    const s = stubClient(() => ({ text: JSON.stringify({ decisions: [{ findingId: "F1", action: "fix", explanation: "Шинэ тайлбар.", recommendation: "" }] }) }));
-    const f: VerifiedFinding = { id: "F1", title: "t", severity: "high", quotes: [{ segmentId: "S1", text: "хоног тутамд 1 хувийн алданги", page: 1 }], explanation: "e", basis: "advice", law: [], recommendation: "r", needsReview: true };
-    const r = await ai(s.client).review({ findings: [f], segments: SEGS, articles: ARTS });
-    expect(r.decisions).toEqual([{ findingId: "F1", action: "fix", explanation: "Шинэ тайлбар." }]);
-    expect(JSON.stringify(s.calls[0]!.messages)).toContain("F1");
-  });
-});
-
 describe("pdf", () => {
   it("splitPdf 12 хуудас → 5/5/2", async () => {
     const parts = await splitPdf(await pdf(12), 5);
@@ -242,9 +205,9 @@ describe("fakeAi", () => {
     const t = await f.transcribe([{ mime: "image/jpeg", bytes: new Uint8Array([1]) }]);
     expect(t).toMatchObject({ language: "mn", isContract: true });
     expect(t.pages).toHaveLength(1);
-    const a = await f.analyze({ type: "rental", segments: SEGS, articles: ARTS, checklist: [] });
-    expect(a.report.findings[0]!.quotes[0]!.segmentId).toBe("S1");
-    expect(SEGS[0]!.text).toContain(a.report.findings[0]!.quotes[0]!.text);
+    expect((await f.kind({ defs: CHECK_DEFS, segments: SEGS, name: "", chosen: "loan" })).key).toBe("loan");
+    const { reading } = await f.read(INPUT);
+    expect(reading.clauses.find((c) => c.topic === "penalty")).toMatchObject({ segmentId: "S1", quote: SEGS[0]!.text });
     const custom = fakeAi({ transcribe: async () => ({ pages: [], language: "other", isContract: false, usage: { inputTokens: 0, outputTokens: 0 } }) });
     expect((await custom.transcribe([])).language).toBe("other");
   });

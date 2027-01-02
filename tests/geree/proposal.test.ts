@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { checkContextZ } from "@/lib/geree/context";
-import { proposalModel, renderProposal } from "@/lib/geree/proposal";
+import { proposalItems, proposalModel, renderProposal } from "@/lib/geree/proposal";
 import type { TranscriptPage, VerifiedReport } from "@/lib/geree/types";
 import { EMPTY_ME } from "@/lib/gomdol/v2/docs";
 
@@ -39,7 +39,7 @@ const sp = (s: string) => s.replace(/ /g, " ");
 
 describe("«Гэрээнд нэмэлт, өөрчлөлт оруулах санал»", () => {
   it("зөвхөн санал болгосон текст (suggestedText)-тэй зүйлс, заалтын дугаартай; нэмэх зүйл", () => {
-    const m = proposalModel(report(), transcript, checkContextZ.parse({ party: "Б.Болд" }), EMPTY_ME, D)!;
+    const m = proposalModel(proposalItems(report(), transcript), checkContextZ.parse({ party: "Б.Болд" }), EMPTY_ME, D)!;
     expect(m.title).toBe("САНАЛ");
     expect(m.subject).toBe("Гэрээнд нэмэлт, өөрчлөлт оруулах тухай");
     expect(m.addressee).toBe("Хэнд: Б.Болд");
@@ -51,7 +51,7 @@ describe("«Гэрээнд нэмэлт, өөрчлөлт оруулах сан�
   });
 
   it("хүлээн авагчгүй бол орлуулагч; Me бөглөсөн бол нэр", () => {
-    const m = proposalModel(report(), transcript, null, { ...EMPTY_ME, surname: "Боржигин", parentName: "Бат", givenName: "Сарангэрэл", phone: "99110000" }, D)!;
+    const m = proposalModel(proposalItems(report(), transcript), null, { ...EMPTY_ME, surname: "Боржигин", parentName: "Бат", givenName: "Сарангэрэл", phone: "99110000" }, D)!;
     expect(m.addressee).toBe("Хэнд: [Гэрээний нөгөө тал]");
     expect(m.sender.name).toBe("Б.Сарангэрэл");
     expect(m.signature).toEqual({ role: "Санал гаргасан", name: "Б.Сарангэрэл" });
@@ -63,12 +63,12 @@ describe("«Гэрээнд нэмэлт, өөрчлөлт оруулах сан�
       missing: [],
     });
     const noNum: TranscriptPage[] = [{ page: 1, text: "Түрээслүүлэгч 2 өрөө байрыг түрээслүүлнэ.", unreadable: 0 }];
-    expect(sp(proposalModel(r, noNum, null, EMPTY_ME, D)!.demands[0]!)).toMatch(/^Гэрээний 1 дүгээр хуудасны «/);
-    expect(proposalModel(report({ findings: [], missing: [] }), transcript, null, EMPTY_ME, D)).toBeNull();
+    expect(sp(proposalModel(proposalItems(r, noNum), null, EMPTY_ME, D)!.demands[0]!)).toMatch(/^Гэрээний 1 дүгээр хуудасны «/);
+    expect(proposalModel(proposalItems(report({ findings: [], missing: [] }), transcript), null, EMPTY_ME, D)).toBeNull();
   });
 
   it("хуулах текст", () => {
-    const t = sp(renderProposal(proposalModel(report(), transcript, null, EMPTY_ME, D)!));
+    const t = sp(renderProposal(proposalModel(proposalItems(report(), transcript), null, EMPTY_ME, D)!));
     expect(t).toContain("САНАЛ");
     expect(t).toContain("1. Гэрээний 5.3 дахь заалтын");
     expect(t).toContain("Санал гаргасан: ................ /[Таны овог нэр]/");

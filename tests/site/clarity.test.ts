@@ -1,5 +1,6 @@
 import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { typeChoices } from "@/lib/gomdol/v2/options";
 import { describe, expect, it } from "vitest";
 import HomePage from "@/app/page";
 import GereeServicePage from "@/app/services/geree/page";
@@ -11,8 +12,7 @@ import { tg } from "@/data/prices";
 import { missingBeforePay } from "@/lib/geree/ready";
 import { gereeConfig } from "@/lib/geree/config";
 import { gomdolConfig } from "@/lib/gomdol/config";
-import { DOOR_TYPES } from "@/lib/gomdol/types";
-import { typeChoices } from "@/lib/gomdol/v2/steps";
+import { COMPLAINT_TYPES } from "@/lib/gomdol/types";
 import { mainNav } from "@/lib/nav";
 import { titleLines } from "@/lib/og";
 
@@ -28,8 +28,8 @@ const h1 = (s: string) => text(/<h1[\s\S]*?<\/h1>/.exec(s)?.[0] ?? "");
 const plain = (n: number) => tg(n).replace(/\u00a0/g, " ");
 
 const home = html(await HomePage());
-const geree = html(createElement(GereeServicePage));
-const gomdol = html(createElement(GomdolServicePage));
+const geree = html(await GereeServicePage());
+const gomdol = html(await GomdolServicePage());
 
 describe("нүүр: юу хийдэг сайт вэ", () => {
   it("гарчиг хоёр үйлчилгээг хоёуланг нь нэрлэнэ", () => {
@@ -58,7 +58,7 @@ describe("нүүр: юу хийдэг сайт вэ", () => {
   });
 
   it("авах бичиг бүрийг тайлбарлаж, жишээг нь харуулна", () => {
-    for (const d of ["Тайлан", "Шаардлага", "Нэхэмжлэл"]) expect(home).toContain(`data-doc="${d}"`);
+    for (const d of ["Тайлан", "Шаардах бичиг", "Нэхэмжлэл"]) expect(home).toContain(`data-doc="${d}"`);
     expect(text(home)).toMatch(/зохиомол/);
     expect(home).toContain('href="/services/geree#sample"');
     expect(home).toContain('href="/services/gomdol#sample"');
@@ -120,10 +120,8 @@ describe("төлөх товч яагаад идэвхгүй байгааг хэ�
 });
 
 describe("асуудлын төрлийн жагсаалт", () => {
-  it.each(["none", "signed"] as const)("%s: «Бусад» хамгийн сүүлд, төрөл дутахгүй", (door) => {
-    const c = typeChoices(door);
-    expect(c.at(-1)).toBe("other");
-    expect([...c].sort()).toEqual([...DOOR_TYPES[door]].sort());
+  it.each(["none", "signed"] as const)("%s: том товчинд төрөл дутахгүй; «Бусад»-ын оронд өөрөө бичнэ", (door) => {
+    expect([...typeChoices(door), "other"].sort()).toEqual([...COMPLAINT_TYPES].sort());
   });
 });
 

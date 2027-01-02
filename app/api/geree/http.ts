@@ -9,7 +9,9 @@ export const CLOSED = "Түр хаалттай";
 
 export function errorResponse(e: unknown, where: string): NextResponse {
   if (e instanceof ServiceError) {
-    return e.code === "not_found" ? json({ error: "Шалгалт олдсонгүй" }, 404) : json({ error: "Энэ үйлдлийг одоо хийх боломжгүй" }, 409);
+    if (e.code === "not_found") return json({ error: "Шалгалт олдсонгүй" }, 404);
+    if (e.code === "bad_value") return json({ error: "Энэ утгыг хадгалж болсонгүй. Тоог зөвхөн цифрээр бичээрэй." }, 400);
+    return json({ error: "Энэ үйлдлийг одоо хийх боломжгүй" }, 409);
   }
   if (e instanceof WireApiError) {
     console.warn(`[geree] ${where}: Wire ${e.status} ${e.code}`);

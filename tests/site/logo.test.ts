@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -32,6 +32,6 @@ describe("лого, дүрснүүд", () => {
 
   it("хуучин очир тэмдгийг хаана ч ашиглахгүй", () => {
     const files = execFileSync("git", ["ls-files", "app", "components", "lib", "public/manifest.webmanifest"], { encoding: "utf8" }).trim().split("\n");
-    expect(files.filter((f) => /\.(tsx?|webmanifest|css)$/.test(f) && /ochir-(logo|icon|apple)-\d/.test(read(f)))).toEqual([]);
+    expect(files.filter((f) => existsSync(f) && /\.(tsx?|webmanifest|css)$/.test(f) && /ochir-(logo|icon|apple)-\d/.test(read(f)))).toEqual([]);
   });
 });

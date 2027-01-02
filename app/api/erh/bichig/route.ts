@@ -14,7 +14,12 @@ export const dynamic = "force-dynamic";
 /** Үйлчилгээ хаалттай үед багцаас тооцохгүй */
 const PAY: Record<string, (token: string, accountId: string) => Promise<Redeemed | "closed">> = {
   geree: async (t, me) => ((await geree.gereeOpen(getDeps())).open ? geree.payWithPass(getDeps(), t, me) : "closed"),
-  gomdol: async (t, me) => ((await gomdol.gomdolOpen(getGomdolDeps())).open ? gomdol.payWithPass(getGomdolDeps(), t, me) : "closed"),
+  gomdol: async (t, me) => {
+    const d = getGomdolDeps();
+    // Хоёр хаалга тус тусдаа нээгдэж, хаагдана
+    const v = await gomdol.viewByToken(d, t);
+    return !v ? "not_found" : (await gomdol.gomdolOpen(d, v.door)).open ? gomdol.payWithPass(d, t, me) : "closed";
+  },
   bichuuleh: async (t, me) => ((await draft.draftOpen(getDraftDeps())).open ? draft.payWithPass(getDraftDeps(), t, me) : "closed"),
 };
 const FAILED: Record<Exclude<Redeemed | "closed", "ok">, { error: string; status: number }> = {

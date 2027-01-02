@@ -3,23 +3,24 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { dateMn as dateText } from "@/lib/geree/date";
-import { clearDraft, draftKey, readDraft } from "@/lib/gomdol/draft";
+import type { Fix } from "@/lib/geree/check/fix";
 import type { ComplaintView } from "@/lib/gomdol/service";
-import { isV2Input, isV2Result, type ComplaintStatus } from "@/lib/gomdol/types";
+import { isV2Input, isV2Result, isV3Input, isV3Result, type ComplaintStatus } from "@/lib/gomdol/types";
+import { oldStory } from "@/lib/gomdol/v3/input";
 import type { PassOffer } from "@/lib/pass/offer";
 import { messengerUrl, phone, phoneHref } from "@/lib/site";
 import { InAppHint } from "../InAppHint";
 import { PayChoice } from "../pass/PayChoice";
 import { SaveLink } from "../SaveLink";
 import { PagePicker, appendPages, type PageItem } from "../geree/PagePicker";
-import { ComplaintForm } from "./ComplaintForm";
 import { LetterView } from "./LetterView";
 import { ResultV2 } from "./v2/ResultV2";
-import { Wizard } from "./v2/Wizard";
+import { Result } from "./v3/Result";
+import { Wizard } from "./v3/Wizard";
 import { forgetComplaint, saveComplaint } from "./storage";
-import { WAIT_MINUTES } from "@/lib/gomdol/v2/presummary";
 
 const POLLING: ComplaintStatus[] = ["AWAITING_PAYMENT", "PAID", "WRITING"];
+const WAIT = "Ихэвчлэн хэдэн минут болно";
 const priceText = (n: number) => `${String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ")}₮`;
 
 const STEPS = ["Төлбөр", "Бичих", "Бэлэн"] as const;
@@ -65,11 +66,6 @@ export function ComplaintPage({ token, initial, offer }: { token: string; initia
     if (initial.status !== "DELETED" && !initial.inAccount) saveComplaint({ id: initial.id, token, type: initial.typeLabel, createdAt: initial.createdAt });
   }, [initial, token]);
 
-  // Засварын маягтад бичээд хуудсаа шинэчилсэн бол маягтыг нээлттэй үлдээнэ (ноорог нь сэргээгдэнэ)
-  useEffect(() => {
-    if (readDraft(localStorage, draftKey(token))) setEditing(true);
-  }, [token]);
-
   const refresh = useCallback(async () => {
     try {
       const r = await fetch(`/api/gomdol/${token}`, { cache: "no-store" });
@@ -109,8 +105,7 @@ export function ComplaintPage({ token, initial, offer }: { token: string; initia
     try {
       const r = await fetch(`/api/gomdol/${token}`, { method: "DELETE" });
       if (!r.ok && r.status !== 404) throw new Error("Уучлаарай, устгаж чадсангүй. Дахин оролдоно уу.");
-      forgetComplaint(v.id);
-      clearDraft(localStorage, draftKey(token));
+      forgetComplaint(v.id, token);
       setConfirmDelete(false);
       await refresh();
     } catch (e) {
@@ -120,17 +115,40 @@ export function ComplaintPage({ token, initial, offer }: { token: string; initia
     }
   }
 
+  // 30 хоногийн дараа серверээс устсан бичгийн нэр, хаяг хөтөчид үлдэхгүй (Нууцлалын бодлого, 7-р хэсэг)
+  useEffect(() => {
+    if (v.status === "DELETED") forgetComplaint(v.id, token);
+  }, [v.status, v.id, token]);
+
   const running = v.status === "PAID" || v.status === "WRITING";
-  const v2Input = isV2Input(v.input) ? v.input : null;
-  // Засварын маягтыг бүтээгүй засварынх нь хариултаар бөглөж нээнэ — хүн дахин бичихгүй
-  const v1Revise = isV2Input(v.reviseInput) ? null : v.reviseInput;
-  const v2Revise = isV2Input(v.reviseInput) ? v.reviseInput : null;
   const signed = v.door === "signed";
-  /** Гэрээ хийсэн: уншилт + бичилт (12/19 хэмжилт: 3 хуудас уншихад ~25 сек, бичихэд 1.5–2 мин) */
-  const minutes = signed ? WAIT_MINUTES.signed : v2Input ? WAIT_MINUTES.none : "1–3";
+  const v2Input = isV2Input(v.input) ? v.input : null;
+  const flow =
+    v.status === "DONE" && isV3Input(v.input) && isV3Result(v.result)
+      ? { input: v.input, laws: v.result.laws, ...(v.result.contract ? { contract: { report: v.result.contract, transcript: v.transcript ?? [] }, pages: v.pageCount } : {}) }
+      : null;
+  /** Гэрээний уншилтаа засах: дүрэм тэр дороо дахин ажиллана */
+  const fix = useCallback(
+    async (f: Fix): Promise<string | null> => {
+      try {
+        const r = await fetch(`/api/gomdol/${token}/fix`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(f) });
+        const body = (await r.json().catch(() => ({}))) as ComplaintView & { error?: string };
+        if (!r.ok) return body.error ?? "Уучлаарай, хадгалж чадсангүй. Дахин оролдоно уу.";
+        setV(body);
+        return null;
+      } catch {
+        return "Уучлаарай, интернэт холболтоо шалгаад дахин оролдоно уу.";
+      }
+    },
+    [token],
+  );
+  const edited = () => {
+    setEditing(false);
+    void refresh();
+  };
   const title =
     v.status === "DONE"
-      ? v2Input
+      ? v2Input || flow
         ? "Таны бичгүүд бэлэн"
         : "Таны гомдол бэлэн"
       : v.status === "NEEDS_REVISION"
@@ -161,11 +179,7 @@ export function ComplaintPage({ token, initial, offer }: { token: string; initia
       {v.status === "AWAITING_PAYMENT" && (
         <section className="card space-y-4 p-5 sm:p-6">
           <p className="text-[15px] leading-relaxed">
-            {signed
-              ? `Төлбөр төлмөгц AI гэрээг тань уншиж, тайлан, шаардлага, нэхэмжлэлийг бичиж эхэлнэ — ихэвчлэн ${minutes} минут.`
-              : v2Input
-                ? `Төлбөр төлмөгц AI тайлан, шаардлага, нэхэмжлэлийг тань бичиж эхэлнэ — ихэвчлэн ${minutes} минут.`
-                : `Төлбөр төлмөгц AI гомдлыг тань бичиж эхэлнэ — ихэвчлэн ${minutes} минут.`}
+            {signed ? `Төлбөр төлмөгц гэрээг тань уншиж, тайлан, бүх бичгийг тань гаргана. ${WAIT}.` : "Төлбөр орсныг мэдмэгц бүх бичиг тань энд шууд гарна."}
           </p>
           <p className="text-2xl font-bold">{priceText(v.priceMnt)}</p>
           <PayChoice kind="gomdol" token={token} offer={offer} label="QPay эсвэл банкны аппаар төлөх" busy={busy} onPay={() => void pay()} onDone={refresh} />
@@ -176,14 +190,16 @@ export function ComplaintPage({ token, initial, offer }: { token: string; initia
       {running && (
         <section className="card p-5 sm:p-6" role="status">
           <p className="text-[17px] font-semibold">
-            {v.reading ? `Гэрээг уншиж байна… (${v.pageCount} хуудас)` : v2Input ? "Тайлан, шаардлага, нэхэмжлэлийг бичиж байна…" : "Гомдлыг тань бичиж байна…"}
+            {v.reading ? `Гэрээг уншиж байна… (${v.pageCount} хуудас)` : signed ? "Гэрээний заалтуудыг хуультай тулгаж байна…" : "Бичгүүдийг тань гаргаж байна…"}
           </p>
           {v.delayed && (
             <p className="mt-3 rounded-lg border border-accent/50 bg-accent-soft p-3.5 text-[15px] leading-relaxed text-ink">
-              Ердийнхөөс удаж байна, уучлаарай. Бичиг тань бэлэн болтол систем өөрөө үргэлжлүүлэн ажиллана. Дахин төлбөр шаардлагагүй.
+              {signed
+                ? "Ердийнхөөс удаж байна, уучлаарай. Бичиг тань бэлэн болтол систем өөрөө үргэлжлүүлэн ажиллана. Дахин төлбөр шаардлагагүй."
+                : "Ердийнхөөс удаж байна, уучлаарай. Хуучирсан хуулиар бичиг гаргахгүйн тулд үндэслэл болсон хуулийг нь legalinfo.mn-тэй дахин тулгаж байна. Бэлэн болмогц энэ линк дээр гарна, дахин төлбөр авахгүй."}
             </p>
           )}
-          <p className="mt-1 text-[15px] text-muted">Ихэвчлэн {minutes} минут. Хуудсаа хааж болно. Дараа нь энэ линкээр ороод үзээрэй.</p>
+          <p className="mt-1 text-[15px] text-muted">{signed ? `${WAIT}. Хуудсаа хааж болно. Дараа нь энэ линкээр ороод үзээрэй.` : "Хэдхэн секунд болно. Хуудсаа хаасан ч энэ линкээр ороод үзэж болно."}</p>
         </section>
       )}
 
@@ -194,11 +210,7 @@ export function ComplaintPage({ token, initial, offer }: { token: string; initia
           </div>
           {v.revisionAvailable ? (
             <div className="card p-5 sm:p-8">
-              {v1Revise ? (
-                <ComplaintForm priceMnt={v.priceMnt} mode="revise" token={token} initial={v1Revise} onDone={() => void refresh()} />
-              ) : (
-                <Wizard priceMnt={v.priceMnt} door={v.door} mode="revise" type={v.type} token={token} initial={v2Revise} onDone={() => void refresh()} />
-              )}
+              <Revise token={token} v={v} onDone={edited} />
             </div>
           ) : (
             <Contact orderNo={v.orderNo} />
@@ -221,48 +233,30 @@ export function ComplaintPage({ token, initial, offer }: { token: string; initia
         </p>
       )}
 
-      {v.status === "DONE" && isV2Result(v.result) && v2Input && (
+      {v.status === "DONE" && editing && (
+        <section className="card no-print p-5 sm:p-8">
+          <Revise token={token} v={v} onDone={edited} onCancel={() => setEditing(false)} />
+        </section>
+      )}
+      {flow && !editing && <Result id={v.id} token={token} {...flow} date={v.doneAt ?? v.createdAt} onEdit={v.revisionAvailable ? () => setEditing(true) : null} onFix={fix} />}
+
+      {/* Хуучин маягтаар бичигдсэн бичгүүд: гарсан хэвээрээ харагдана */}
+      {v.status === "DONE" && !editing && isV2Result(v.result) && v2Input && (
         <ResultV2
           token={token}
           result={v.result}
           input={v2Input}
-          reviseInput={v2Revise ?? v2Input}
           date={v.doneAt ?? v.createdAt}
-          priceMnt={v.priceMnt}
-          revisionAvailable={v.revisionAvailable}
-          onRevised={() => void refresh()}
         />
       )}
-
-      {v.status === "DONE" && v.result && !isV2Result(v.result) && (
-        <>
-          <LetterView result={v.result} date={v.doneAt ?? v.createdAt} />
-          <section className="card no-print space-y-3 p-5">
-            {v.revisionAvailable ? (
-              editing ? (
-                <ComplaintForm
-                  priceMnt={v.priceMnt}
-                  mode="revise"
-                  token={token}
-                  initial={v1Revise}
-                  onDone={() => {
-                    setEditing(false);
-                    void refresh();
-                  }}
-                />
-              ) : (
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <p className="text-[15px]">Мэдээллээ нэмэх, засах зүйл байна уу? Нэг удаа үнэгүй засаад дахин бичүүлж болно.</p>
-                  <button type="button" className="btn-ghost min-h-[40px] text-sm" onClick={() => setEditing(true)}>
-                    Засуулах
-                  </button>
-                </div>
-              )
-            ) : (
-              <p className="text-[14px] text-muted">Үнэгүй засвараа ашигласан байна.</p>
-            )}
-          </section>
-        </>
+      {v.status === "DONE" && !editing && v.result && !isV2Result(v.result) && !isV3Result(v.result) && <LetterView result={v.result} date={v.doneAt ?? v.createdAt} />}
+      {v.status === "DONE" && !editing && !flow && v.revisionAvailable && (
+        <section className="card no-print flex flex-wrap items-center justify-between gap-3 p-5">
+          <p className="text-[15px]">Асуултад дахин хариулаад бичгээ шинэчилж болно. Үнэгүй, {signed ? "хэдэн минутад гарна" : "хариулмагц шууд гарна"}.</p>
+          <button type="button" className="btn-ghost" onClick={() => setEditing(true)}>
+            Бичгээ шинэчлэх
+          </button>
+        </section>
       )}
 
       {v.status === "FAILED" && (
@@ -317,6 +311,11 @@ export function ComplaintPage({ token, initial, offer }: { token: string; initia
   );
 }
 
+/** Хариултаа засахад бичгүүд нь шууд шинэчлэгдэнэ. Хуучин маягтаар бөглөсөн бол шинээр асууна */
+function Revise({ token, v, onDone, onCancel }: { token: string; v: ComplaintView; onDone: () => void; onCancel?: () => void }) {
+  return <Wizard mode="revise" door={v.door} token={token} initial={isV3Input(v.reviseInput) ? v.reviseInput : null} story={oldStory(v.reviseInput)} kindFixed={v.kindFixed} onDone={onDone} onCancel={onCancel} />;
+}
+
 /** Гэрээ уншигдсангүй — дахин оруулах (төлбөр дахин авахгүй) */
 function Reupload({ token, onDone }: { token: string; onDone: () => void }) {
   const [items, setItems] = useState<PageItem[]>([]);
@@ -341,7 +340,7 @@ function Reupload({ token, onDone }: { token: string; onDone: () => void }) {
   }
   return (
     <div className="card space-y-4 p-5 sm:p-8">
-      <p className="text-[15px] leading-relaxed">Гэрээний бүх хуудсыг тод, бүтнээр нь дахин оруулаарай. Нэмэлт төлбөргүй, уншигдмагц бичгийг тань бичиж эхэлнэ.</p>
+      <p className="text-[15px] leading-relaxed">Гэрээний бүх хуудсыг тод, бүтнээр нь дахин оруулаарай. Нэмэлт төлбөргүй, уншигдмагц бичгүүд тань гарна.</p>
       <PagePicker items={items} onChange={setItems} disabled={busy} />
       {error && (
         <p className="rounded-lg border border-tertiary/40 bg-tertiary/10 p-3 text-[15px] text-ink" role="alert">

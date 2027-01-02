@@ -1,10 +1,16 @@
 import type { Metadata } from "next";
+import { ContractDocument } from "@/components/bichuuleh/ContractDocument";
 import { LetterDocument } from "@/components/gomdol/LetterDocument";
 import { ClaimDocument } from "@/components/gomdol/v2/ClaimDocument";
 import { ReportDocument } from "@/components/gomdol/v2/ReportDocument";
 import { ReportView } from "@/components/geree/ReportView";
+import { compose } from "@/lib/bichuuleh/compose";
+import { displayAnswer, visibleIn } from "@/lib/bichuuleh/questions";
+import { kindLabel } from "@/lib/geree/check/kinds";
 import { dateTimeMn } from "@/lib/geree/date";
 import { claimModel, demandLetter, EMPTY_ME, reportModel } from "@/lib/gomdol/v2/docs";
+import { PAPER_TITLE } from "@/lib/gomdol/v3/brief";
+import { claimOf, flowOf, letterOf, officeOf, type FlowPaper } from "@/lib/gomdol/v3/flow";
 import { isLawyer } from "@/lib/huulch/auth";
 import { getReviewDeps } from "@/lib/huulch/deps";
 import type { LawyerDoc } from "@/lib/huulch/docs";
@@ -81,15 +87,38 @@ function List({ title, items, empty, open = false }: { title: string; items: { r
   );
 }
 
+/** Бэлэн заалтаас угсарсан багц: хүний хариулт, бичиг бүр. Нэр, хаяг серверт байхгүй тул хоосон зайтай */
+function flowParts({ input, laws, contract, transcript, pages, date }: Extract<LawyerDoc, { kind: "flow" }>): [string, React.ReactNode][] {
+  const papers = [letterOf(input), officeOf(input), claimOf(input)].filter((p): p is FlowPaper => !!p && "input" in p);
+  const answers = visibleIn(flowOf(input.kind)?.questions ?? [], input.answers).map((q) => [q.label, displayAnswer(q, input.answers[q.id])]);
+  return [
+    [
+      "Хүний хариулт",
+      <dl key="a" className="space-y-2 text-[15px] leading-relaxed">
+        {[...answers, ["Өөрийнх нь үгээр", input.situation]].map(([k, v]) => (
+          <div key={k}>
+            <dt className="font-semibold text-ink">{k}</dt>
+            <dd className="whitespace-pre-line">{v}</dd>
+          </div>
+        ))}
+      </dl>,
+    ],
+    ...(contract ? [["Гэрээний тайлан", <ReportView key="c" report={contract} transcript={transcript} typeLabel={kindLabel(contract.key)} date={date.toISOString()} pages={pages} />] as [string, React.ReactNode]] : []),
+    ...papers.map((p): [string, React.ReactNode] => [PAPER_TITLE[p.key], <ContractDocument key={p.key} m={compose(p.def, p.input, { version: 2, clauses: [], laws })} />]),
+  ];
+}
+
 function Doc({ doc, id }: { doc: LawyerDoc; id: string }) {
   const parts: [string, React.ReactNode][] =
     doc.kind === "geree"
       ? [["Шалгалтын тайлан", <ReportView key="r" report={doc.report} transcript={doc.transcript} typeLabel={doc.typeLabel} date={doc.date.toISOString()} pages={doc.pages} />]]
-      : [
-          ["Тайлан", <ReportDocument key="r" m={reportModel(doc.result, doc.input, doc.date)} id={`r-${id}`} />],
-          ["Шаардлага", <LetterDocument key="l" m={demandLetter(doc.result, EMPTY_ME, doc.date)} id={`l-${id}`} />],
-          [doc.result.kind === "labor" ? "Өргөдөл" : "Нэхэмжлэл", <ClaimDocument key="c" m={claimModel(doc.result, doc.input, EMPTY_ME, doc.date, null)} id={`c-${id}`} />],
-        ];
+      : doc.kind === "flow"
+        ? flowParts(doc)
+        : [
+            ["Тайлан", <ReportDocument key="r" m={reportModel(doc.result, doc.input, doc.date)} id={`r-${id}`} />],
+            ["Шаардлага", <LetterDocument key="l" m={demandLetter(doc.result, EMPTY_ME, doc.date)} id={`l-${id}`} />],
+            [doc.result.kind === "labor" ? "Өргөдөл" : "Нэхэмжлэл", <ClaimDocument key="c" m={claimModel(doc.result, doc.input, EMPTY_ME, doc.date, null)} id={`c-${id}`} />],
+          ];
   if (doc.transcript?.length)
     parts.push([
       "Гэрээний уншилт",

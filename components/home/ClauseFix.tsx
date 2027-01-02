@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { CONTRACT_PERCENT, LEGAL_PERCENT, SAMPLE_LATE_DAYS, SAMPLE_RENT_MNT, lateFee } from "@/components/geree/landing/late-fee";
-import { SAMPLE_REPORT } from "@/components/geree/landing/sample";
 import { tg } from "@/data/prices";
+import type { CheckReport } from "@/lib/geree/check/types";
 
 /** Текст доторх нэг хэсгийг тодруулна; олдохгүй бол текстээ хэвээр нь үлдээнэ */
 function Marked({ text, part, className }: { text: string; part: string; className: string }) {
@@ -31,11 +31,12 @@ function Panel({ step, title, tone, children, foot }: { step: number; title: str
   );
 }
 
-/** «Өмнө нь → дараа нь»: жишээ тайлангийн эхний заалт (components/geree/landing/sample) — үг нь тэндээс, тоог нь кодоор */
-export function ClauseFix() {
-  const f = SAMPLE_REPORT.findings[0]!;
-  const law = f.law[0]!;
-  const rule = law.paragraphs.find((p) => p.num === "232.6")!;
+/** «Өмнө нь → дараа нь»: жишээ тайлангийн алдангийн заалт (components/geree/landing/sample). Үг нь тэндээс, тоог нь кодоор */
+export function ClauseFix({ report }: { report: CheckReport }) {
+  const f = report.items.find((x) => x.id === "penalty.daily")!;
+  const quote = report.reading.clauses.find((c) => c.id === f.clauses[0])!.quote.replace(/^[\d.]+\s*/, "");
+  const law = report.laws["232.6"]!;
+  const rule = law.paragraphs[0]!;
   const loss = (n: string, className = "") => (
     <>
       {SAMPLE_LATE_DAYS} хоног хоцорвол <span className={`mt-1 block text-[28px] font-bold leading-tight tracking-tight ${className}`}>{n}</span>
@@ -45,8 +46,8 @@ export function ClauseFix() {
     <>
       <ol className="mt-6 grid gap-3 sm:gap-4 lg:grid-cols-3">
         <Panel step={1} title="Гэрээнд ингэж бичсэн байсан" tone="border-tertiary/50 bg-surface" foot={loss(lateFee(CONTRACT_PERCENT), "text-tertiary")}>
-          «…
-          <Marked text={f.quotes[0]!.text} part="1 хувиар" className="bg-tertiary/20 text-ink" />»
+          «
+          <Marked text={quote} part="1 хувиар" className="bg-tertiary/20 text-ink" />»
         </Panel>
         <Panel
           step={2}
@@ -61,7 +62,7 @@ export function ClauseFix() {
           <Marked text={rule.text} part="0,5 хувиас хэтрэхгүй" className="bg-accent/30 text-ink" />
         </Panel>
         <Panel step={3} title="Ингэж засуулахыг санал болгоно" tone="border-ink bg-surface" foot={loss(lateFee(LEGAL_PERCENT), "text-ink")}>
-          <Marked text={f.suggestedText!} part="0,5 хувиар" className="bg-accent text-accent-ink" />
+          <Marked text={f.text!} part="0,5 хувийн" className="bg-accent text-accent-ink" />
         </Panel>
       </ol>
       <p className="mt-4 max-w-3xl text-[14px] leading-relaxed text-muted">

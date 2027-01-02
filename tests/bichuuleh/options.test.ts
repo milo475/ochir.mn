@@ -2,27 +2,22 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { TypePicker } from "@/components/bichuuleh/TypePicker";
-import { FREE_KINDS } from "@/lib/bichuuleh/free/kinds";
-import { CONTRACT_GROUPS, CONTRACT_OPTIONS, PAPER_OPTIONS, guessDoc } from "@/lib/bichuuleh/free/options";
-import { freeMatter, freeReviewTask, freeTask } from "@/lib/bichuuleh/free/prompts";
-import { draftInputZ } from "@/lib/bichuuleh/input";
-import { matches, nameError } from "@/lib/pick";
-import { CONTRACTS } from "@/lib/bichuuleh/registry";
+import { CATALOG, CONTRACT_GROUPS, CONTRACT_OPTIONS, LABELS, PAPER_OPTIONS, POPULAR, catalogHref, guessType, similar, typeLabel } from "@/lib/bichuuleh/catalog";
 import { startDraft, withDraftType, type WizardState } from "@/lib/bichuuleh/start";
+import { closedNote } from "@/lib/bichuuleh/text";
+import { DRAFT_TYPES } from "@/lib/bichuuleh/types";
+import { draftParam } from "@/lib/home/type-param";
+import { nameError } from "@/lib/pick";
 
-const find = (q: string) => [...CONTRACT_OPTIONS, ...PAPER_OPTIONS].filter((o) => matches(q, `${o.label} ${o.also ?? ""}`)).map((o) => o.label);
-const STORY = "Би машинаа хүнд сарын 800 000 төгрөгөөр 6 сарын хугацаатай түрээслүүлэх гэж байна. Түлшийг нь түрээслэгч хариуцна.";
-const parse = (name?: string) => draftInputZ.safeParse({ v: 1, type: "free", answers: { doc: "Гэрээ" }, name, situation: STORY });
+const find = (q: string) => similar(q).map((o) => o.label);
 
-describe("түгээмэл бичгийн жагсаалт", () => {
-  it("төрөл бүр нь байгаа төрөл, нэр давхардахгүй, нэрнээс нь таасантай таарна", () => {
-    const all = [...CONTRACT_OPTIONS, ...PAPER_OPTIONS];
-    expect(new Set(all.map((o) => o.label)).size).toBe(all.length);
-    for (const o of all) {
-      expect(FREE_KINDS.map((k) => k.label)).toContain(o.doc);
-      expect(guessDoc(o.label), o.label).toBe(o.doc);
-      expect(nameError(o.label)).toBeNull();
-    }
+describe("бичгийн жагсаалт", () => {
+  it("төрөл бүр жагсаалтад бий, нэр давхардахгүй", () => {
+    expect(new Set(CATALOG.map((o) => o.label)).size).toBe(CATALOG.length);
+    for (const o of CATALOG) expect(nameError(o.label)).toBeNull();
+    // «Өөр гэрээ», «Өөр бичиг» нь өөрөө бичсэн нэрээс, `free` нь хуучин
+    expect(DRAFT_TYPES.filter((t) => !CATALOG.some((o) => o.type === t))).toEqual(["general", "paper", "free"]);
+    for (const t of new Set(CATALOG.map((o) => o.type))) expect(CATALOG.map((o) => o.label)).toContain(typeLabel(t));
   });
 
   it.each([
@@ -33,7 +28,7 @@ describe("түгээмэл бичгийн жагсаалт", () => {
     ["газрын гэрээ", "Байр, газар худалдах гэрээ"],
     ["itgemjlel", "Итгэмжлэл"],
     ["batlan daalt", "Батлан даалтын гэрээ"],
-    ["хүүхэд асрагч", "Гэрийн үйлчлэгч, хүүхэд асрагчийн гэрээ"],
+    ["хүүхэд асрагч", LABELS.household.label],
     ["барилгын гэрээ", "Барилга, засварын гэрээ"],
     ["вэб сайт", "Веб, программ хийлгэх гэрээ"],
     ["франчайз", "Франчайзын гэрээ"],
@@ -44,65 +39,67 @@ describe("түгээмэл бичгийн жагсаалт", () => {
     expect(find("сансрын хөлөг")).toEqual([]);
     expect(find("  ")).toEqual([]);
   });
+
+  it("холбоос нь маягтыг тэр нэр, урьдчилсан хариулттай нь нээнэ", () => {
+    for (const o of CATALOG) {
+      const q = Object.fromEntries(new URL(catalogHref(o), "https://x.mn").searchParams);
+      expect(draftParam(q), o.label).toEqual({ type: o.type, ...(q.name ? { name: o.label } : {}), ...(q.name && o.answers ? { answers: o.answers } : {}) });
+    }
+  });
 });
 
 describe("өөрөө бичсэн нэрнээс төрлийг таах", () => {
   it.each([
-    ["Малчин хөлслөх гэрээ", "Гэрээ"],
-    ["malchin hulsluh geree", "Гэрээ"],
-    ["Гэрээ цуцлах шаардлага", "Шаардах бичиг"],
-    ["Нэхэмжлэлд өгөх хариу тайлбар", "Хариу тайлбар"],
-    ["Шаардах эрх шилжүүлэх гэрээ", "Гэрээ"],
-    ["Хариуцлагын гэрээ хийх", "Гэрээ"],
-    ["Барилгын хяналтын гэрээ", "Гэрээ"],
-    ["Нэхэмжлэлд хариу өгөх", "Хариу тайлбар"],
-    ["Хүүхдийн тэтгэлгийн нэхэмжлэл", "Шүүхэд өгөх нэхэмжлэл"],
-    ["Давж заалдах гомдол", "Шүүхийн шийдвэрт гаргах гомдол"],
-    ["Цагдаад өгөх гомдол", "Гомдол"],
-    ["Гэрээслэл", "Гэрээслэл"],
-    ["Чөлөө авах өргөдөл", "Өргөдөл, хүсэлт"],
-    ["Гэрээ дуусгавар болгох мэдэгдэл", "Бусад бичиг"],
-  ])("«%s» → %s", (name, doc) => expect(guessDoc(name)).toBe(doc));
-  it("тодорхойгүй бол таамаглахгүй", () => expect(guessDoc("Хөршийн маргаан")).toBeNull());
-});
-
-describe("бичгийн нэр", () => {
-  it("цэвэрлэж хадгална; байхгүй бол талбаргүй", () => {
-    expect(parse("  Машин   түрээслэх гэрээ ").data).toMatchObject({ name: "Машин түрээслэх гэрээ" });
-    expect(parse().data).not.toHaveProperty("name");
-  });
-  it("утас, регистр, хэт урт нэрийг авахгүй", () => {
-    for (const n of ["Гэрээ 99112233", "Гэрээ УБ90010112", "а".repeat(121)]) expect(parse(n).success, n).toBe(false);
-  });
-  it("AI-д хуулиа сонгоход, бичихэд, шалгахад очно", () => {
-    const input = parse("Машин түрээслэх гэрээ").data!;
-    const result = { doc: { title: "", subject: "", addressee: "", roles: { a: "", b: "" }, signers: [], sections: [], attachments: [] }, unused: [], questions: [], cautions: [], explanation: [] };
-    for (const s of [freeMatter(input), freeTask(input, "2027-01-05"), freeReviewTask(input, result as never, "2027-01-05")]) expect(s).toContain("Машин түрээслэх гэрээ");
-  });
+    ["Малчин хөлслөх гэрээ", "general"],
+    ["malchin hulsluh geree", "general"],
+    ["Гэрээ цуцлах шаардлага", "demand"],
+    ["Нэхэмжлэлд өгөх хариу тайлбар", "reply"],
+    ["Шаардах эрх шилжүүлэх гэрээ", "general"],
+    ["Хариуцлагын гэрээ хийх", "general"],
+    ["Барилгын хяналтын гэрээ", "general"],
+    ["Нэхэмжлэлд хариу өгөх", "reply"],
+    ["Хүүхдийн тэтгэлгийн нэхэмжлэл", "claim"],
+    ["Давж заалдах гомдол", "appeal"],
+    ["Цагдаад өгөх гомдол", "complaint"],
+    ["Гэрээслэл", "will"],
+    ["Чөлөө авах өргөдөл", "petition"],
+    ["Хөршийн маргаан", "general"],
+  ])("«%s» → %s", (name, type) => expect(guessType(name)).toBe(type));
 });
 
 describe("эхний алхам", () => {
-  const html = (free: boolean) => renderToStaticMarkup(createElement(TypePicker, { free, type: null, onPick: () => undefined }));
-  it("бэлэн загвар, бусад гэрээ, бичиг, өөрөө бичих талбар", () => {
-    for (const x of [...CONTRACTS, ...CONTRACT_OPTIONS, ...PAPER_OPTIONS]) expect(html(true)).toContain(x.label);
-    expect(html(true)).toContain('id="draft-name"');
+  const html = (o: Partial<Parameters<typeof TypePicker>[0]> = {}) => renderToStaticMarkup(createElement(TypePicker, { type: null, onPick: () => undefined, ...o }));
+  it("түгээмэл нь том товчоор, бүх гэрээ, бичиг, өөрөө бичих талбар", () => {
+    for (const x of [...POPULAR.map((t) => LABELS[t]), ...CONTRACT_OPTIONS, ...PAPER_OPTIONS]) expect(html()).toContain(x.label);
+    expect(html()).toContain('id="draft-name"');
   });
   it("бүлэг бүр хаалттай эхэлнэ; сонгосон гэрээний бүлэг нээлттэй", () => {
-    expect(html(true).match(/<details/g)).toHaveLength(CONTRACT_GROUPS.length);
-    expect(html(true)).not.toMatch(/<details[^>]* open/);
-    const back = renderToStaticMarkup(createElement(TypePicker, { free: true, type: "free", doc: "Гэрээ", name: "Эвлэрлийн гэрээ", onPick: () => undefined }));
-    expect(back.match(/<details[^>]* open/g)).toHaveLength(1);
+    expect(html().match(/<details/g)).toHaveLength(CONTRACT_GROUPS.length);
+    expect(html()).not.toMatch(/<details[^>]* open/);
+    expect(html({ type: "gift", name: "Бэлэглэх гэрээ" }).match(/<details[^>]* open/g)).toHaveLength(1);
   });
-  it("хуулийн сан дутуу бол зөвхөн бэлэн загвар", () => {
-    expect(html(false)).toContain(CONTRACTS[0]!.label);
-    expect(html(false)).not.toContain("draft-name");
-    expect(html(false)).not.toContain(CONTRACT_OPTIONS[0]!.label);
+  it("хууль нь өөрчлөгдсөн төрлийг сонгуулахгүй, хэзээ нээгдэхийг хэлнэ", () => {
+    const shut = html({ closed: [{ type: "loan", from: null }, { type: "marital", from: "2027-01-01" }] });
+    expect(shut).toContain(closedNote(null));
+    expect(shut).toContain(closedNote("2027-01-01"));
+    expect(closedNote("2027-01-01")).toContain("2027");
+    // Зээл — том товч, жагсаалтын мөр; гэр бүлийн гэрээ — мөр
+    expect(shut.match(/<button[^>]* disabled/g)).toHaveLength(3);
+    expect(html()).not.toMatch(/<button[^>]* disabled/);
   });
-  it("нүүрнээс «Өөр гэрээ, бичиг» дарсан хүн жагсаалтаас эхэлнэ; нэр нь төрөл сольж буцахад үлдэнэ", () => {
-    const base: WizardState = { type: null, answers: {}, situation: "" };
-    expect(startDraft({ draft: null, preset: "free", base })).toMatchObject({ step: 0, state: { type: "free" } });
-    const named: WizardState = { type: "free", answers: { doc: "Гэрээ" }, name: "Бэлэглэх гэрээ", situation: "" };
-    expect(withDraftType(withDraftType(named, "loan"), "free")).toEqual(named);
-    expect(withDraftType(named, "loan")).not.toHaveProperty("name");
+});
+
+describe("маягтын эхлэл", () => {
+  const base: WizardState = { type: null, answers: {}, situation: "" };
+  it("жагсаалтаас нэртэй нь сонгоход урьдчилсан хариулт бөглөгдөнө; хүн өөрчилснийг дарахгүй", () => {
+    const picked = withDraftType(base, { type: "sale", name: "Мал худалдах гэрээ", answers: { kind: "Мал" } });
+    expect(picked).toEqual({ type: "sale", name: "Мал худалдах гэрээ", answers: { kind: "Мал" }, situation: "" });
+    const said = { ...picked, answers: { ...picked.answers, price: "100000" } };
+    expect(withDraftType(withDraftType(said, { type: "loan" }), { type: "sale" })).toEqual(said);
+  });
+  it("хөтөчид үлдсэн хуучин «Өөр бичиг» ноорог шинэ төрөлд шилжинэ, бичсэн үг нь хэвээр", () => {
+    const state = { type: "free" as const, answers: { doc: "Гомдол" }, name: "Татварын акт", situation: "Би ийм зүйл болсон" };
+    expect(startDraft({ draft: { step: 3, state }, preset: null, base })).toEqual({ step: 1, restored: true, state: { type: "complaint", answers: {}, name: "Татварын акт", situation: "Би ийм зүйл болсон" } });
+    expect(startDraft({ draft: { step: 3, state }, preset: { type: "loan" }, base })).toMatchObject({ step: 1, state: { type: "loan", answers: {}, kept: { complaint: { situation: "Би ийм зүйл болсон" } } } });
   });
 });

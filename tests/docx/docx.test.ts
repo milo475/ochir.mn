@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { ContractDocument } from "@/components/bichuuleh/ContractDocument";
 import { LetterDocument } from "@/components/gomdol/LetterDocument";
-import { SAMPLE_V2_COURT, SAMPLE_V2_INPUT, SAMPLE_V2_ME, SAMPLE_V2_RESULT } from "@/components/gomdol/landing/sample-v2";
+import { SAMPLE_V2_COURT, SAMPLE_V2_INPUT, SAMPLE_V2_ME, SAMPLE_V2_RESULT } from "../gomdol/v2/sample-v2";
 import { ClaimDocument } from "@/components/gomdol/v2/ClaimDocument";
 import { PdfButtons } from "@/components/PdfButtons";
 import { docxName, documentXml, makeDocx } from "@/lib/docx/make";
@@ -18,7 +18,7 @@ const when = new Date("2026-12-25T04:00:00Z");
 const letter = demandLetter(SAMPLE_V2_RESULT, SAMPLE_V2_ME, when);
 const claim = claimModel(SAMPLE_V2_RESULT, SAMPLE_V2_INPUT, SAMPLE_V2_ME, when, SAMPLE_V2_COURT);
 const blank = { name: "", rd: "", address: "", phone: "" };
-const contract = buildContract(make(FULL_ANSWERS), [], { place: "", date: "2027-01-09", a: blank, b: blank, extra: {} });
+const contract = buildContract(make(FULL_ANSWERS), null, { place: "", date: "2027-01-09", a: blank, b: blank, extra: {} });
 
 const plain = (xml: string) =>
   xml

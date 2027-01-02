@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 export async function POST(req: Request, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const d = getGomdolDeps();
-  if (!d.configured) return json({ error: CLOSED }, 503);
+  if (!d.aiReady) return json({ error: CLOSED }, 503);
   let form: FormData;
   try {
     form = await req.formData();

@@ -1,28 +1,32 @@
 "use client";
 
-import { CardGrid, OptionPicker, type PickCard } from "@/components/pick/OptionPicker";
-import { CONTRACT_GROUPS, PAPER_OPTIONS, guessDoc, type FreeOption } from "@/lib/bichuuleh/free/options";
-import { CONTRACTS } from "@/lib/bichuuleh/registry";
+import { OptionPicker, type PickCard } from "@/components/pick/OptionPicker";
+import { CONTRACT_GROUPS, LABELS, PAPER_OPTIONS, POPULAR, guessType, similar, typeLabel, type CatalogItem } from "@/lib/bichuuleh/catalog";
+import type { Preset } from "@/lib/bichuuleh/start";
+import { closedNote } from "@/lib/bichuuleh/text";
 import type { DraftType } from "@/lib/bichuuleh/types";
+import { loose } from "@/lib/pick";
 
-/** `doc` — «Өөр гэрээ, бичиг»-ийн төрөл; null бол дараагийн алхамд асууна */
-export interface Picked {
+/** Одоо захиалж болохгүй төрөл. `from` — үндэслэл болсон хууль нь мөрдөж эхлэх өдөр; null бол хуулийн өөрчлөлтийг шалгаж байгаа */
+export interface Closed {
   type: DraftType;
-  doc?: string | null;
-  name?: string;
+  /** Зөвхөн энэ маргаан нь зогссон (`about` асуултын хариулт) */
+  about?: string;
+  from: string | null;
 }
 
-const CARDS: PickCard[] = CONTRACTS.map((c) => ({ key: c.type, label: c.label, hint: c.hint }));
-/** Төрлийн нэртэй ижил сонголтод («Итгэмжлэл») тусдаа нэр хэрэггүй */
-const nameOf = (o: FreeOption) => (o.label === o.doc ? "" : o.label);
+/** Төрлийнхөө нэртэй ижил сонголтод тусдаа нэр хэрэггүй */
+const preset = (o: CatalogItem): Preset => ({ type: o.type, ...(o.label === typeLabel(o.type) ? {} : { name: o.label }), ...(o.answers ? { answers: o.answers } : {}) });
 
-/**
- * Ямар бичиг хэрэгтэй вэ: хайх буюу өөрөө бичих талбар, бэлэн загварууд, бусад түгээмэл бичиг.
- * `free` false (хуулийн сан дутуу) үед зөвхөн бэлэн загварууд.
- */
-export function TypePicker({ free, type, doc, name, onPick }: { free: boolean; type: DraftType | null; doc?: string; name?: string; onPick: (p: Picked) => void }) {
-  const onCard = (key: string) => onPick({ type: key as DraftType });
-  if (!free) return <CardGrid cards={CARDS} chosen={type} onCard={onCard} />;
+/** Ямар бичиг хэрэгтэй вэ: хайх буюу өөрөө бичих талбар, түгээмэл гэрээ, сэдвээр бүлэглэсэн бүх гэрээ, бичиг */
+export function TypePicker({ type, name, closed = [], onPick }: { type: DraftType | null; name?: string; closed?: readonly Closed[]; onPick: (p: Preset) => void }) {
+  const off = new Map(closed.filter((c) => !c.about).map((c) => [c.type, closedNote(c.from)]));
+  const shut = <T extends CatalogItem>(o: T): T => (off.has(o.type) ? { ...o, off: off.get(o.type) } : o);
+  const cards: PickCard[] = POPULAR.map((t) => ({ key: t, ...LABELS[t], off: off.get(t) }));
+  const own = (said: string) => {
+    const same = similar(said).find((o) => loose(o.label) === loose(said));
+    onPick(same ? preset(same) : { type: guessType(said), name: said });
+  };
   return (
     <OptionPicker
       id="draft-name"
@@ -30,18 +34,18 @@ export function TypePicker({ free, type, doc, name, onPick }: { free: boolean; t
       placeholder="Жишээ: малчин хөлслөх гэрээ"
       action="Бичүүлэх"
       ask="Ямар гэрээ, бичиг хэрэгтэйгээ бичээрэй."
-      hitsNote="Аль нь ч биш бол дээрх «Бичүүлэх» товчийг дараарай. Таны бичсэнээр бэлдэнэ."
+      hitsNote="Аль нь ч биш бол дээрх «Бичүүлэх» товчийг дараад нөхцөлөө өөрийн үгээр бичээрэй."
       noneNote="Жагсаалтад ийм бичиг алга. Зүгээр ээ, «Бичүүлэх» товчийг дараад юу тохирсон, юу хэрэгтэйгээ өөрийн үгээр бичээрэй."
-      cards={CARDS}
-      cardsTitle="Бэлэн загвартай"
-      groups={CONTRACT_GROUPS}
-      groupsTitle="Бусад гэрээ, сэдвээр"
-      extra={{ title: "Нэхэмжлэл, гомдол, бусад бичиг", options: PAPER_OPTIONS }}
-      chosenCard={type}
-      chosen={(o) => type === "free" && doc === o.doc && (name ?? "") === nameOf(o)}
-      onCard={onCard}
-      onOption={(o) => onPick({ type: "free", doc: o.doc, name: nameOf(o) })}
-      onOwn={(said) => onPick({ type: "free", doc: guessDoc(said), name: said })}
+      cards={cards}
+      cardsTitle="Хамгийн их хэрэглэдэг"
+      groups={CONTRACT_GROUPS.map((g) => ({ title: g.title, options: g.options.map(shut) }))}
+      groupsTitle="Бүх гэрээ, сэдвээр"
+      extra={{ title: "Нэхэмжлэл, гомдол, бусад бичиг", options: PAPER_OPTIONS.map(shut) }}
+      chosenCard={name ? null : type}
+      chosen={(o) => type === o.type && (name ?? typeLabel(o.type)) === o.label}
+      onCard={(key) => onPick({ type: key as DraftType })}
+      onOption={(o) => onPick(preset(o))}
+      onOwn={own}
     />
   );
 }

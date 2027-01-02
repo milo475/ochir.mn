@@ -1,4 +1,4 @@
-import { headingOf, type ContractModel } from "@/lib/bichuuleh/build";
+import { headingOf, type ContractModel } from "@/lib/bichuuleh/compose";
 import type { LetterModel } from "@/lib/gomdol/letter";
 import type { ClaimModel } from "@/lib/gomdol/v2/docs";
 
@@ -47,8 +47,16 @@ export interface PdfDoc {
 }
 
 /** Файлын нэр: бичгийн төрөл, огноо. Нэр, хаяг орохгүй. Латин үсэг — аль ч төхөөрөмж, апп дээр эвдрэхгүй */
-const FILE_NAME: Record<string, string> = { ШААРДЛАГА: "Shaardlaga", ГОМДОЛ: "Gomdol", НЭХЭМЖЛЭЛ: "Nehemjlel", ӨРГӨДӨЛ: "Urgudul", САНАЛ: "Sanal", "ЗЭЭЛИЙН ГЭРЭЭ": "Zeeliin-geree", "ОРОН СУУЦ ХӨЛСЛӨХ ГЭРЭЭ": "Suuts-hulsluh-geree", "АВТОМАШИН ХУДАЛДАХ-ХУДАЛДАН АВАХ ГЭРЭЭ": "Mashin-hudaldah-geree", "АЖИЛ ГҮЙЦЭТГЭХ ГЭРЭЭ": "Ajil-guitsetgeh-geree" };
-const fileName = (title: string, date: string) => `${FILE_NAME[title] ?? "Bichig"}-${date.replace(/\./g, "-")}.pdf`;
+const LATIN: Record<string, string> = { а: "a", б: "b", в: "v", г: "g", д: "d", е: "ye", ё: "yo", ж: "j", з: "z", и: "i", й: "i", к: "k", л: "l", м: "m", н: "n", о: "o", ө: "u", п: "p", р: "r", с: "s", т: "t", у: "u", ү: "u", ф: "f", х: "h", ц: "ts", ч: "ch", ш: "sh", щ: "sh", ы: "i", э: "e", ю: "yu", я: "ya" };
+/** «ЗЭЭЛИЙН ГЭРЭЭ» → «Zeeliin-geree»: хэвлэх газар, утсанд кирилл нэр эвдэрдэг */
+const latin = (title: string): string => {
+  const s = [...title.toLocaleLowerCase("mn")].map((c) => LATIN[c] ?? (/[a-z0-9]/.test(c) ? c : /\p{L}/u.test(c) ? "" : " ")).join("");
+  const words = s.trim().split(/\s+/).filter(Boolean);
+  let out = words.shift() ?? "";
+  for (const w of words) if (out.length + w.length < 60) out += `-${w}`;
+  return out ? out[0]!.toUpperCase() + out.slice(1) : "Bichig";
+};
+const fileName = (title: string, date: string) => `${latin(title)}-${date.replace(/\./g, "-")}.pdf`;
 
 const list = (items: string[], left: number, align: "left" | "justify"): PdfBlock[] =>
   items.map((text, i) => ({ kind: "text", text, marker: `${i + 1}.`, left, align, before: i ? 0 : 0.2 }));

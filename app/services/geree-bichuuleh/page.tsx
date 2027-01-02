@@ -6,12 +6,14 @@ import { Breadcrumb } from "@/components/Breadcrumb";
 import { ServiceFaq } from "@/components/ServiceFaq";
 import { TalkEnd } from "@/components/TalkEnd";
 import { ContractDocument } from "@/components/bichuuleh/ContractDocument";
-import { SAMPLE_CLAUSES, SAMPLE_DETAILS, SAMPLE_INPUT } from "@/components/bichuuleh/landing/sample";
+import { SAMPLE_DETAILS, SAMPLE_INPUT } from "@/components/bichuuleh/landing/sample";
 import { TypeIcon } from "@/components/home/TypeIcon";
 import { tg } from "@/data/prices";
+// Бүх төрлийн тодорхойлолтыг бүртгэнэ (серверт): buildContract үүнгүйгээр төрлөө олохгүй
+import "@/lib/bichuuleh/registry";
 import { buildContract, contractNotes } from "@/lib/bichuuleh/build";
 import { draftConfig } from "@/lib/bichuuleh/config";
-import { ALL_TYPES } from "@/lib/bichuuleh/registry";
+import { CATALOG, CONTRACT_GROUPS, LABELS, PAPER_GROUPS, POPULAR, catalogHref } from "@/lib/bichuuleh/catalog";
 
 const title = "Гэрээ бичүүлэх";
 const description =
@@ -38,24 +40,24 @@ const STEPS = [
 
 const TRUST = [
   {
-    t: "Бэлэн загварын үндсэн заалтыг AI бичдэггүй",
-    d: "Зээл, байр, машин, ажлын гэрээний дүн, хугацаа, төлбөр, алдангийн заалтыг бид урьдчилан бичиж, Иргэний хуультай тулгасан. Таны хариултаас хамаарч аль нь орохыг програм сонгоно.",
+    t: "Гэрээг AI бичдэггүй",
+    d: "Заалт бүрийг бид урьдчилан бичиж, хуулийн албан ёсны тексттэй тулгасан. Таны хариултаас хамаарч аль заалт орохыг програм сонгож, дүн, хугацааг тань оруулна.",
   },
   {
-    t: "AI таны нэмж хэлснийг найруулна",
-    d: "Өөрийн үгээр бичсэн тохиролцоог тань гэрээний хэлээр найруулна. Таны хэлээгүй тоо орсон заалтыг програм хасаж, хоёр дахь AI дахин шалгана.",
+    t: "Ижил хариултад ижил гэрээ",
+    d: "AI оролцдоггүй тул зохиомол заалт, тоо орохгүй. Ижил хариулт өгвөл үргэлж ижил гэрээ гарна. Шөнө ч, амралтын өдөр ч шууд гарна.",
   },
   {
-    t: "Бусад бичгийг мөрдөгдөж байгаа хуулиар бичнэ",
-    d: "Бусад гэрээ, бичгийг AI бичнэ. Догол мөр бүр таны хэлсэн үг эсвэл хуулийн заалтад тулгуурлана. Ишилсэн заалтыг legalinfo.mn-ийн албан тексттэй програм тулгаж, хоёр дахь AI утгыг нь шалгана. Батлагдаагүйг нь бичигт оруулахгүй.",
+    t: "Хууль өөрчлөгдвөл өөрөө хаагдана",
+    d: "Заалтын тулгуурласан хуулийн үг өөрчлөгдвөл тэр төрлийн бичиг дахин шалгагдах хүртэл хаагдана. Хуучирсан хуулиар бичиг гаргахгүй.",
   },
   {
-    t: "Ороогүй зүйлийг тань хэлнэ",
-    d: "Таны хүссэнээс гэрээнд ороогүй нь байвал шалтгаантай нь тусад нь жагсаана. Хоёулаа ярилцаж тодруулах зүйл байвал түүнийг ч бичнэ.",
+    t: "Өөрийн тохиролцоо таны үгээр орно",
+    d: "Жагсаалтад байхгүй тохиролцоогоо өөрийн үгээр бичвэл гэрээнд таны бичсэнээр орно. Түүнийг хэн ч найруулахгүй, хуультай тулгахгүй тул төлөхөөсөө өмнө яаж орсныг нь харж шалгаарай.",
   },
   {
     t: "Нэр, хаяг, данс тань бидэнд ирэхгүй",
-    d: "Нэр, регистр, хаяг, утас, данс, машины улсын дугаарыг гэрээ гарсны дараа зөвхөн өөрийн утас, компьютер дээр бөглөнө. Эдгээр нь бидэнд ч, AI-д ч очихгүй. Харин өөрийн үгээр бичсэн тохиролцоо AI-д очдог тул тэнд нэр, хаяг, дансаа бичихгүй байхыг хүсье.",
+    d: "Нэр, регистр, хаяг, утас, данс, машины улсын дугаарыг гэрээ гарсны дараа зөвхөн өөрийн утас, компьютер дээр бөглөнө. Эдгээр нь манай серверт ирэхгүй.",
   },
 ];
 
@@ -73,7 +75,7 @@ const H2 = "text-[28px] font-bold leading-tight tracking-tight sm:text-4xl";
 export default function DraftServicePage() {
   const { enabled, priceMnt } = draftConfig();
   if (!enabled) notFound();
-  const sample = buildContract(SAMPLE_INPUT, SAMPLE_CLAUSES, SAMPLE_DETAILS);
+  const sample = buildContract(SAMPLE_INPUT, null, SAMPLE_DETAILS);
   const notes = contractNotes(SAMPLE_INPUT);
   return (
     <>
@@ -95,7 +97,7 @@ export default function DraftServicePage() {
                   Жишээ гэрээ
                 </a>
               </div>
-              <p className="mt-4 text-[14px] text-muted">Програм, AI-ийн бэлдсэн загвар, хуулийн зөвлөгөө биш. Бүртгэл хэрэггүй.</p>
+              <p className="mt-4 text-[14px] text-muted">Программын бүрдүүлсэн загвар, хуулийн зөвлөгөө биш. Бүртгэл хэрэггүй.</p>
             </div>
             <div className="relative max-h-[460px] overflow-hidden" aria-hidden="true" inert>
               <div className="mx-auto max-w-[520px] rotate-[-1deg]">
@@ -111,21 +113,38 @@ export default function DraftServicePage() {
         <h2 id="types-h" className={H2}>
           Ямар гэрээ, бичиг хэрэгтэй вэ?
         </h2>
-        <ul className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          {ALL_TYPES.map((c) => (
-            <li key={c.type}>
-              <Link href={`/geree-bichuuleh?type=${c.type}`} className="card card-hover flex h-full items-start gap-3 p-4 lg:flex-col">
+        <p className="mt-3 max-w-2xl text-[16px] leading-relaxed text-muted">{CATALOG.length} төрлийн бэлэн загвартай. Жагсаалтад байхгүй бол өөрийнхөө нөхцөлөөр бичүүлж болно.</p>
+        <ul className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {POPULAR.map((t) => (
+            <li key={t}>
+              <Link href={`/geree-bichuuleh?type=${t}`} className="card card-hover flex h-full items-start gap-3 p-4">
                 <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent-soft text-accent-strong">
-                  <TypeIcon type={c.type} className="h-[22px] w-[22px]" />
+                  <TypeIcon type={t} className="h-[22px] w-[22px]" />
                 </span>
                 <span>
-                  <span className="block font-bold text-ink">{c.label}</span>
-                  <span className="mt-1 block text-[14px] leading-relaxed text-muted">{c.hint}</span>
+                  <span className="block font-bold text-ink">{LABELS[t].label}</span>
+                  <span className="mt-1 block text-[14px] leading-relaxed text-muted">{LABELS[t].hint}</span>
                 </span>
               </Link>
             </li>
           ))}
         </ul>
+        <div className="mt-8 grid gap-x-10 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
+          {[...CONTRACT_GROUPS, ...PAPER_GROUPS].map((g) => (
+            <div key={g.title}>
+              <h3 className="border-b border-line pb-2 text-[16px] font-bold">{g.title}</h3>
+              <ul className="mt-1">
+                {g.options.map((o) => (
+                  <li key={o.label}>
+                    <Link href={catalogHref(o)} className="flex min-h-[44px] items-center text-[15px] leading-snug text-text hover:text-ink hover:underline hover:underline-offset-4">
+                      {o.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
       </section>
 
       <section aria-labelledby="steps-h" className="container-page mt-16 sm:mt-24">
@@ -187,7 +206,7 @@ export default function DraftServicePage() {
             <p className="mt-2 text-5xl font-bold tracking-tight text-ink">{tg(priceMnt)}</p>
             <ul className="mt-6 space-y-2.5 text-[15px] leading-snug">
               <li>Бэлэн загварын дүн, хугацаа, сонголтоо 30 хоногийн турш үнэгүй засаж болно</li>
-              <li>Нэмэлт тохиролцоо, бичгээ AI-аар нэг удаа үнэгүй дахин бичүүлж болно</li>
+              <li>Өөрийн үгээр нэмсэн тохиролцоогоо ч мөн адил засаж болно</li>
               <li>Гэрээ гарахгүй бол бидэнд хэлээрэй, төлбөрийг тань буцаана. Бэлэн болсон гэрээний төлбөрийг буцаадаггүй</li>
               <li>Гэрээ 30 хоног нээлттэй, PDF болгож хадгална</li>
               <li>Бүртгэл хэрэггүй, нууц линкээр нээгдэнэ</li>
@@ -210,8 +229,7 @@ export default function DraftServicePage() {
             </ul>
             <h2 className="mt-10 text-xl font-bold">Таны мэдээлэл</h2>
             <p className="mt-3 text-[15px] leading-relaxed text-text">
-              Хариулт, гэрээний нөхцөл манай серверт хадгалагдаж, 30 хоногийн дараа өөрөө устна. Хүссэн үедээ «Одоо устгах» дарж болно.{keepNote()} AI боловсруулалтыг Anthropic
-              (Claude) хийдэг; тэд API-аар ирсэн мэдээллийг загвар сургахад ашигладаггүй.{" "}
+              Хариулт, гэрээний нөхцөл манай серверт хадгалагдаж, 30 хоногийн дараа өөрөө устна. Хүссэн үедээ «Одоо устгах» дарж болно.{keepNote()} Гэрээг бүрдүүлэхэд AI оролцдоггүй тул таны хариулт гадагш илгээгдэхгүй.{" "}
               <Link href="/privacy#geree-bichuuleh" className="link">
                 Нууцлал
               </Link>

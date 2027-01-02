@@ -3,11 +3,12 @@ import { buildContract, context, contractNotes, contractText, hasBlanks } from "
 import { payLater } from "@/lib/bichuuleh/contracts/vehicle";
 import { firstRent, nextPayDay } from "@/lib/bichuuleh/contracts/rental";
 import { draftInputError, visibleDraftQuestions } from "@/lib/bichuuleh/input";
-import { draftTask, reviewTask } from "@/lib/bichuuleh/prompts";
-import { CONTRACTS, contractDef } from "@/lib/bichuuleh/registry";
-import type { DraftType } from "@/lib/bichuuleh/types";
+import { contractDef } from "@/lib/bichuuleh/registry";
+import { stopsOf } from "@/lib/bichuuleh/types";
+import { refsOf } from "@/lib/laws/cited";
 import { RENTAL_ANSWERS, SAMPLES, VEHICLE_ANSWERS, WORK_ANSWERS, make, parse } from "./fixtures";
 
+type DraftType = keyof typeof SAMPLES;
 const NEW: DraftType[] = ["rental", "vehicle", "work"];
 const BLANK = "Хоосон үлдээх";
 const plain = (s: string) => s.replace(/\u00a0/g, " ");
@@ -24,13 +25,12 @@ const error = (t: DraftType, a: Record<string, string>) => {
 describe("бүх төрлийн гэрээ", () => {
   it.each(NEW)("%s: бүх хослолд текст эвдрэхгүй, хавсралт, эшлэл, анхааруулга таарна", (type) => {
     const def = contractDef(type);
-    const allowed = new Set([...def.articles, "IH-42"]);
     const seen = new Set<string>();
     let n = 0;
     const walk = (a: Record<string, string>) => {
       const q = visibleDraftQuestions(type, a).find((x) => a[x.id] === undefined);
       if (q) {
-        const values = q.options ? q.options.filter((o) => o !== q.stop?.is) : q.id === "months" ? ["12", "2"] : [SAMPLES[type][q.id] ?? (q.kind === "money" ? "1000000" : q.kind === "date" ? "2027-03-10" : String(q.min)), ...(q.blankAllowed && !["end", "handover"].includes(q.id) ? [BLANK] : [])];
+        const values = q.options ? q.options.filter((o) => !stopsOf(q).some((s) => s.is === o)) : q.id === "months" ? ["12", "2"] : [(SAMPLES[type] as Record<string, string>)[q.id] ?? (q.kind === "money" ? "1000000" : q.kind === "date" ? "2027-03-10" : String(q.min)), ...(q.blankAllowed && !["end", "handover"].includes(q.id) ? [BLANK] : [])];
         return values.forEach((v) => walk({ ...a, [q.id]: v }));
       }
       n += 1;
@@ -48,7 +48,6 @@ describe("бүх төрлийн гэрээ", () => {
       for (const c of clauses) for (const l of c.law) seen.add(l);
       for (const x of notes.cautions) {
         if (!x.law) continue;
-        expect(def.noteLaws).toContain(x.law);
         seen.add(x.law);
       }
       for (const x of all.matchAll(/Хавсралт (\d)/g)) expect(Number(x[1])).toBeLessThanOrEqual(m.attachments.length);
@@ -56,27 +55,13 @@ describe("бүх төрлийн гэрээ", () => {
     };
     walk({});
     expect(n).toBeGreaterThan(200);
-    for (const l of seen) expect(allowed).toContain(`IH-${l.split(".")[0]}`);
-    // Анхааруулгад гарахгүй эшлэл жагсаалтад үлдэхгүй
-    for (const l of def.noteLaws) expect(seen).toContain(l);
+    // Эшлэл бүр албан эх бичвэртэй нь тулгагдсан, хэрэглээгүй нь жагсаалтад үлдэхгүй
+    expect([...seen].sort()).toEqual([...refsOf(`draft:${type}`)!].sort());
   }, 60_000);
-
-  it("AI-д тухайн гэрээний код бичдэг зүйлсийг хэлнэ; нэр төрлүүд давхцахгүй", () => {
-    expect(new Set(CONTRACTS.map((d) => d.title)).size).toBe(CONTRACTS.length);
-    for (const d of CONTRACTS) {
-      const i = make(SAMPLES[d.type], "Нэг зүйл тохирсон.", d.type);
-      expect(draftTask(i, "2027-01-01")).toContain(`<coded>\n${d.coded}`);
-      expect(reviewTask(i, { clauses: [], unused: [], questions: [], cautions: [], explanation: [] })).toContain(`<coded>\n${d.coded}`);
-    }
-  });
-
-  it("зогсоох хариултад шалтгаан, дараагийн алхам бий", () => {
-    for (const d of CONTRACTS) for (const q of d.questions) if (q.stop) expect(error(d.type, { ...SAMPLES[d.type], [q.id]: q.stop.is })).toContain(q.stop.message);
-  });
 
   it("хувийн мэдээлэл зөвхөн гэрээнд, жагсаалт мөр мөрөөр", () => {
     const extra = { address: "Баянзүрх", jobs: "Хана будах\n\n Шал наах ", name: "Засвар", stage: "Шал", contractorAccount: "Хаан 1" };
-    const m = buildContract(make(WORK_ANSWERS, "", "work"), [], { place: "Х", date: "2027-01-01", a: { name: "А", rd: "1", address: "x", phone: "1" }, b: { name: "Б", rd: "2", address: "y", phone: "2" }, extra });
+    const m = buildContract(make(WORK_ANSWERS, "", "work"), null, { place: "Х", date: "2027-01-01", a: { name: "А", rd: "1", address: "x", phone: "1" }, b: { name: "Б", rd: "2", address: "y", phone: "2" }, extra });
     expect(m.attachments[0]!.items).toEqual(["Хана будах", "Шал наах"]);
     expect(hasBlanks(m)).toBe(false);
   });

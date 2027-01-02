@@ -1,15 +1,14 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { ProblemPicker } from "@/components/gomdol/v2/ProblemPicker";
-import { FREE_KINDS } from "@/lib/bichuuleh/free/kinds";
+import { ProblemPicker } from "@/components/gomdol/ProblemPicker";
+import { isPaper } from "@/lib/bichuuleh/catalog";
+import { contractDef } from "@/lib/bichuuleh/registry";
 import { startDraft, type WizardState } from "@/lib/bichuuleh/start";
-import { DOOR_TYPES, DOORS } from "@/lib/gomdol/types";
+import { DOORS } from "@/lib/gomdol/types";
 import { allowedNumbers, complaintInputV2Z, inputErrorV2 } from "@/lib/gomdol/v2/input";
-import { PAPER_PROBLEMS, PROBLEM_OPTIONS, complaintLabel, paperFor, paperHref, problemGroups, problemTypeOf } from "@/lib/gomdol/v2/options";
-import { writeTaskV2 } from "@/lib/gomdol/v2/prompts";
-import { withType } from "@/lib/gomdol/v2/start";
-import { freeParam } from "@/lib/home/type-param";
+import { PAPER_PROBLEMS, PROBLEM_OPTIONS, complaintLabel, paperFor, paperHref, problemTypeOf } from "@/lib/gomdol/v2/options";
+import { draftParam } from "@/lib/home/type-param";
 import { matches, nameError } from "@/lib/pick";
 
 const raw = {
@@ -22,16 +21,12 @@ const raw = {
 };
 
 describe("гомдол: бүрэн жагсаалт", () => {
-  it("нэр давхардахгүй; хоёр хаалганд хоёуланд нь зөвхөн тэнд байгаа төрөл", () => {
+  it("нэр давхардахгүй; жагсаалтын нэр бүр өөрийн төрөлтэй", () => {
     const all = [...PROBLEM_OPTIONS, ...PAPER_PROBLEMS].map((o) => o.label);
     expect(new Set(all).size).toBe(all.length);
     for (const l of all) expect(nameError(l)).toBeNull();
-    for (const door of DOORS)
-      for (const o of problemGroups(door).flatMap((g) => g.options)) {
-        expect(DOOR_TYPES[door]).toContain(o.type);
-        expect(problemTypeOf(o.label, door), o.label).toBe(o.type);
-      }
-    expect(problemTypeOf("Тэмээ алдсан", "none")).toBe("other");
+    for (const o of PROBLEM_OPTIONS) expect(problemTypeOf(` ${o.label.toUpperCase()} `), o.label).toBe(o.type);
+    expect(problemTypeOf("Тэмээ алдсан")).toBe("other");
   });
   it.each([
     ["dalai ailaas us", null],
@@ -46,52 +41,62 @@ describe("гомдол: бүрэн жагсаалт", () => {
     else expect(hits).toEqual([]);
   });
   it("эхний алхамд бүгд, өөрөө бичих талбар; өөр бичгийн холбоос зөвхөн тэр хэсэг нээлттэй үед", () => {
-    const html = (papers: boolean) => renderToStaticMarkup(createElement(ProblemPicker, { door: "signed", type: null, papers, onPick: () => undefined }));
-    for (const o of PROBLEM_OPTIONS) expect(html(true)).toContain(o.label);
-    expect(html(true)).toContain('id="problem-name"');
-    for (const o of PAPER_PROBLEMS) {
-      expect(html(true)).toContain(o.label);
-      expect(html(false)).not.toContain(o.label);
+    for (const door of DOORS) {
+      const html = (papers: boolean) => renderToStaticMarkup(createElement(ProblemPicker, { door, card: null, papers, onCard: () => undefined, onName: () => undefined }));
+      for (const o of PROBLEM_OPTIONS) expect(html(true)).toContain(o.label);
+      expect(html(true)).toContain('id="problem-name"');
+      for (const o of PAPER_PROBLEMS) {
+        expect(html(true)).toContain(o.label);
+        expect(html(false)).not.toContain(o.label);
+      }
     }
+  });
+  it("хууль нь өөрчлөгдсөн асуудлыг сонгуулахгүй, шалтгааныг нь хэлнэ", () => {
+    const off = (label: string) => (label === "Цалингаа аваагүй" ? "Хуулийг шалгаж байна" : undefined);
+    const html = renderToStaticMarkup(createElement(ProblemPicker, { door: "none", card: null, papers: false, off, onCard: () => undefined, onName: () => undefined }));
+    expect(html).toContain("Хуулийг шалгаж байна");
+    expect(html.match(/<button[^>]* disabled/g)).toHaveLength(1);
   });
 });
 
 describe("өөр бичиг хэрэгтэй асуудал", () => {
   it.each([
-    ["Утсаа хулгайд алдсан", "Гомдол"],
-    ["tsagdaad gomdol", "Гомдол"],
-    ["Татварын торгууль", "Гомдол"],
-    ["Нөхрөөсөө салах", "Шүүхэд өгөх нэхэмжлэл"],
-    ["Хүүхдийн тэтгэлэг", "Шүүхэд өгөх нэхэмжлэл"],
-    ["Шүүхийн шийдвэрийг зөвшөөрөхгүй", "Шүүхийн шийдвэрт гаргах гомдол"],
-  ])("«%s» → %s", (said, doc) => expect(paperFor(said)?.doc).toBe(doc));
+    ["Утсаа хулгайд алдсан", "complaint"],
+    ["tsagdaad gomdol", "complaint"],
+    ["Татварын торгууль", "complaint"],
+    ["Нөхрөөсөө салах", "claim"],
+    ["Хүүхдийн тэтгэлэг", "claim"],
+    ["Шүүхийн шийдвэрийг зөвшөөрөхгүй", "appeal"],
+  ])("«%s» → %s", (said, paper) => expect(paperFor(said)?.paper).toBe(paper));
   it("жагсаалтын иргэний маргааныг өөр тийш явуулахгүй", () => {
     for (const o of PROBLEM_OPTIONS) expect(paperFor(o.label), o.label).toBeNull();
     for (const said of ["Ямаа алдсан", "Өвлийн гутал эвдэрсэн", "Өвөөгийн машин мөргүүлсэн"]) expect(paperFor(said), said).toBeNull();
   });
   it("холбоос нь бичгийн маягтыг төрөл, нэртэй нь нээнэ", () => {
     for (const x of PAPER_PROBLEMS) {
-      expect(FREE_KINDS.map((k) => k.label)).toContain(x.doc);
+      expect(isPaper(x.paper), x.label).toBe(true);
       const q = new URL(paperHref(x, x.label), "https://x.mn").searchParams;
-      expect(q.get("type")).toBe("free");
-      expect(freeParam({ doc: q.get("doc"), name: q.get("name") })).toEqual({ doc: x.doc, name: x.label });
+      expect(draftParam({ type: q.get("type"), name: q.get("name") })).toEqual({ type: x.paper, name: x.label, ...(x.answers ? { answers: x.answers } : {}) });
+      // Урьдчилсан хариулт нь тэр бичигт байгаа сонголт
+      for (const [id, v] of Object.entries(x.answers ?? {})) expect(contractDef(x.paper)?.questions.find((k) => k.id === id)?.options, `${x.label}: ${id}`).toContain(v);
     }
-    expect(freeParam({ doc: "Зохиомол", name: "x" })).toBeNull();
-    expect(freeParam({ doc: "Гомдол", name: "Утас 99112233" })).toEqual({ doc: "Гомдол", name: "" });
+    // Хуучин холбоос, утастай нэр
+    expect(draftParam({ type: "free", doc: "Гомдол", name: "Татварын акт" })).toEqual({ type: "complaint", name: "Татварын акт" });
+    expect(draftParam({ type: "free" })).toBeNull();
+    expect(draftParam({ type: "complaint", name: "Утас 99112233" })).toEqual({ type: "complaint" });
     const base: WizardState = { type: null, answers: {}, situation: "" };
-    const paper = { doc: "Гомдол", name: "Татварын акт" };
-    expect(startDraft({ draft: null, preset: "free", base, paper })).toEqual({ step: 2, restored: false, state: { type: "free", answers: { doc: "Гомдол" }, name: "Татварын акт", situation: "" } });
+    const preset = { type: "complaint" as const, name: "Татварын акт" };
+    expect(startDraft({ draft: null, preset, base })).toEqual({ step: 1, restored: false, state: { type: "complaint", answers: {}, name: "Татварын акт", situation: "" } });
     // Өмнө ярьсан зүйлийг нь хаяхгүй
-    const draft = { step: 3, state: { type: "free" as const, answers: { doc: "Гэрээ" }, name: "Түрээс", situation: "Би ийм зүйл болсон" } };
-    expect(startDraft({ draft, preset: "free", base, paper })).toMatchObject({ step: 2, restored: true, state: { answers: { doc: "Гомдол" }, situation: "Би ийм зүйл болсон" } });
+    const draft = { step: 3, state: { type: "complaint" as const, answers: {}, name: "Торгууль", situation: "Би ийм зүйл болсон" } };
+    expect(startDraft({ draft, preset, base })).toMatchObject({ step: 3, restored: true, state: { name: "Татварын акт", situation: "Би ийм зүйл болсон" } });
   });
 });
 
 describe("асуудлын нэр", () => {
-  it("хадгалагдаж, AI, хуудсанд очно; байхгүй бол талбаргүй", () => {
+  it("хадгалагдаж, хуудсанд очно; байхгүй бол талбаргүй", () => {
     const i = complaintInputV2Z.parse({ ...raw, name: "  Дээд айлаас   ус алдсан 2 удаа " });
     expect(i.name).toBe("Дээд айлаас ус алдсан 2 удаа");
-    expect(writeTaskV2(i, "2026-12-30")).toContain("«Дээд айлаас ус алдсан 2 удаа»");
     expect(allowedNumbers(i).has("2")).toBe(true);
     expect(complaintLabel("other", i)).toBe("Дээд айлаас ус алдсан 2 удаа");
     const plain = complaintInputV2Z.parse(raw);
@@ -103,10 +108,5 @@ describe("асуудлын нэр", () => {
     const r = complaintInputV2Z.safeParse({ ...raw, name: "Болд 99112233" });
     expect(r.success).toBe(false);
     expect(inputErrorV2(r.error!)).toContain("утас");
-  });
-  it("төрлөө солиход өмнөх нэр үлдэхгүй", () => {
-    const s = { type: "other" as const, name: "Ус алдсан", demands: [], evidence: [] };
-    expect(withType(s, "loan", "none").name).toBeUndefined();
-    expect(withType(s, "loan", "none", "Ломбард").name).toBe("Ломбард");
   });
 });

@@ -124,7 +124,9 @@ describe("lawLibraryStatus", () => {
     await syncLaws(deps(store).d, ["IH", "HT", "ZG406", "HEHT", "DT"]);
     s = await lawLibraryStatus(store);
     expect(s.ready).toBe(false);
-    expect(s.missing).toEqual(["HHT-24", "HHT-25", "HHT-26", "HHT-31"]);
+    // Нийтлэг дүрмүүдийн эшилсэн зүйлсээс үлдсэн хуулийнх нь л дутуу
+    expect(s.missing.length).toBeGreaterThan(0);
+    expect(s.missing.filter((id) => !id.startsWith("IHSH-"))).toEqual([]);
     await syncLaws(deps(store).d, ["HHT", "IHSH"]);
     s = await lawLibraryStatus(store);
     expect(s).toMatchObject({ ready: true, missing: [] });

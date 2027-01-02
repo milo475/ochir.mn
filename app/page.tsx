@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { sampleReport } from "@/components/geree/landing/sample";
+import { samplePapers } from "@/components/gomdol/landing/sample";
 import { ClauseFix } from "@/components/home/ClauseFix";
 import { DocSamples } from "@/components/home/DocSamples";
 import { FeeCalculator } from "@/components/home/FeeCalculator";
@@ -11,7 +13,7 @@ import { tg } from "@/data/prices";
 import { passOpen } from "@/lib/pass/config";
 import { docsAre, PLAN_IDS, PLANS } from "@/lib/pass/plans";
 import { draftConfig } from "@/lib/bichuuleh/config";
-import { CONTRACT_OPTIONS } from "@/lib/bichuuleh/free/options";
+import { CONTRACT_OPTIONS } from "@/lib/bichuuleh/catalog";
 import { gereeConfig } from "@/lib/geree/config";
 import { CHECK_OPTIONS } from "@/lib/geree/options";
 import { tierLabels } from "@/lib/geree/price";
@@ -57,13 +59,13 @@ interface Group {
 const steps = (drafting: boolean) => [
   { t: "Зургаа оруулаарай, эсвэл асуултад хариулаарай", d: "Утсаараа хийж болно. Асуултад хариулахад ихэвчлэн 10 минут хүрэхгүй." },
   { t: "Төлбөрөө төлөөрэй", d: "QPay эсвэл банкны аппаар нэг удаа төлнө. Бүртгүүлэх шаардлагагүй." },
-  { t: "Бэлэн бичгээ аваарай", d: drafting ? "Ихэвчлэн хэдэн минутад бэлэн болно. Уншиж шалгаад, хэвлэж эсвэл PDF болгоорой. Гэрээнд хоёр тал гарын үсэг зурна, бусад бичгээ өөрөө өгнө." : "AI ихэвчлэн хэдэн минутад бичнэ. Уншиж шалгаад, хэвлэж эсвэл PDF болгоод өөрөө өгөөрэй." },
+  { t: "Бэлэн бичгээ аваарай", d: drafting ? "Ихэвчлэн хэдэн минутад бэлэн болно. Уншиж шалгаад, хэвлэж эсвэл PDF болгоорой. Гэрээнд хоёр тал гарын үсэг зурна, бусад бичгээ өөрөө өгнө." : "Ихэвчлэн хэдэн минутад бэлэн болно. Уншиж шалгаад, хэвлэж эсвэл PDF болгоод өөрөө өгөөрэй." },
 ];
 
 const facts = (drafting: boolean) => [
-  { t: "Бичгийг хуульч биш, AI бэлддэг", d: `Тиймээс загвар, мэдээлэл гэж үзээрэй. Хуулийн зөвлөгөөг орлохгүй тул чухал шийдвэр гаргахаасаа өмнө хуульчаас асуугаарай.${drafting ? " «Гэрээ бичүүлэх»-ийн зээл, байр, машин, ажлын загварын үндсэн заалтыг AI биш, бид урьдчилан бичсэн. Гэхдээ энэ нь ч бас загвар." : ""}` },
-  { t: "Гомдлоо нэг удаа үнэгүй дахин бичүүлнэ", d: "Бичгүүд бэлэн болсны дараа хариултаа засаж, эсвэл AI-ийн нэмэлт асуултад хариулаад дахин бичүүлж болно." },
-  ...(drafting ? [{ t: "Бичүүлсэн гэрээгээ үнэгүй засаж болно", d: "Гэрээ бичүүлсэн бол дүн, хугацаа, сонголтоо 30 хоногийн турш хэдэн ч удаа өөрөө засаж болно. Нэмэлт тохиролцоогоо AI-аар нэг удаа үнэгүй дахин найруулуулж болно." }] : []),
+  { t: "Бичгийг хуульч биш, програм бүрдүүлдэг", d: "Гэрээ, гомдол, нэхэмжлэлийг хуультай тулгаж урьдчилан бичсэн заалтаас програм бүрдүүлнэ. AI зөвхөн оруулсан гэрээг тань уншихад, чатад хуулийг тайлбарлахад ашиглагдана. Загвар, мэдээлэл гэж үзээрэй: хуулийн зөвлөгөөг орлохгүй тул чухал шийдвэр гаргахаасаа өмнө хуульчаас асуугаарай." },
+  { t: "Гомдлоо нэг удаа үнэгүй дахин бичүүлнэ", d: "Бичгүүд бэлэн болсны дараа хариултаа засаад дахин гаргуулж болно." },
+  ...(drafting ? [{ t: "Бичүүлсэн гэрээгээ үнэгүй засаж болно", d: "Гэрээ бичүүлсэн бол дүн, хугацаа, сонголтоо 30 хоногийн турш хэдэн ч удаа өөрөө засаж болно." }] : []),
   { t: "Бичгүүд тань 30 хоногийн дараа устна", d: `Зөвхөн танд өгсөн нууц линкээр нээгдэнэ. Хүссэн үедээ «Одоо устгах» дарж болно.${keepNote()}` },
   { t: "Бичиг гарахгүй бол мөнгийг тань буцаана", d: "Зураг уншигдахгүй, мэдээлэл дутуу бол үнэгүй дахин илгээж болно. Тэгээд ч бичиг гарахгүй бол бидэнд хэлээрэй, төлбөрийг тань буцаана. Бэлэн болсон бичгийн төлбөрийг буцаадаггүй." },
 ];
@@ -134,7 +136,7 @@ function DoorRow({ d, service }: { d: Door; service: string }) {
 }
 
 export default async function HomePage() {
-  const library = await libraryFacts();
+  const [library, sample, papers] = await Promise.all([libraryFacts(), sampleReport(), samplePapers()]);
   const { pricing } = gereeConfig();
   const c = gomdolConfig();
   const { enabled: drafting, priceMnt: draftMnt } = draftConfig();
@@ -148,7 +150,7 @@ export default async function HomePage() {
     url: SITE_URL,
     areaServed: "Монгол Улс",
     description:
-      `Хувь хүнд зориулсан AI үйлчилгээ: гарын үсэг зурахаас өмнө гэрээ шалгах; ${drafting ? "гэрээ, өргөдөл, итгэмжлэл зэрэг бичиг бичих; " : ""}гэрээ хийсэн эсвэл бичгээр гэрээгүй маргаанд тайлан, шаардлага, нэхэмжлэл бичих.`,
+      `Хувь хүнд зориулсан хуулийн бичиг баримтын үйлчилгээ: гарын үсэг зурахаас өмнө гэрээ шалгах; ${drafting ? "гэрээ, өргөдөл, итгэмжлэл зэрэг бичиг бичих; " : ""}гэрээ хийсэн эсвэл бичгээр гэрээгүй маргаанд тайлан, шаардлага, нэхэмжлэл бичих.`,
   };
   // Бүгд нэг хэрэгт гардаг бичгүүд — нэрсийг доорх «Та юу авах вэ?» хэсэг тайлбарлана
   const three = ["тайлан", "шаардлага", "нэхэмжлэл"];
@@ -234,7 +236,7 @@ export default async function HomePage() {
               {drafting ? "Гэрээ бичиж, шалгаж, гомдол бичиж өгье." : "Гэрээг тань шалгаж, гомдол бичиж өгье."}
             </h1>
             <p className="mt-4 max-w-[500px] text-[17px] leading-relaxed text-surface/80 md:mt-6 md:max-lg:max-w-[360px] lg:text-[19px]">
-              Зургаа оруулах эсвэл асуултад хариулахад AI хуулийн үндэслэлтэй бичгийг бэлдэж өгнө.
+              Зургаа оруулах эсвэл асуултад хариулахад хуулийн үндэслэлтэй бичгийг бэлдэж өгнө.
             </p>
             <div className="mt-6 flex flex-col gap-3 md:mt-9 md:max-w-[310px] xl:max-w-none xl:flex-row">
               <Link href="/geree" className="btn-primary min-h-[54px] px-6 text-[16px]">
@@ -338,7 +340,7 @@ export default async function HomePage() {
           <a href="#jishee" className="link inline-flex min-h-[44px] items-center">
             Жишээ бичиг үзэх
           </a>
-          <p className="text-[14px] leading-snug text-muted">Бүртгүүлэх шаардлагагүй. AI-ийн бэлдсэн загвар, хуулийн зөвлөгөө биш.</p>
+          <p className="text-[14px] leading-snug text-muted">Бүртгүүлэх шаардлагагүй. Програмын бүрдүүлсэн загвар, хуулийн зөвлөгөө биш.</p>
         </div>
       </section>
 
@@ -364,6 +366,12 @@ export default async function HomePage() {
               <RowLink href="/chat" name="Зүгээр л хуулийн асуулт байна" service="AI чат" price="Үнэгүй" />
             </div>
           )}
+          <div className="border-t border-line py-6 sm:py-7">
+            <RowLink href="/huuli" name="Хуулийг өөрөө уншиж, хаймаар байна" service="Хуулийн сан" price="Үнэгүй" />
+          </div>
+          <div className="border-t border-line py-6 sm:py-7">
+            <RowLink href="/zaavar" name="Хураамж, алданги, хугацаагаа тооцмоор байна" service="Заавар, тооцоолуур" price="Үнэгүй" />
+          </div>
           <div className="border-t border-line" />
           <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-4">
             <DoorChooser drafting={drafting} />
@@ -409,7 +417,7 @@ export default async function HomePage() {
             Гэрээний нэг заалт ингэж засагдана
           </h2>
           <p className="mt-2 max-w-3xl text-[16px] leading-relaxed text-text">Тайланд анхаарах заалтыг энгийн үгээр тайлбарлаж, хуульд хамаатай бол албан эхийг нь, засуулах үгийг нь хамт бичиж өгнө.</p>
-          <ClauseFix />
+          <ClauseFix report={sample} />
           {clause && (
             <p className="mt-6">
               <Link href="/zaalt" className="btn-primary">
@@ -424,7 +432,7 @@ export default async function HomePage() {
         <h2 id="jishee-h" className={H2}>
           Та юу авах вэ?
         </h2>
-        <DocSamples drafting={drafting} />
+        <DocSamples drafting={drafting} report={sample} papers={papers} />
       </section>
 
       <section aria-labelledby="laws-h" className="on-dark mt-16 bg-ink py-14 text-surface sm:mt-24 sm:py-20">
@@ -433,7 +441,7 @@ export default async function HomePage() {
             Ямар хуульд үндэслэдэг вэ?
           </h2>
           <p className="mt-2 max-w-3xl text-[16px] leading-relaxed text-surface/85">
-            AI-ийн иш татсан заалт бүрийг legalinfo.mn дээрх албан ёсны тексттэй програм тулгана. Таараагүйг нь бичигт оруулдаггүй. Нэр дээр нь дарвал албан эх нь
+            Бичигт орсон хуулийн заалт бүрийг legalinfo.mn дээрх албан ёсны тексттэй програм тулгана. Таараагүйг нь бичигт оруулдаггүй. Нэр дээр нь дарвал албан эх нь
             нээгдэнэ.
           </p>
           <Laws />

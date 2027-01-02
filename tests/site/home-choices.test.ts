@@ -4,14 +4,14 @@ import { describe, expect, it } from "vitest";
 import HomePage from "@/app/page";
 import { UploadForm } from "@/components/geree/UploadForm";
 import { DOOR_CHOICES, restOf } from "@/lib/home/choices";
-import { contractTypeParam, complaintTypeParam } from "@/lib/home/type-param";
+import { complaintParam, contractTypeParam, complaintTypeParam } from "@/lib/home/type-param";
 import { DEFAULT_PRICING } from "@/lib/geree/price";
 import { CONTRACT_TYPES } from "@/lib/geree/types";
-import { DOOR_TYPES } from "@/lib/gomdol/types";
+import { COMPLAINT_TYPES } from "@/lib/gomdol/types";
 
 const home = renderToStaticMarkup(await HomePage());
 const hero = home.slice(0, home.indexOf('id="songolt"'));
-const TYPES: Record<string, readonly string[]> = { "/geree": CONTRACT_TYPES, "/margaan": DOOR_TYPES.signed, "/gomdol": DOOR_TYPES.none };
+const TYPES: Record<string, readonly string[]> = { "/geree": CONTRACT_TYPES, "/margaan": COMPLAINT_TYPES, "/gomdol": COMPLAINT_TYPES };
 
 describe("нүүр: дүрстэй сонголт (2026-12-24)", () => {
   it.each(Object.keys(TYPES))("%s: зургаан товч маягтын төрлийг шууд сонгоно, бүгд дүрстэй", (door) => {
@@ -55,13 +55,19 @@ describe("нүүр: утасны эхний дэлгэц", () => {
 describe("?type= — нүүрнээс сонгосон төрөл", () => {
   it("зөвхөн тухайн маягтад байгаа төрлийг авна", () => {
     expect(contractTypeParam("rental")).toBe("rental");
-    expect(complaintTypeParam("shop", "none")).toBe("shop");
-    expect(complaintTypeParam("purchase", "signed")).toBe("purchase");
-    expect(complaintTypeParam("purchase", "none")).toBeNull();
+    expect(complaintTypeParam("shop")).toBe("shop");
+    expect(complaintTypeParam("purchase")).toBe("purchase");
     for (const bad of [undefined, "", "xxx", "<script>", ["rental", "loan"]]) {
       expect(contractTypeParam(bad)).toBeNull();
-      expect(complaintTypeParam(bad, "none")).toBeNull();
+      expect(complaintTypeParam(bad)).toBeNull();
+      expect(complaintParam({ type: bad })).toBeNull();
     }
+  });
+  it("«Гомдол бичих»: том товч, эсвэл жагсаалт, өөрийнх нь үгээр сонгосон асуудал; утас, регистртэй нэрийг авахгүй", () => {
+    expect(complaintParam({ type: "shop" })).toEqual({ card: "shop" });
+    expect(complaintParam({ type: "other" })).toBeNull();
+    expect(complaintParam({ type: "shop", name: "  Гэмтэлтэй,   чанаргүй бараа " })).toEqual({ name: "Гэмтэлтэй, чанаргүй бараа" });
+    expect(complaintParam({ type: "shop", name: "Болд 99112233" })).toEqual({ card: "shop" });
   });
 
   it("гэрээ шалгах маягт сонгосон төрөлтэй нээгдэнэ", () => {

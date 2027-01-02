@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { SAMPLE_V2_INPUT, SAMPLE_V2_RESULT } from "@/components/gomdol/landing/sample-v2";
+import { SAMPLE_V2_INPUT, SAMPLE_V2_RESULT } from "./sample-v2";
 import { NextSteps } from "@/components/gomdol/v2/NextSteps";
 import { addDays, claimGuide, laborDeadline, letterGuide, PROPOSAL_GUIDE } from "@/lib/gomdol/v2/guide";
 import type { ComplaintInputV2 } from "@/lib/gomdol/v2/input";

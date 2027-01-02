@@ -1,374 +1,260 @@
 import { describe, expect, it, vi } from "vitest";
-import { memoryStore } from "@/lib/geree/store-memory";
-import type { LawArticleData, LawCode } from "@/lib/geree/types";
+import { compose, contractText } from "@/lib/bichuuleh/compose";
+import { LETTER_KINDS } from "@/lib/bichuuleh/papers/kinds";
 import { fakeWire } from "@/lib/geree/wire";
-import { fakeGomdolAi, type GomdolAi } from "@/lib/gomdol/ai";
-import { gomdolRequiredIds } from "@/lib/gomdol/selection";
-import { adminRetry, cleanup, createComplaint, deleteComplaint, gomdolOpen, jobsIdle, markRefunded, payWithPass, revise, startPayment, sweep, undoRefund, viewByToken, type GomdolDeps } from "@/lib/gomdol/service";
-import { AiOutputError } from "@/lib/geree/ai";
-import { orderNo } from "@/lib/order-no";
+import { adminRetry, cleanup, createComplaint, deleteComplaint, gomdolClosed, gomdolOpen, jobsIdle, markRefunded, payWithPass, reissueLink, revise, startPayment, sweep, undoRefund, viewByToken, type GomdolDeps } from "@/lib/gomdol/service";
 import { memoryGomdolStore } from "@/lib/gomdol/store-memory";
-import type { ComplaintInput } from "@/lib/gomdol/types";
+import type { ComplaintInputAny, ComplaintResultAny } from "@/lib/gomdol/types";
+import { letterOf } from "@/lib/gomdol/v3/flow";
+import type { ComplaintInputV3, ComplaintResultV3 } from "@/lib/gomdol/v3/types";
+import type { Library } from "@/lib/laws/library";
+import { memoryStats } from "@/lib/stats/stats";
+import { changedLaw, citedLibrary } from "../bichuuleh/library";
 import { onePass } from "../pass/one";
+import { flow } from "./v3/sample";
 
+/** Гэрээ хийгээгүй маргаан: бичгийг код бэлэн заалтаас угсарна, AI оролцохгүй */
 const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
+/** 282.3 — зээлийн хүү: зөвхөн зээлсэн мөнгөний маргаанд */
+const loanLawChanged = () => citedLibrary(changedLaw("IH-282", "282.3"));
 
-function lawArticle(id: string): LawArticleData {
-  const [code, number] = id.split("-") as [LawCode, string];
-  return {
-    id,
-    lawCode: code,
-    number,
-    title: "Туршилт",
-    paragraphs: [{ num: `${number}.1`, text: "Туршилтын хуулийн заалтын текст энд байна гэж үзье.", notes: [] }],
-    text: `${number}.1.Туршилтын хуулийн заалтын текст энд байна гэж үзье.`,
-    sourceUrl: `https://legalinfo.mn/t/${id}`,
-  };
-}
-
-async function setup(o: { ai?: GomdolAi; enabled?: boolean; configured?: boolean; skip?: string; article?: LawArticleData } = {}) {
-  let now = new Date("2026-12-15T02:00:00Z");
-  const clock = () => now;
-  const laws = memoryStore(clock);
-  const byLaw = new Map<LawCode, LawArticleData[]>();
-  for (const id of gomdolRequiredIds()) {
-    if (id === o.skip) continue;
-    const a = o.article?.id === id ? o.article : lawArticle(id);
-    byLaw.set(a.lawCode as LawCode, [...(byLaw.get(a.lawCode as LawCode) ?? []), a]);
-  }
-  for (const [code, list] of byLaw) await laws.replaceLaw(code, { title: code, url: "u", syncedAt: now }, list);
+function setup(o: { enabled?: boolean; configured?: boolean; library?: Library } = {}) {
+  let now = new Date("2026-12-28T02:00:00Z");
   const wire = fakeWire();
   const notify = vi.fn(async () => undefined);
+  const stats = memoryStats();
   const d: GomdolDeps = {
-    store: memoryGomdolStore(clock),
-    laws,
-    ai: o.ai ?? fakeGomdolAi(),
+    store: memoryGomdolStore(() => now),
+    library: o.library ?? citedLibrary(),
     wire,
-    now: clock,
+    now: () => now,
     notify,
     siteUrl: "https://ochirservice.com",
-    priceMnt: 10000,
+    priceMnt: 15000,
     configured: o.configured ?? true,
+    aiReady: false,
     enabled: o.enabled ?? true,
+    stats,
   };
-  return { d, wire, notify, advance: (ms: number) => (now = new Date(now.getTime() + ms)) };
+  const counts = async () => Object.fromEntries((await stats.range("2000-01-01", "2100-01-01")).map((r) => [r.key, r.count]));
+  return { d, wire, notify, counts, advance: (ms: number) => void (now = new Date(now.getTime() + ms)) };
 }
+type S = ReturnType<typeof setup>;
+const input = flow();
+const pay = async (s: S, id: string) => s.wire.pay((await s.d.store.getById(id))!.wirePaymentId!);
+const view = async (s: S, token: string) => (await viewByToken(s.d, token))!;
 
-const input: ComplaintInput = {
-  type: "shop",
-  recipient: "Гэрэл дэлгүүр",
-  facts: "12 сарын 1-нд 450 000 төгрөгөөр утас авсан. 3 хоногийн дараа дэлгэц нь асахаа больсон, солиулахаар очиход татгалзсан.",
-  demands: ["replace"],
-  demandOther: "",
-  evidence: "Төлбөрийн баримт",
-};
-
-async function paid(s: Awaited<ReturnType<typeof setup>>, i = input) {
+async function paid(s: S, i: ComplaintInputV3 = input) {
   const c = await createComplaint(s.d, { input: i });
   await startPayment(s.d, c.token);
-  const rec = await s.d.store.getById(c.id);
-  s.wire.pay(rec!.wirePaymentId!);
-  await viewByToken(s.d, c.token);
+  await pay(s, c.id);
+  await view(s, c.token);
   await jobsIdle();
   return c;
 }
+/** Хуучин AI бичдэг байсан маягтаар үүссэн захиалга */
+async function old(s: S, o: { input: ComplaintInputAny | null; result?: ComplaintResultAny }) {
+  const c = await createComplaint(s.d, { input });
+  await s.d.store.update(c.id, { input: o.input, status: o.result ? "DONE" : "PAID", paidAt: s.d.now(), ...(o.result ? { result: o.result, doneAt: s.d.now(), deliveredAt: s.d.now() } : {}) });
+  await view(s, c.token);
+  await jobsIdle();
+  return c;
+}
+const v1 = { type: "loan" as const, recipient: "Болд", facts: "Би найздаа 5 000 000 төгрөг зээлсэн, өдөр нь өнгөрсөн ч өгөхгүй байна.", demands: ["refund" as const], demandOther: "", evidence: "Гэрээ" };
 
-describe("гомдол бичих — үйлчилгээ", () => {
-  it("үүсгэх → төлөх → бичих → DONE (ишлэл, хандах байгууллага шалгагдсан)", async () => {
-    const s = await setup();
+describe("нээлттэй эсэх", () => {
+  it("тохиргоо, сан; AI-ийн түлхүүр хэрэггүй", async () => {
+    expect(await gomdolOpen(setup().d)).toEqual({ open: true, reason: null });
+    expect((await gomdolOpen(setup({ enabled: false }).d)).reason).toBe("disabled");
+    expect((await gomdolOpen(setup({ configured: false }).d)).reason).toBe("config");
+    expect((await gomdolOpen(setup({ library: citedLibrary(() => []) }).d)).reason).toBe("library");
+    expect((await gomdolOpen(setup().d, "signed")).reason).toBe("config");
+  });
+  it("нэг хууль өөрчлөгдөхөд түүнд тулгуурласан маргаан л зогсоно; нийтлэг хууль өөрчлөгдвөл бүгд", async () => {
+    const s = setup({ library: loanLawChanged() });
+    expect(await gomdolClosed(s.d)).toEqual([{ kind: "lent", option: flow().name, from: null, refs: ["282.3"] }]);
+    expect((await gomdolOpen(s.d)).open).toBe(true);
+    // ИХШХШТХ 62.1.1 — нэхэмжлэл бүрт
+    const all = setup({ library: citedLibrary(changedLaw("IHSH-62", "62.1.1")) });
+    expect(await gomdolClosed(all.d)).toHaveLength(LETTER_KINDS.length);
+    expect((await gomdolOpen(all.d)).reason).toBe("library");
+  });
+});
+
+describe("захиалга", () => {
+  it("төлөхөөс өмнө бичиг харагдахгүй; төлмөгц шууд бэлэн, хуулийн албан бичвэртэй, AI дуудахгүй", async () => {
+    const s = setup();
     const c = await createComplaint(s.d, { input });
-    expect(c.priceMnt).toBe(10000);
-    expect((await viewByToken(s.d, c.token))!.status).toBe("AWAITING_PAYMENT");
-    const { url } = await startPayment(s.d, c.token);
-    expect(url).toContain("dev-pay");
-    const rec = await s.d.store.getById(c.id);
-    expect(rec!.wirePaymentId).toBeTruthy();
-    s.wire.pay(rec!.wirePaymentId!);
-    await viewByToken(s.d, c.token);
+    expect(c.priceMnt).toBe(15000);
+    expect(await view(s, c.token)).toMatchObject({ status: "AWAITING_PAYMENT", door: "none", type: "loan", input: null, result: null, revisionAvailable: false });
+    expect((await startPayment(s.d, c.token)).url).toContain("dev-pay");
+    await pay(s, c.id);
+    await view(s, c.token);
     await jobsIdle();
-    const v = (await viewByToken(s.d, c.token))!;
-    expect(v.status).toBe("DONE");
-    expect(v.result!.facts.length).toBeGreaterThan(0);
-    expect(v.result!.legal).toHaveLength(1);
-    expect(v.result!.escalation).toHaveLength(1);
-    expect(v.revisionAvailable).toBe(true);
-    expect((v.input as ComplaintInput).recipient).toBe("Гэрэл дэлгүүр");
-    expect(s.notify).toHaveBeenCalledWith(expect.stringMatching(/10[\s\u00a0]000₮/));
-    expect(s.notify.mock.calls.flat().join(" ")).not.toContain("450");
+    const v = await view(s, c.token);
+    expect(v).toMatchObject({ status: "DONE", revisionAvailable: true, kindFixed: false, input: { kind: "lent" }, result: { version: 3 } });
+    const letter = letterOf(v.input as ComplaintInputV3);
+    const m = compose(letter.def, letter.input, { version: 2, clauses: [], laws: (v.result as ComplaintResultV3).laws });
+    expect(contractText(m)).toContain("Найздаа мөнгө зээлсэн");
+    const refs = m.sections.flatMap((x) => x.clauses.flatMap((k) => k.law));
+    expect(refs.length).toBeGreaterThan(1);
+    for (const r of refs) expect((v.result as ComplaintResultV3).laws[r]!.paragraphs[0]!.text.length, r).toBeGreaterThan(5);
+    // AI огт холбоогүй: гэрээ уншигч ч өгөөгүй
+    expect(s.d.contractAi).toBeUndefined();
+    // Мэдэгдэлд хүний бичсэн зүйл орохгүй
+    expect(s.notify).toHaveBeenCalledTimes(1);
+    expect(s.notify).toHaveBeenCalledWith(expect.stringMatching(/15[\s\u00a0]000₮/));
+    expect(s.notify.mock.calls.flat().join()).not.toContain("Найздаа");
+    expect(await s.counts()).toEqual({ "gomdol:created": 1, "gomdol:paid": 1, "gomdol:done": 1 });
   });
-
-  it("хүчингүй болсон хэсгийг AI-д өгөхгүй, ишилсэн ч гомдолд оруулахгүй", async () => {
-    const article: LawArticleData = {
-      ...lawArticle("IH-243"),
-      paragraphs: [
-        { num: "243.1", text: "Хүчинтэй заалтын текст энд байна гэж үзье.", notes: [] },
-        {
-          num: "243.2",
-          text: "Хүчингүй болсон заалтын текст энд байна гэж үзье.",
-          notes: ["/Энэ хэсгийг 2022 оны 11 дүгээр сарын 04-ний өдрийн хуулиар хүчингүй болсонд тооцсон./"],
-        },
-      ],
-    };
-    let given: LawArticleData | undefined;
-    const ai = fakeGomdolAi({
-      async write({ articles }) {
-        given = articles.find((x) => x.id === "IH-243");
-        const cite = (paragraph: string, quote: string) => ({ claim: "Энэ миний хэрэгт хамаарна.", lawRef: { articleId: "IH-243", paragraph, quote } });
-        return {
-          draft: {
-            ok: true,
-            reason: "",
-            docTitle: "ШААРДЛАГА",
-            addressee: "Гэрэл дэлгүүрийн удирдлагад",
-            subject: "Утас солиулах тухай",
-            facts: ["Би утас авсан, дэлгэц нь асахаа больсон."],
-            legal: [cite("243.2", "Хүчингүй болсон заалтын текст энд"), cite("243.1", "Хүчинтэй заалтын текст энд")],
-            demands: ["Утсыг солихыг хүсье."],
-            deadlineDays: 10,
-            escalation: [],
-            missingInfo: [],
-          },
-          usage: { inputTokens: 0, outputTokens: 0 },
-        };
-      },
-    });
-    const s = await setup({ ai, article });
-    const c = await paid(s);
-    expect(given!.paragraphs.map((p) => p.num)).toEqual(["243.1"]);
-    const v = (await viewByToken(s.d, c.token))!;
-    expect(v.status).toBe("DONE");
-    expect(v.result!.legal.map((l) => l.paragraph)).toEqual(["243.1"]);
-  });
-
-  it("AI бичих боломжгүй гэвэл засуулна; бичиг гарсны дараах үнэгүй нэг засвар нь хэвээр", async () => {
-    const s = await setup();
-    const c = await paid(s, { ...input, facts: `${input.facts} ТЕСТ_БОЛОХГҮЙ` });
-    let v = (await viewByToken(s.d, c.token))!;
-    expect(v.status).toBe("NEEDS_REVISION");
-    expect(v.message).toMatch(/тодорхой/);
-    expect(v.revisionAvailable).toBe(true);
-    await revise(s.d, c.token, input);
-    await jobsIdle();
-    v = (await viewByToken(s.d, c.token))!;
-    expect(v.status).toBe("DONE");
-    expect(v.revisionAvailable).toBe(true);
-    await revise(s.d, c.token, input);
-    await jobsIdle();
-    expect((await viewByToken(s.d, c.token))!).toMatchObject({ status: "DONE", revisionAvailable: false });
-    await expect(revise(s.d, c.token, input)).rejects.toMatchObject({ code: "bad_state" });
-  });
-
-  it("мэдээлэл дутуу бол хаахгүй: бичиг гартал дахин бөглөж болно, эзэнд мэдэгдэнэ", async () => {
-    const s = await setup();
-    const bad = { ...input, facts: `${input.facts} ТЕСТ_БОЛОХГҮЙ` };
-    const c = await paid(s, bad);
-    for (let i = 0; i < 3; i++) {
-      expect((await viewByToken(s.d, c.token))!).toMatchObject({ status: "NEEDS_REVISION", revisionAvailable: true });
-      await revise(s.d, c.token, bad);
-      await jobsIdle();
-    }
-    expect(s.notify.mock.calls.flat().filter((n) => String(n).includes("⏳"))).toHaveLength(1);
-    await revise(s.d, c.token, input);
-    await jobsIdle();
-    const v = (await viewByToken(s.d, c.token))!;
-    // Бичиг авснаас хойших нэг үнэгүй засвар нь хэвээр
-    expect(v).toMatchObject({ status: "DONE", revisionAvailable: true });
-  });
-
-  it("бэлэн бичгийг дахин бичүүлж чадаагүй бол өмнөх бичиг, хариулт нь хэвээр, засвар нь тоологдохгүй", async () => {
-    const s = await setup();
-    const c = await paid(s);
-    const before = (await viewByToken(s.d, c.token))!;
-    expect(before.status).toBe("DONE");
-    const bad = { ...input, facts: `${input.facts} ТЕСТ_БОЛОХГҮЙ` };
-    await revise(s.d, c.token, bad);
-    await jobsIdle();
-    const v = (await viewByToken(s.d, c.token))!;
-    expect(v).toMatchObject({ status: "DONE", result: before.result, input: before.input, revisionAvailable: true });
-    expect(v.reviseInput).toMatchObject({ facts: bad.facts });
-    expect(v.message).toMatch(/өмнөх/i);
-    await revise(s.d, c.token, { ...input, recipient: "Шинэ дэлгүүр" });
-    await jobsIdle();
-    const w = (await viewByToken(s.d, c.token))!;
-    expect(w).toMatchObject({ status: "DONE", message: null, revisionAvailable: false });
-    expect(w.input).toMatchObject({ recipient: "Шинэ дэлгүүр" });
-  });
-
-  it("төлөөгүй гомдлыг засуулах, төрөл солих боломжгүй", async () => {
-    const s = await setup();
+  it("хууль нь өөрчлөгдсөн бол төлбөр авахгүй; төлсний дараа өөрчлөгдвөл бичиг гаргахгүй, эзэнд хэлж, засмагц гаргана", async () => {
+    const s = setup();
     const c = await createComplaint(s.d, { input });
-    await expect(revise(s.d, c.token, input)).rejects.toMatchObject({ code: "bad_state" });
-    const done = await paid(s);
-    await revise(s.d, done.token, { ...input, type: "employment", demands: ["pay"] });
-    expect((await s.d.store.getById(done.id))!.type).toBe("shop");
-  });
-
-  it("хаалттай: GOMDOL_ENABLED биш, түлхүүргүй, сан дутуу", async () => {
-    expect(await gomdolOpen((await setup()).d)).toEqual({ open: true, reason: null });
-    expect((await gomdolOpen((await setup({ enabled: false })).d)).reason).toBe("disabled");
-    expect((await gomdolOpen((await setup({ configured: false })).d)).reason).toBe("config");
-    expect((await gomdolOpen((await setup({ skip: "HT-154" })).d)).reason).toBe("library");
-  });
-
-  it("24 цаг төлөөгүй бол EXPIRED, бичсэн мэдээлэл устна; 30 хоногийн дараа гомдол устна", async () => {
-    const s = await setup();
-    const c = await createComplaint(s.d, { input });
-    s.advance(25 * HOUR);
-    await cleanup(s.d);
-    const rec = (await s.d.store.getById(c.id))!;
-    expect(rec.status).toBe("EXPIRED");
-    expect(rec.input).toBeNull();
-
-    const done = await paid(s);
-    s.advance(31 * 24 * HOUR);
-    await cleanup(s.d);
-    const gone = (await s.d.store.getById(done.id))!;
-    expect(gone.status).toBe("DELETED");
-    expect(gone.result).toBeNull();
-    expect(gone.input).toBeNull();
-  });
-
-  const badOutput = () => new AiOutputError("bad", { inputTokens: 1, outputTokens: 1 });
-
-  it("AI-ийн хариу 5 удаа ашиглах боломжгүй → FAILED, мэдэгдэнэ; админ дахин ажиллуулна", async () => {
-    let calls = 0;
-    const flaky: GomdolAi = {
-      ...fakeGomdolAi(),
-      write: async (i) => {
-        calls += 1;
-        if (calls <= 5) throw badOutput();
-        return fakeGomdolAi().write(i);
-      },
-    };
-    const s = await setup({ ai: flaky });
-    const c = await paid(s);
-    for (let i = 0; i < 6; i++) {
-      s.advance(31 * 60_000);
+    s.d.library = loanLawChanged();
+    await expect(startPayment(s.d, c.token)).rejects.toMatchObject({ code: "paused" });
+    expect((await s.d.store.getById(c.id))!.wirePaymentId).toBeNull();
+    s.d.library = citedLibrary();
+    await startPayment(s.d, c.token);
+    s.d.library = loanLawChanged();
+    await pay(s, c.id);
+    await view(s, c.token);
+    await jobsIdle();
+    expect(await view(s, c.token)).toMatchObject({ status: "WRITING", result: null });
+    for (let i = 0; i < 60 && (await s.d.store.getById(c.id))!.attempts <= 3; i += 1) {
+      s.advance(2 * HOUR);
       await sweep(s.d);
       await jobsIdle();
     }
-    expect(calls).toBe(5);
-    let rec = (await s.d.store.getById(c.id))!;
-    expect(rec).toMatchObject({ status: "FAILED", deliveredAt: null });
-    expect(s.notify).toHaveBeenCalledWith(expect.stringContaining(orderNo(c.id)));
-    expect(await adminRetry(s.d, c.id)).toBe(true);
-    await jobsIdle();
-    rec = (await s.d.store.getById(c.id))!;
-    expect(rec.status).toBe("DONE");
-    expect(rec.deliveredAt).not.toBeNull();
-  });
-
-  it("Anthropic хоногоор унтарсан ч орхихгүй, сэргэмэгц хуудас нээлгүй бичнэ", async () => {
-    let down = true;
-    const s = await setup({
-      ai: { ...fakeGomdolAi(), write: async (i) => (down ? Promise.reject(Object.assign(new Error("overloaded"), { name: "APIError", status: 529 })) : fakeGomdolAi().write(i)) },
-    });
-    const c = await paid(s);
-    for (let i = 0; i < 50; i++) {
-      s.advance(31 * 60_000);
-      await sweep(s.d);
-      await jobsIdle();
-    }
-    expect((await viewByToken(s.d, c.token))!).toMatchObject({ status: "WRITING", delayed: true });
-    down = false;
-    s.advance(31 * 60_000);
+    expect((await s.d.store.getById(c.id))!.error).toContain("LawChanged");
+    expect(s.notify.mock.calls.flat().join()).toMatch(/Гомдол бичих/);
+    s.d.library = citedLibrary();
+    if ((await view(s, c.token)).status === "FAILED") expect(await adminRetry(s.d, c.id)).toBe(true);
+    s.advance(DAY / 2);
     await sweep(s.d);
     await jobsIdle();
-    expect((await viewByToken(s.d, c.token))!).toMatchObject({ status: "DONE", delayed: false });
+    expect(await view(s, c.token)).toMatchObject({ status: "DONE", result: { version: 3 } });
   });
-
-  it("бэлэн бичгийг дахин бичихэд AI 5 удаа унавал өмнөх бичиг нь хэвээр — FAILED болохгүй", async () => {
-    let fail = false;
-    const s = await setup({ ai: { ...fakeGomdolAi(), write: async (i) => (fail ? Promise.reject(badOutput()) : fakeGomdolAi().write(i)) } });
+  it("хариултаа хэдэн ч удаа засна: шууд гарна, дахин төлбөргүй; асуудлаа нэг удаа сольж болно", async () => {
+    const s = setup();
     const c = await paid(s);
-    const before = (await viewByToken(s.d, c.token))!;
-    fail = true;
-    await revise(s.d, c.token, { ...input, recipient: "Шинэ" });
-    for (let i = 0; i < 7; i++) {
-      await jobsIdle();
-      s.advance(31 * 60_000);
-      await sweep(s.d);
-    }
-    await jobsIdle();
-    const v = (await viewByToken(s.d, c.token))!;
-    expect(v).toMatchObject({ status: "DONE", result: before.result, input: before.input, revisionAvailable: true });
+    for (const lent of ["6000000", "7000000", "8000000"]) await revise(s.d, c.token, flow("lent", { lent }));
+    expect(await view(s, c.token)).toMatchObject({ status: "DONE", revisionAvailable: true, input: { answers: { lent: "8000000" } } });
+    await revise(s.d, c.token, flow("job"));
+    expect(await view(s, c.token)).toMatchObject({ status: "DONE", type: "employment", kindFixed: true, input: { kind: "job" } });
+    await expect(revise(s.d, c.token, input)).rejects.toMatchObject({ code: "bad_state" });
+    // Сольсны дараа ч хариултаа засаж болно
+    await revise(s.d, c.token, flow("job"));
+    expect((await s.counts())["gomdol:done"]).toBe(1);
   });
-
-  it("бэлэн бичгийг дахин бичих үед Anthropic унтарвал нэг цагийн дотор өмнөх бичгийг нь буцааж харуулна", async () => {
-    let down = false;
-    const s = await setup({ ai: { ...fakeGomdolAi(), write: async (i) => (down ? Promise.reject(Object.assign(new Error("x"), { status: 529 })) : fakeGomdolAi().write(i)) } });
+  it("засвар: хууль нь зөрсөн бол өмнөх бичиг хэвээр; төлөөгүй, өөр хаалганы маягтыг авахгүй", async () => {
+    const s = setup();
     const c = await paid(s);
-    const before = (await viewByToken(s.d, c.token))!;
-    down = true;
-    await revise(s.d, c.token, { ...input, recipient: "Шинэ" });
-    await jobsIdle();
-    // Дахин бичиж байх үед өмнөх бичиг алга болоогүй
-    expect((await s.d.store.getById(c.id))!.result).toEqual(before.result);
-    for (let i = 0; i < 60; i++) {
-      s.advance(60_000);
-      await sweep(s.d);
-      await jobsIdle();
-    }
-    expect((await viewByToken(s.d, c.token))!).toMatchObject({ status: "DONE", result: before.result, revisionAvailable: true });
+    s.d.library = loanLawChanged();
+    await expect(revise(s.d, c.token, flow("lent", { lent: "9000000" }))).rejects.toMatchObject({ code: "paused" });
+    expect(await view(s, c.token)).toMatchObject({ status: "DONE", input: { answers: { lent: input.answers.lent } } });
+    s.d.library = citedLibrary();
+    await expect(revise(s.d, c.token, v1 as never)).rejects.toMatchObject({ code: "bad_state" });
+    const unpaid = await createComplaint(s.d, { input });
+    await expect(revise(s.d, unpaid.token, input)).rejects.toMatchObject({ code: "bad_state" });
+    await expect(createComplaint(s.d, { input: v1 as never })).rejects.toMatchObject({ code: "bad_state" });
   });
+  it("туршилтын захиалга: төлбөргүй шууд гарна, тоологдохгүй", async () => {
+    const s = setup({ enabled: false });
+    const c = await createComplaint(s.d, { input: flow("job"), test: true });
+    await jobsIdle();
+    expect(await view(s, c.token)).toMatchObject({ status: "DONE", type: "employment" });
+    expect(await s.counts()).toEqual({});
+  });
+});
 
-  it("24 цагийн дараа мэдээлэл нь устсан байхад төлсөн бол дахин бөглөөд бичгээ авна", async () => {
-    const s = await setup();
+describe("хуучин маягтаар эхэлсэн захиалга", () => {
+  it("төлсөн ч бичиг нь гараагүй бол шинэ асуултад хариулаад үнэгүй шууд авна", async () => {
+    const s = setup();
+    const c = await old(s, { input: v1 });
+    const v = await view(s, c.token);
+    expect(v).toMatchObject({ status: "NEEDS_REVISION", revisionAvailable: true, kindFixed: false, reviseInput: v1 });
+    expect(v.message).toContain("Дахин төлбөр авахгүй");
+    await revise(s.d, c.token, input);
+    expect(await view(s, c.token)).toMatchObject({ status: "DONE", result: { version: 3 }, kindFixed: false });
+  });
+  it("AI-аар бичигдсэн бэлэн бичиг хэвээр харагдана; хүсвэл үнэгүй шинэчилнэ", async () => {
+    const s = setup();
+    const result = { version: 1, docTitle: "ШААРДЛАГА", addressee: "Болдод", subject: "", facts: ["Би мөнгө зээлсэн."], legal: [], demands: ["Мөнгийг буцааж өгөх."], deadlineDays: 10, escalation: [], attachments: [], missingInfo: [], dropped: { lawRefs: 0, legal: 0, escalation: 0, numbers: 0, sentences: 0 } } as const;
+    const c = await old(s, { input: v1, result: structuredClone(result) as unknown as ComplaintResultAny });
+    expect(await view(s, c.token)).toMatchObject({ status: "DONE", result, revisionAvailable: true });
+    await revise(s.d, c.token, input);
+    expect(await view(s, c.token)).toMatchObject({ status: "DONE", result: { version: 3 }, kindFixed: false, revisionAvailable: true });
+  });
+  it("мэдээлэл нь устсаны дараа төлбөр орсон бол дахин бөглөөд бичгээ авна", async () => {
+    const s = setup();
     const c = await createComplaint(s.d, { input });
     await startPayment(s.d, c.token);
     s.advance(25 * HOUR);
     await cleanup(s.d);
-    s.wire.pay((await s.d.store.getById(c.id))!.wirePaymentId!);
+    await pay(s, c.id);
     s.advance(HOUR + 1);
     await sweep(s.d);
     await jobsIdle();
-    expect((await viewByToken(s.d, c.token))!).toMatchObject({ status: "NEEDS_REVISION", revisionAvailable: true, input: null });
+    expect(await view(s, c.token)).toMatchObject({ status: "NEEDS_REVISION", revisionAvailable: true, input: null });
     await revise(s.d, c.token, input);
-    await jobsIdle();
-    expect((await viewByToken(s.d, c.token))!).toMatchObject({ status: "DONE", revisionAvailable: true });
-  });
-
-  it("буцаасан гэж тэмдэглэнэ — зөвхөн бичиг гараагүйд", async () => {
-    const s = await setup();
-    const done = await paid(s);
-    expect(await markRefunded(s.d, done.id)).toBe(false);
-    const open = await paid(s, { ...input, facts: `${input.facts} ТЕСТ_БОЛОХГҮЙ` });
-    expect(await markRefunded(s.d, open.id)).toBe(true);
-    expect((await viewByToken(s.d, open.token))!).toMatchObject({ status: "FAILED", refunded: true, revisionAvailable: false });
-    await expect(revise(s.d, open.token, input)).rejects.toMatchObject({ code: "bad_state" });
-    expect(await undoRefund(s.d, open.id)).toBe(true);
-    expect(await adminRetry(s.d, open.id)).toBe(true);
-    await jobsIdle();
-    expect((await viewByToken(s.d, open.token))!).toMatchObject({ status: "NEEDS_REVISION", refunded: false });
-  });
-
-  it("төлсөн ч бичиг гараагүй бол 30 хоногийн дараа алга болохгүй, дахин бөглөж болно", async () => {
-    const s = await setup();
-    const c = await paid(s, { ...input, facts: `${input.facts} ТЕСТ_БОЛОХГҮЙ` });
-    s.advance(31 * 24 * HOUR);
-    await cleanup(s.d);
-    expect((await s.d.store.getById(c.id))!).toMatchObject({ status: "NEEDS_REVISION", input: null, result: null });
-    await revise(s.d, c.token, input);
-    await jobsIdle();
-    expect((await viewByToken(s.d, c.token))!.status).toBe("DONE");
-  });
-
-  it("устгавал агуулга тэр дор устна", async () => {
-    const s = await setup();
-    const c = await paid(s);
-    expect(await deleteComplaint(s.d, c.token)).toBe(true);
-    const v = (await viewByToken(s.d, c.token))!;
-    expect(v.status).toBe("DELETED");
-    expect(v.result).toBeNull();
-    expect(v.input).toBeNull();
+    expect(await view(s, c.token)).toMatchObject({ status: "DONE", revisionAvailable: true });
   });
 });
 
-it("багцаас эхлүүлнэ: төлбөргүй, бүртгэлд орно; буцаавал багцад нэмэгдэнэ", async () => {
-  const s = await setup();
+describe("хадгалах, буцаах, устгах", () => {
+  it("24 цаг төлөөгүй бол бичсэн нь устна; 30 хоногийн дараа бичиг устна; шинэ линк хуучныг нь хаана", async () => {
+    const s = setup();
+    const unpaid = await createComplaint(s.d, { input });
+    const c = await paid(s);
+    const url = await reissueLink(s.d, c.id);
+    expect(await viewByToken(s.d, c.token)).toBeNull();
+    expect((await view(s, url!.split("/").pop()!)).status).toBe("DONE");
+    s.advance(DAY + 1000);
+    expect(await cleanup(s.d)).toEqual({ expired: 1, purged: 0 });
+    expect(await s.d.store.getById(unpaid.id)).toMatchObject({ status: "EXPIRED", input: null });
+    s.advance(30 * DAY);
+    expect((await cleanup(s.d)).purged).toBe(1);
+    expect(await s.d.store.getById(c.id)).toMatchObject({ status: "DELETED", input: null, result: null });
+  });
+  it("төлсөн ч бичиг гараагүй бол 30 хоногийн дараа алга болохгүй, дахин бөглөж болно", async () => {
+    const s = setup();
+    const c = await old(s, { input: v1 });
+    s.advance(31 * DAY);
+    await cleanup(s.d);
+    expect(await s.d.store.getById(c.id)).toMatchObject({ status: "NEEDS_REVISION", input: null, result: null });
+    await revise(s.d, c.token, input);
+    expect((await view(s, c.token)).status).toBe("DONE");
+  });
+  it("буцаасан гэж зөвхөн бичиг гараагүйд тэмдэглэнэ; болиулж болно", async () => {
+    const s = setup();
+    expect(await markRefunded(s.d, (await paid(s)).id)).toBe(false);
+    const c = await old(s, { input: v1 });
+    expect(await markRefunded(s.d, c.id)).toBe(true);
+    expect(await view(s, c.token)).toMatchObject({ status: "FAILED", refunded: true, revisionAvailable: false });
+    await expect(revise(s.d, c.token, input)).rejects.toMatchObject({ code: "bad_state" });
+    expect(await undoRefund(s.d, c.id)).toBe(true);
+    expect(await adminRetry(s.d, c.id)).toBe(true);
+    await jobsIdle();
+    expect(await view(s, c.token)).toMatchObject({ status: "NEEDS_REVISION", refunded: false });
+  });
+  it("устгавал агуулга тэр дор устна", async () => {
+    const s = setup();
+    const c = await paid(s);
+    expect(await deleteComplaint(s.d, c.token)).toBe(true);
+    expect(await view(s, c.token)).toMatchObject({ status: "DELETED", result: null, input: null });
+  });
+});
+
+it("багцаас эхлүүлнэ: төлбөргүй, бүртгэлд орно; буцаавал багцад нэмэгдэнэ; хууль нь зөрсөн бол багцаас хасахгүй", async () => {
+  const s = setup();
   const p = await onePass(s.d.now);
   s.d.pass = p.pass;
   const c = await createComplaint(s.d, { input });
+  s.d.library = loanLawChanged();
+  expect(await payWithPass(s.d, c.token, "a")).toBe("closed");
+  expect(await p.used()).toBe(0);
+  s.d.library = citedLibrary();
   expect(await payWithPass(s.d, c.token, "b")).toBe("none");
   expect(await payWithPass(s.d, c.token, "a")).toBe("ok");
   await jobsIdle();

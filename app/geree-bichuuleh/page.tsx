@@ -6,9 +6,9 @@ import { PassHint } from "@/components/pass/PassHint";
 import { tg } from "@/data/prices";
 import { draftConfig } from "@/lib/bichuuleh/config";
 import { getDraftDeps } from "@/lib/bichuuleh/deps";
-import { draftOpen, freeOpen } from "@/lib/bichuuleh/service";
+import { closedTypes, draftOpen } from "@/lib/bichuuleh/service";
 import { passOffer } from "@/lib/pass/offer";
-import { draftTypeParam, freeParam, type TypeQuery } from "@/lib/home/type-param";
+import { draftParam, type TypeQuery } from "@/lib/home/type-param";
 
 export const dynamic = "force-dynamic";
 
@@ -38,26 +38,25 @@ export default async function DraftFormPage({ searchParams }: { searchParams: Ty
       </div>
     );
   }
-  const free = await freeOpen(d);
-  const query = await searchParams;
-  const asked = draftTypeParam(query.type);
-  const type = asked === "free" && !free ? null : asked;
-  const offer = await passOffer();
+  const [query, shut, offer] = await Promise.all([searchParams, closedTypes(d), passOffer()]);
+  const asked = draftParam(query);
+  // Хууль нь өөрчлөгдөж түр зогссон төрлийн холбоосоор орвол жагсаалтаас эхэлнэ: шалтгаан нь тэнд бичээстэй
+  const preset = asked && shut.some((c) => c.type === asked.type && !c.about) ? null : asked;
   return (
     <div className="mx-auto max-w-3xl space-y-8">
-      <InAppHint type={type} />
+      <InAppHint type={preset?.type} name={preset?.name} />
       <FormIntro
-        title={free ? "Гэрээ, бичиг бичүүлэх" : "Гэрээ бичүүлэх"}
-        lead={free ? "Асуултад нэг нэгээр нь хариулаарай. Хуулийн үндэслэлтэй, гарын үсэг зурахад бэлэн гэрээ, нэхэмжлэл, гомдол, итгэмжлэл зэрэг бичгийг энгийн тайлбарын хамт авна." : "Асуултад нэг нэгээр нь хариулаарай. Хуулийн үндэслэлтэй, гарын үсэг зурахад бэлэн гэрээ, энгийн тайлбарын хамт авна."}
+        title="Гэрээ, бичиг бичүүлэх"
+        lead="Асуултад нэг нэгээр нь хариулаарай. Хуультай тулгасан бэлэн заалтаас таны нөхцөлөөр гэрээ, нэхэмжлэл, гомдол, итгэмжлэл шууд гарна. Энгийн тайлбар нь хамт очно."
         price={tg(d.priceMnt)}
-        time={free ? "Асуултад 5 орчим минут, бичихэд 1–15 минут" : "Асуултад 5 орчим минут, бичихэд 1–3 минут"}
+        time="Асуултад 5 орчим минут, төлмөгц шууд гарна"
         get="Гэрээ, хавсралт (PDF), тайлбар"
         wrong={{ q: "Бэлэн гэрээ байгаа юу?", href: "/geree", label: "Гэрээ шалгуулах" }}
         more="/services/geree-bichuuleh"
       />
       <PassHint offer={offer} />
       <div className="card p-5 sm:p-8">
-        <DraftWizard mode="create" priceMnt={d.priceMnt} preset={type} paper={type === "free" ? freeParam(query) : null} free={free} inPass={offer.left > 0} />
+        <DraftWizard mode="create" priceMnt={d.priceMnt} preset={preset} closed={shut.map(({ type, about, from }) => ({ type, about, from }))} inPass={offer.left > 0} />
       </div>
     </div>
   );

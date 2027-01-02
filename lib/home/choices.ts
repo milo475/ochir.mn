@@ -1,11 +1,11 @@
-import { contractDef } from "@/lib/bichuuleh/registry";
-import { DRAFT_TYPES, type DraftType } from "@/lib/bichuuleh/types";
+import { CONTRACT_GROUPS, PAPER_GROUPS } from "@/lib/bichuuleh/catalog";
+import type { DraftType } from "@/lib/bichuuleh/types";
 import { CONTRACT_TYPES, CONTRACT_TYPE_LABEL, type ContractType } from "@/lib/geree/types";
-import { COMPLAINT_TYPE_LABEL, DOOR_TYPES, type ComplaintType } from "@/lib/gomdol/types";
+import { COMPLAINT_TYPES, COMPLAINT_TYPE_LABEL, type ComplaintType } from "@/lib/gomdol/types";
 
 /**
  * Нүүрний дүрстэй товчнууд (2026-12-24): хаалга бүрт хамгийн түгээмэл нь (зургаа хүртэл). Дарахад маягт тухайн төрлөөр
- * нээгдэнэ (`?type=`). Товчгүй үлдсэн төрлийг `restOf` нэрлэнэ — жагсаалт төрлүүдээс өөрөө гардаг тул хоцрохгүй.
+ * нээгдэнэ (`?type=`). Товчгүй үлдсэнийг `restOf` нэрлэнэ (бичүүлэх 80 орчим төрлийг сэдвээр нь) — жагсаалтаас өөрөө гардаг.
  */
 export type ChoiceDoor = "/geree" | "/geree-bichuuleh" | "/margaan" | "/gomdol";
 export type ChoiceType = ContractType | ComplaintType | DraftType;
@@ -28,7 +28,8 @@ export const DOOR_CHOICES: Record<ChoiceDoor, readonly Choice[]> = {
     { type: "rental", label: "Байр түрээс" },
     { type: "vehicle", label: "Машин зарах, авах" },
     { type: "work", label: "Ажил, засвар" },
-    { type: "free", label: "Өөр гэрээ, бичиг" },
+    { type: "employment", label: "Ажилд авах" },
+    { type: "claim", label: "Нэхэмжлэл" },
   ],
   "/margaan": [
     { type: "purchase", label: "Байр, машин авсан" },
@@ -48,13 +49,13 @@ export const DOOR_CHOICES: Record<ChoiceDoor, readonly Choice[]> = {
   ],
 };
 
-const ALL: Record<ChoiceDoor, readonly ChoiceType[]> = { "/geree": CONTRACT_TYPES, "/geree-bichuuleh": DRAFT_TYPES, "/margaan": DOOR_TYPES.signed, "/gomdol": DOOR_TYPES.none };
+const ALL: Record<Exclude<ChoiceDoor, "/geree-bichuuleh">, readonly ChoiceType[]> = { "/geree": CONTRACT_TYPES, "/margaan": COMPLAINT_TYPES, "/gomdol": COMPLAINT_TYPES };
 const lower = (s: string) => s.charAt(0).toLocaleLowerCase("mn") + s.slice(1);
 
-/** Товчгүй үлдсэн төрлүүдийн нэр («Бусад»-аас бусад) */
+/** Товчгүй үлдсэн төрлүүдийн нэр («Бусад»-аас бусад); гэрээ бичүүлэхэд сэдвүүд нь */
 export function restOf(door: ChoiceDoor): string[] {
+  if (door === "/geree-bichuuleh") return [...CONTRACT_GROUPS, ...PAPER_GROUPS].map((g) => lower(g.title));
   const shown = new Set(DOOR_CHOICES[door].map((c) => c.type));
-  const label = (t: ChoiceType) =>
-    door === "/geree" ? CONTRACT_TYPE_LABEL[t as ContractType] : door === "/geree-bichuuleh" ? contractDef(t as DraftType).label : COMPLAINT_TYPE_LABEL[t as ComplaintType];
+  const label = (t: ChoiceType) => (door === "/geree" ? CONTRACT_TYPE_LABEL[t as ContractType] : COMPLAINT_TYPE_LABEL[t as ComplaintType]);
   return ALL[door].filter((t) => t !== "other" && !shown.has(t)).map((t) => lower(label(t)));
 }

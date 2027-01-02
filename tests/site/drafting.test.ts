@@ -9,17 +9,16 @@ import { GET as ogImage } from "@/app/services/geree-bichuuleh/og/route";
 import DraftServicePage, { generateMetadata as landingMeta } from "@/app/services/geree-bichuuleh/page";
 import sitemap from "@/app/sitemap";
 import TermsPage, { generateMetadata as termsMeta } from "@/app/terms/page";
-import { SAMPLE_CLAUSES, SAMPLE_DETAILS, SAMPLE_INPUT } from "@/components/bichuuleh/landing/sample";
+import { SAMPLE_DETAILS, SAMPLE_INPUT } from "@/components/bichuuleh/landing/sample";
 import { loadDetails, saveDetails } from "@/components/bichuuleh/storage";
 import { faqCategories } from "@/data/faq";
 import { draftConfig } from "@/lib/bichuuleh/config";
 import { draftInputZ } from "@/lib/bichuuleh/input";
-import { CONTRACTS } from "@/lib/bichuuleh/registry";
+import { buildContract, hasBlanks } from "@/lib/bichuuleh/build";
+import { CATALOG, CONTRACT_GROUPS, PAPER_GROUPS, catalogHref } from "@/lib/bichuuleh/catalog";
 import { startDraft, withDraftType, type WizardState } from "@/lib/bichuuleh/start";
-import { DRAFT_TYPES } from "@/lib/bichuuleh/types";
-import { verifyExtra } from "@/lib/bichuuleh/verify";
 import { DOOR_CHOICES, restOf } from "@/lib/home/choices";
-import { draftTypeParam } from "@/lib/home/type-param";
+import { draftParam } from "@/lib/home/type-param";
 import { mainNav, serviceLinks } from "@/lib/nav";
 import { siteDescription } from "@/lib/site";
 
@@ -78,18 +77,17 @@ describe("нээлттэй үед", () => {
     expect(home).toContain('href="/services/geree-bichuuleh#sample"');
   });
 
-  it("гэрээний төрөл бүр нүүрэнд товчоор эсвэл «Бас:» мөрөнд, танилцуулгад картаар", () => {
-    const shown = DOOR_CHOICES["/geree-bichuuleh"].map((c) => c.type as string);
-    expect(shown.length + restOf("/geree-bichuuleh").length).toBe(DRAFT_TYPES.length);
+  it("түгээмэл нь нүүрэнд товчоор, сэдвүүд нь «Бас:» мөрөнд, танилцуулгад бүх нэр холбоостой", () => {
+    expect(restOf("/geree-bichuuleh")).toHaveLength(CONTRACT_GROUPS.length + PAPER_GROUPS.length);
     const page = html(createElement(DraftServicePage));
-    for (const c of CONTRACTS) expect(page).toContain(`href="/geree-bichuuleh?type=${c.type}"`);
+    for (const o of CATALOG) expect(page, o.label).toContain(`href="${catalogHref(o).replace(/&/g, "&amp;")}"`);
     expect(text(page)).not.toMatch(/100 ?%|баталгаатай ялна|хуульч бичсэн/i);
   });
 
-  it("цэс, асуулт, sitemap", () => {
-    expect(mainNav(true).map((n) => n.label)).toEqual(["Нүүр", "Гэрээ шалгах", "Гэрээ бичүүлэх", "Гомдол бичих", "Миний бичгүүд", "Асуулт"]);
+  it("цэс, асуулт, sitemap", async () => {
+    expect(mainNav(true).map((n) => n.label)).toEqual(["Нүүр", "Гэрээ шалгах", "Гэрээ бичүүлэх", "Гомдол бичих", "Хууль", "Заавар", "Миний бичгүүд", "Асуулт"]);
     expect(faqCategories(true).map((c) => c.id)).toEqual(["general", "geree", "bichuuleh", "gomdol"]);
-    expect(sitemap().map((e) => e.url).join(" ")).toContain("/services/geree-bichuuleh");
+    expect((await sitemap()).map((e) => e.url).join(" ")).toContain("/services/geree-bichuuleh");
   });
 });
 
@@ -119,24 +117,24 @@ describe("нүүрнээс сонгосон төрөл (?type=)", () => {
   const loan: WizardState = { type: "loan", answers: { amount: "100" }, situation: "x" };
 
   it("зөвхөн бидний бичдэг төрлийг авна", () => {
-    expect(draftTypeParam("rental")).toBe("rental");
-    for (const v of ["sale", "", undefined, ["loan"]]) expect(draftTypeParam(v)).toBeNull();
+    expect(draftParam({ type: "rental" })).toEqual({ type: "rental" });
+    for (const v of ["xxx", "", undefined, ["loan"]]) expect(draftParam({ type: v })).toBeNull();
   });
 
   it("ноороггүй бол шууд асуулт руу, «сэргээлээ» гэхгүй", () => {
-    expect(startDraft({ draft: null, preset: "work", base })).toEqual({ state: { ...base, type: "work" }, step: 1, restored: false });
+    expect(startDraft({ draft: null, preset: { type: "work" }, base })).toEqual({ state: { ...base, type: "work" }, step: 1, restored: false });
     expect(startDraft({ draft: null, preset: null, base })).toBeNull();
   });
 
   it("ижил төрлийн ноорог үргэлжилнэ", () => {
-    expect(startDraft({ draft: { step: 4, state: loan }, preset: "loan", base })).toEqual({ state: loan, step: 4, restored: true });
-    expect(startDraft({ draft: { step: 0, state: loan }, preset: "loan", base })?.step).toBe(1);
+    expect(startDraft({ draft: { step: 4, state: loan }, preset: { type: "loan" }, base })).toEqual({ state: loan, step: 4, restored: true });
+    expect(startDraft({ draft: { step: 0, state: loan }, preset: { type: "loan" }, base })?.step).toBe(1);
   });
 
   it("өөр төрөл сонгоход өмнөх хариулт холилдохгүй, буцаж солиход алга болоогүй", () => {
-    const at = startDraft({ draft: { step: 4, state: loan }, preset: "rental", base })!;
+    const at = startDraft({ draft: { step: 4, state: loan }, preset: { type: "rental" }, base })!;
     expect(at).toMatchObject({ step: 1, restored: false, state: { type: "rental", answers: {}, situation: "" } });
-    expect(withDraftType(at.state, "loan")).toEqual(loan);
+    expect(withDraftType(at.state, { type: "loan" })).toEqual(loan);
   });
 
   it("зөвхөн төрлөө сонгосон ноорог бол «сэргээлээ» гэхгүй", () => {
@@ -161,9 +159,8 @@ describe("хөтөчид үлдэх нэр, хаяг", () => {
 });
 
 describe("жишээ гэрээ", () => {
-  it("хариулт нь маягтын шалгалтаар, нэмэлт заалт нь AI-ийнхтэй ижил шалгалтаар орно", () => {
+  it("хариулт нь маягтын шалгалтаар орно, хоосон зураасгүй", () => {
     expect(draftInputZ.parse(SAMPLE_INPUT)).toEqual(SAMPLE_INPUT);
-    const r = verifyExtra({ clauses: SAMPLE_CLAUSES.map(({ text: t, basis }) => ({ text: t, basis })), unused: [], questions: [], cautions: [], explanation: [] }, SAMPLE_INPUT, []);
-    expect(r.clauses).toEqual(SAMPLE_CLAUSES);
+    expect(hasBlanks(buildContract(SAMPLE_INPUT, null, SAMPLE_DETAILS))).toBe(false);
   });
 });

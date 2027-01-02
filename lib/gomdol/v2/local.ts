@@ -1,4 +1,3 @@
-import { DRAFT_TTL_MS } from "@/lib/gomdol/draft";
 import { EMPTY_ME, type Me } from "@/lib/gomdol/v2/docs";
 
 /**
@@ -6,6 +5,8 @@ import { EMPTY_ME, type Me } from "@/lib/gomdol/v2/docs";
  * сонгосон шүүх. Сервер рүү хэзээ ч илгээгдэхгүй.
  */
 
+/** Серверийн хадгалах хугацаатай ижил 30 хоногоос хуучин ноорогийг сэргээхгүй */
+export const DRAFT_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 export const ME_KEY = "ochir-gomdol-me";
 /** Ноорог хаалга тус бүрт тусдаа («Гэрээ хийсэн» — ochir-margaan-draft); засварт token-оор */
 export const wizardKey = (token?: string, door: "none" | "signed" = "none") => {

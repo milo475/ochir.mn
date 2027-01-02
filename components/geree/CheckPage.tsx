@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import type { Fix } from "@/lib/geree/check/fix";
 import type { CheckView } from "@/lib/geree/service";
 import type { PassOffer } from "@/lib/pass/offer";
 import { messengerUrl, phone, phoneHref } from "@/lib/site";
@@ -13,8 +14,7 @@ import { PayChoice } from "../pass/PayChoice";
 import { SaveLink } from "../SaveLink";
 import { PagePicker, appendPages, type PageItem } from "./PagePicker";
 import { ProposalPanel } from "./ProposalPanel";
-import { proposalModel } from "@/lib/geree/proposal";
-import { EMPTY_ME } from "@/lib/gomdol/v2/docs";
+import { proposalItems } from "@/lib/geree/proposal";
 import { ReportView } from "./ReportView";
 import { forgetCheck, saveCheck } from "./storage";
 
@@ -121,6 +121,23 @@ export function CheckPage({ token, initial, proposal = false, offer }: { token: 
     }
   }
 
+  /** Уншилтыг засах, тал, төрлөө солих: тайлан шинэчлэгдэнэ */
+  const fix = useCallback(
+    async (f: Fix): Promise<string | null> => {
+      try {
+        const r = await fetch(`/api/geree/${token}/fix`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(f) });
+        const body = (await r.json().catch(() => null)) as (CheckView & { error?: string }) | null;
+        if (!r.ok || !body?.status) return body?.error ?? "Уучлаарай, хадгалж чадсангүй. Дахин оролдоно уу.";
+        setV(body);
+        if (f.act === "rules") window.scrollTo({ top: 0 });
+        return null;
+      } catch {
+        return "Интернэт холболтоо шалгаад дахин оролдоно уу.";
+      }
+    },
+    [token],
+  );
+
   async function remove() {
     setBusy(true);
     setError(null);
@@ -171,7 +188,7 @@ export function CheckPage({ token, initial, proposal = false, offer }: { token: 
           <h2 className="text-xl font-bold">{v.status === "ANALYZING" ? "Гэрээг шалгаж байна…" : "Гэрээг уншиж байна…"}</h2>
           <p className="text-[15px] leading-relaxed">
             {v.status === "ANALYZING"
-              ? "Заалт бүрийг хуулийн албан ёсны тексттэй тулгаж, ишлэл бүрийг нягталж байна. Ихэвчлэн хэдэн минут."
+              ? "Гэрээг хоёр удаа тусад нь уншиж, заалтуудыг тогтсон дүрэмтэй тулгаж байна. Ихэвчлэн хэдэн минут болно."
               : "Хуудсуудыг уншиж текст болгож байна. Уншиж дуусмагц зургуудыг устгана."}
           </p>
           {v.delayed && (
@@ -240,7 +257,12 @@ export function CheckPage({ token, initial, proposal = false, offer }: { token: 
             </button>
           </div>
           {v.deleteAt && <p className="text-[13px] text-muted">Тайлан, уншсан текст {dateText(v.deleteAt)}-нд автоматаар устна.</p>}
-          {proposal && proposalModel(v.report, v.transcript, v.context, EMPTY_ME, new Date(v.createdAt)) && (
+          {v.message && (
+            <p className="no-print rounded-lg border border-accent/50 bg-accent-soft p-3.5 text-[15px] leading-relaxed text-ink" role="status">
+              {v.message}
+            </p>
+          )}
+          {proposal && proposalItems(v.report, v.transcript).length > 0 && (
             <div className="no-print flex gap-2" role="tablist" aria-label="Бичиг">
               {(
                 [
@@ -264,7 +286,7 @@ export function CheckPage({ token, initial, proposal = false, offer }: { token: 
           {proposal && tab === "proposal" ? (
             <ProposalPanel report={v.report} transcript={v.transcript} context={v.context} date={v.createdAt} />
           ) : (
-            <ReportView report={v.report} transcript={v.transcript} typeLabel={v.typeLabel} date={v.createdAt} pages={v.pageCount} />
+            <ReportView report={v.report} transcript={v.transcript} typeLabel={v.typeLabel} date={v.createdAt} pages={v.pageCount} switches={v.switches} onFix={fix} />
           )}
           <LawyerReview kind="geree" token={token} />
         </>

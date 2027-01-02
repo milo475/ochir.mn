@@ -3,8 +3,24 @@ import type { LawArticleData, LawParagraph, LibraryCode } from "@/lib/geree/type
 import { laterDay } from "@/lib/laws/rules";
 import { charsOf, titleOf, type LawsStore } from "@/lib/laws/store";
 
+const toArticle = (r: { id: string; lawCode: string; number: string; title: string; paragraphs: unknown; text: string; sourceUrl: string }): LawArticleData => ({
+  id: r.id,
+  lawCode: r.lawCode as LibraryCode,
+  number: r.number,
+  title: r.title,
+  paragraphs: r.paragraphs as LawParagraph[],
+  text: r.text,
+  sourceUrl: r.sourceUrl,
+});
+
 export function prismaLawsStore(client: () => Promise<PrismaClient>): LawsStore {
   return {
+    searchesCore: true,
+    async search(words, limit) {
+      if (!words.length) return [];
+      const has = (w: string) => ({ OR: [{ text: { contains: w, mode: "insensitive" as const } }, { title: { contains: w, mode: "insensitive" as const } }] });
+      return (await (await client()).lawArticle.findMany({ where: { AND: words.map(has) }, take: limit })).map(toArticle);
+    },
     all: async () => (await client()).law.findMany({ orderBy: { id: "asc" } }),
     async saveList(laws, now) {
       const db = await client();
@@ -62,7 +78,7 @@ export function prismaLawsStore(client: () => Promise<PrismaClient>): LawsStore 
       const byId = new Map((await (await client()).lawArticle.findMany({ where: { id: { in: ids } } })).map((r) => [r.id, r]));
       return ids.flatMap((id): LawArticleData[] => {
         const r = byId.get(id);
-        return r ? [{ id: r.id, lawCode: r.lawCode as LibraryCode, number: r.number, title: r.title, paragraphs: r.paragraphs as unknown as LawParagraph[], text: r.text, sourceUrl: r.sourceUrl }] : [];
+        return r ? [toArticle(r)] : [];
       });
     },
   };

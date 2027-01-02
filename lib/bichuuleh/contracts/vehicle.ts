@@ -1,3 +1,4 @@
+import { LABELS } from "@/lib/bichuuleh/catalog";
 import { SIGNING, YES, YES_NO, equalParts, num, other, penaltyQuestions, rows } from "@/lib/bichuuleh/contracts/common";
 import { BLANK_DATE, LINE, SHORT_LINE, addMonths, byDayMn, dayMn, mnt, mntWords, orLine, percent } from "@/lib/bichuuleh/text";
 import type { Answers, AttachmentSource, BuildContext, ClauseSource, ContractDef, DraftQuestion, Note } from "@/lib/bichuuleh/types";
@@ -130,8 +131,7 @@ function quality(c: BuildContext): ClauseSource[] {
 
 export const vehicle: ContractDef = {
   type: "vehicle",
-  label: "Машин худалдах гэрээ",
-  hint: "Иргэд хоорондоо автомашин худалдах, худалдаж авахад",
+  ...LABELS.vehicle,
   title: "АВТОМАШИН ХУДАЛДАХ-ХУДАЛДАН АВАХ ГЭРЭЭ",
   basis: "Иргэний хуулийн 243 дугаар зүйлийг",
   roles,
@@ -155,8 +155,7 @@ export const vehicle: ContractDef = {
     { key: "sellerAccount", label: "Худалдагчийн данс (мөнгө авах)", placeholder: "Банк, дансны дугаар" },
     ...(a.defects === YES ? [{ key: "defects", label: "Мэдэж байгаа эвдрэл, осол", placeholder: "Мөр бүрд нэгийг бичнэ. Ж: Зүүн урд хаалга будагтай", multiline: true }] : []),
   ],
-  articles: ["IH-75", "IH-82", "IH-111", "IH-112", "IH-189", "IH-205", "IH-211", "IH-219", "IH-225", "IH-227", "IH-232", "IH-233", "IH-243", "IH-245", "IH-247", "IH-251", "IH-252", "IH-253", "IH-254", "IH-255", "IH-256", "IH-257", "IH-258", "IH-261", "IH-262", "IH-263", "IH-264"],
-  coded: "the price, when and in what parts it is paid, the deposit, when ownership passes, the registration, taxes, fines and transfer costs, the number plate, the warranty and defects found later, late-payment penalties",
+  sample: { side: SELL, owner: YES, pledged: "Үгүй", price: "25000000", pay: PAY_LATER, advance: "2000000", forfeit: YES, down: "10000000", parts: "7", firstPay: "2027-02-28", title: OWN_AFTER, handover: "2027-01-15", plate: PLATE_WITH, costs: COST_BUYER, defects: YES, after: WARRANTY, warrantyDays: "30", penalty: YES, penaltyRate: "0.1" },
   situationExamples: ["Өвлийн дугуйг нь машинтай хамт өгнө.", "Худалдагч машинаа өгөхөөс өмнө тосыг нь сольж өгнө."],
 
   sections(c) {
@@ -332,7 +331,6 @@ export const vehicle: ContractDef = {
     }
     return out;
   },
-  noteLaws: ["232.7", "232.8", "233.3", "233.4", "254.6", "254.7", "255.1.1", "255.2", "257.1", "264.1"],
 
   beforeSigning(c) {
     return [

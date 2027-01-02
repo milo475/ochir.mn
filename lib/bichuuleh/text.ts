@@ -57,6 +57,15 @@ export const monthlyDayMn = (iso: string) => dayMn(iso).split(" сарын ").at
 /** «… 15-ны өдрийн дотор» */
 export const byDayMn = (iso: string) => dayMn(iso).replace(/өдөр$/, "өдрийн дотор");
 
+/** «… 15-ны өдрөөс» */
+export const fromDayMn = (iso: string) => dayMn(iso).replace(/өдөр$/, "өдрөөс");
+/** «… 15-ны өдрийг дуустал» */
+export const untilDayMn = (iso: string) => dayMn(iso).replace(/өдөр$/, "өдрийг дуустал");
+/** Сарын өдөр: 5 → «5-ны өдөр» */
+export const dayNo = (d: number) => `${d}-${daySuffix(d)} өдөр`;
+/** Сарын өдөр: 5 → «5-ны өдрийн дотор» */
+export const byDayNo = (d: number) => `${d}-${daySuffix(d)} өдрийн дотор`;
+
 export const percent = (s: string) => s.replace(".", ",");
 
 // ───────────────────────── Огноо, хүү ─────────────────────────
@@ -71,6 +80,13 @@ export function addMonths(iso: string, n: number): string {
   const last = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
   first.setUTCDate(Math.min(d.getUTCDate(), last));
   return toIso(first);
+}
+
+/** n хоногийн дараах өдөр */
+export function addDays(iso: string, n: number): string {
+  const d = toUtc(iso);
+  d.setUTCDate(d.getUTCDate() + n);
+  return toIso(d);
 }
 
 /** Бүтэн сар + үлдсэн хоног */
@@ -89,4 +105,10 @@ export function interestFor(balance: number, monthlyPercent: number, from: strin
   return months < freeMonths ? 0 : Math.round((balance * monthlyPercent * (months - freeMonths + days / 30)) / 100);
 }
 
+/** Эхэлсэн өдрөөс n сар үргэлжлэх хугацааны сүүлийн өдөр */
+export const lastDay = (iso: string, months: number): string => addDays(addMonths(iso, months), -1);
+
 export const daysBetween = (from: string, to: string) => Math.round((toUtc(to).getTime() - toUtc(from).getTime()) / 86_400_000);
+
+/** Одоо захиалж болохгүй төрлийн тэмдэглэл. `from` — үндэслэл болсон хууль нь мөрдөж эхлэх өдөр; null бол хуулийн өөрчлөлтийг шалгаж байгаа */
+export const closedNote = (from: string | null): string => (from ? `Шинэ хуулиар ${fromDayMn(from)} нээгдэнэ` : "Хуульд өөрчлөлт орсон тул шалгаж байна");

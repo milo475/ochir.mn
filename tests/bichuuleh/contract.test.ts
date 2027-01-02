@@ -6,9 +6,9 @@ import { ContractDocument } from "@/components/bichuuleh/ContractDocument";
 import { schedule } from "@/lib/bichuuleh/contracts/loan";
 import { buildContract, context, contractNotes, contractText, hasBlanks } from "@/lib/bichuuleh/build";
 import { draftInputError, visibleDraftQuestions } from "@/lib/bichuuleh/input";
-import { CONTRACTS } from "@/lib/bichuuleh/registry";
+import { fromFree } from "@/lib/bichuuleh/legacy";
 import { addMonths, dayMn, interestFor, numberWords } from "@/lib/bichuuleh/text";
-import type { Details } from "@/lib/bichuuleh/types";
+import { stopsOf, type Details } from "@/lib/bichuuleh/types";
 import { contractPdf, type FontStyle } from "@/lib/pdf/document";
 import { HEIGHT, MARGIN, layout, type Fonts } from "@/lib/pdf/layout";
 import { makePdf } from "@/lib/pdf/make";
@@ -52,7 +52,7 @@ describe("бичвэрийн хэлбэр", () => {
 describe("зээлийн гэрээ", () => {
   it("бүх хослолд эвдэрсэн текст, давхар дугаар гарахгүй", () => {
     const pick = (q: ReturnType<typeof visibleDraftQuestions>[number]): string[] => {
-      if (q.options) return q.options.filter((o) => o !== q.stop?.is);
+      if (q.options) return q.options.filter((o) => !stopsOf(q).some((s) => s.is === o));
       if (q.kind === "date") return [q.id === "handoverDate" ? "2027-01-10" : "2027-04-10", "Хоосон үлдээх"];
       return [q.kind === "money" ? "1000001" : q.kind === "count" ? (q.id === "freeMonths" ? "2" : "7") : String(q.max)];
     };
@@ -69,7 +69,6 @@ describe("зээлийн гэрээ", () => {
       const said = [...notes.explanation, ...notes.cautions.map((x) => x.text)];
       expect(said.join("\n")).not.toMatch(/undefined|null|NaN|\$\{| {2}/);
       expect(new Set(said).size).toBe(said.length);
-      for (const x of notes.cautions) if (x.law) expect(CONTRACTS[0]!.noteLaws).toContain(x.law);
       const t = contractText(m);
       expect(t).not.toMatch(/undefined|null|NaN|\$\{| {2}/);
       const nos = m.sections.flatMap((s) => s.clauses.map((c) => c.no));
@@ -196,10 +195,6 @@ describe("зээлийн гэрээ", () => {
     for (const x of ["5 000 000", "3 удаа", "2027 оны 1 дүгээр сарын 31-ний", "5 212 500", "2,5 хувийн", "0,1 хувийн", "30 хоногоос"]) expect(t).toContain(x);
   });
 
-  it("заалт бүрийн эшлэл AI-д өгөх зүйлсийн жагсаалтад эсвэл мэдэгдэж буй зүйлд", () => {
-    for (const d of CONTRACTS)
-      for (const s of buildContract(make(SAMPLES[d.type], "", d.type)).sections) for (const c of s.clauses) for (const l of [...c.law, ...d.noteLaws]) expect([...d.articles, "IH-42"]).toContain(`IH-${l.split(".")[0]}`);
-  });
 });
 
 describe("хариулт шалгах", () => {
@@ -226,14 +221,14 @@ describe("хариулт шалгах", () => {
 describe("дэлгэц, PDF ижил", () => {
   const load = async (s: FontStyle) => new Uint8Array(readFileSync(`public/fonts/liberation-serif-2.1.5/LiberationSerif-${{ regular: "Regular", bold: "Bold", italic: "Italic" }[s]}.ttf`));
   const squash = (t: string) => t.replace(/<[^>]+>/g, "").replace(/\s+/g, "");
-  const extra = [{ id: "C1", text: "Зээлдэгч зээлийн мөнгийг зөвхөн автомашин засварлуулахад зарцуулна.", basis: "x" }];
+  const OWN = "Зээлдэгч зээлийн мөнгийг зөвхөн автомашин засварлуулахад зарцуулна.";
   it("ижил текст, хавсралт шинэ хуудаснаас, захаас хэтрэхгүй", async () => {
     const fonts: Fonts = {};
     for (const s of ["regular", "bold", "italic"] as const) fonts[s] = new TrueTypeFont(await load(s));
-    const files = { loan: "Zeeliin-geree", rental: "Suuts-hulsluh-geree", vehicle: "Mashin-hudaldah-geree", work: "Ajil-guitsetgeh-geree", free: "Bichig" };
-    const added = (["rental", "vehicle", "work"] as const).map((t) => make(SAMPLES[t], "", t));
-    for (const i of [full, min, make({ ...FULL_ANSWERS, months: "60" }), ...added]) {
-      const m = buildContract(i, extra, DETAILS);
+    const files: Record<string, string> = { loan: "Zeeliin-geree", rental: "Oron-suuts-hulsluh-geree", vehicle: "Avtomashin-hudaldah-hudaldan-avah-geree", work: "Ajil-guitsetgeh-geree" };
+    const added = (["rental", "vehicle", "work"] as const).map((t) => make(SAMPLES[t], OWN, t));
+    for (const i of [make(FULL_ANSWERS, OWN), make(MIN_ANSWERS, OWN), make({ ...FULL_ANSWERS, months: "60" }, OWN), ...added]) {
+      const m = buildContract(i, null, DETAILS);
       const doc = contractPdf(m, "2027.01.09");
       expect(doc.fileName).toBe(`${files[i.type]}-2027-01-09.pdf`);
       const pages = layout(doc.blocks, fonts);
@@ -253,14 +248,22 @@ describe("дэлгэц, PDF ижил", () => {
         expect(page).toBeDefined();
       }
     }
-    const made = await makePdf(contractPdf(buildContract(full, extra, DETAILS), "2027.01.09"), load);
+    const made = await makePdf(contractPdf(buildContract(make(FULL_ANSWERS, OWN), null, DETAILS), "2027.01.09"), load);
     expect(made.missing).toEqual([]);
     if (process.env.PDF_OUT) (await import("node:fs")).writeFileSync(process.env.PDF_OUT, made.bytes);
   });
-  it("AI-ийн нэмэлт «Бусад зүйл»-ийн өмнө, тусдаа бүлэгт", () => {
-    const m = buildContract(full, extra, DETAILS);
+  it("хүний өөрийн нөхцөл «Бусад зүйл»-ийн өмнө, тусдаа бүлэгт, үгчлэн", () => {
+    const m = buildContract(make(FULL_ANSWERS, `- ${OWN}\nби данс солигдвол танд хэлнэ`), null, DETAILS);
     expect(m.sections.map((s) => s.heading).slice(-2)).toEqual(["Нэмэлт нөхцөл", "Бусад зүйл"]);
-    expect(m.sections.at(-2)!.clauses[0]).toMatchObject({ no: "6.1", ai: "C1" });
+    expect(m.sections.at(-2)!.clauses).toMatchObject([
+      { no: "6.1", key: "own1", text: OWN, ai: null },
+      { no: "6.2", key: "own2", text: "Зээлдүүлэгч данс солигдвол Зээлдэгчид хэлнэ." },
+    ]);
     expect(hasBlanks(m)).toBe(false);
+  });
+  it("хуучин, AI-ийн найруулсан нэмэлт нөхцөлтэй гэрээ хэвээрээ гарна", () => {
+    const m = buildContract(make(FULL_ANSWERS, OWN), { version: 1, clauses: [{ id: "C1", text: "Зээлдэгч мөнгийг зөвхөн засварт зарцуулна.", basis: OWN }] }, DETAILS);
+    expect(m.sections.at(-2)!.clauses).toEqual([{ no: "6.1", key: "C1", text: "Зээлдэгч мөнгийг зөвхөн засварт зарцуулна.", law: [], ai: "C1" }]);
+    expect(fromFree(make(FULL_ANSWERS))).toEqual(make(FULL_ANSWERS));
   });
 });

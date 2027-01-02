@@ -39,6 +39,7 @@ export async function register() {
       { name: "huulch", run: () => review.cleanup(reviewDeps.getReviewDeps()) },
       { name: "pass", run: () => pass.cleanup(passDeps.getPassDeps()) },
       { name: "account", run: () => account.accountStore().prune(new Date()) },
+      { name: "laws-cited", run: () => laws.citesTick() },
       { name: "stats", run: () => stats.pruneSearches(statsDeps.getStats(), new Date()) },
     ]);
   }

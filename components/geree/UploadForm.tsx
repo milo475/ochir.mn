@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { priceForPages, tierLabels, type Pricing } from "@/lib/geree/price";
 import { missingBeforePay } from "@/lib/geree/ready";
-import { CONTEXT_LIMITS, CONTRACT_SIDES } from "@/lib/geree/context";
-import { CHECK_CARDS, CHECK_GROUPS, checkTypeOf } from "@/lib/geree/options";
+import { kindSides, type CheckKey } from "@/lib/geree/check/kinds";
+import { CONTEXT_LIMITS } from "@/lib/geree/context";
+import { CHECK_CARDS, CHECK_GROUPS, checkRulesOf, checkTypeOf } from "@/lib/geree/options";
 import { CONTRACT_TYPE_LABEL, type ContractType } from "@/lib/geree/types";
 import { OptionPicker } from "../pick/OptionPicker";
 import { PayNote } from "../PayNote";
@@ -16,8 +17,10 @@ import { saveCheck } from "./storage";
 const chip = (on: boolean) =>
   `min-h-[44px] rounded-full border px-4 text-[15px] font-semibold transition-colors ${on ? "border-ink bg-ink text-surface" : "border-line bg-surface text-ink hover:border-ink"}`;
 const priceText = (n: number) => `${String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ")}₮`;
+/** Тал нь тус тусын нэртэй төрөл бол асууна; бусдад нь тайлан дээр, гэрээнд бичигдсэн нэрээр нь асууна */
+const sidesOf = (key: CheckKey): readonly string[] => (kindSides(key)[0] === kindSides("other")[0] ? [] : kindSides(key));
 
-/** /geree — төрөл сонгох → (GEREE_V2: 4 асуулт) → хуудас оруулах → зөвшөөрөл → төлөх */
+/** /geree — төрөл сонгох → (GEREE_V2: байдлаа хэлэх) → хуудас оруулах → зөвшөөрөл → төлөх */
 export function UploadForm({ pricing, ask = false, initialType = null, inPass = false }: { pricing: Pricing; ask?: boolean; initialType?: ContractType | null; /** Багцад нь бичиг үлдсэн */ inPass?: boolean }) {
   const [type, setType] = useState<ContractType | null>(initialType);
   /** Жагсаалтаас сонгосон, эсвэл хүний өөрийнх нь бичсэн нэр; түгээмэл төрөл дарсан бол хоосон */
@@ -38,7 +41,6 @@ export function UploadForm({ pricing, ask = false, initialType = null, inPass = 
   const [party, setParty] = useState("");
   const [partyKind, setPartyKind] = useState<"org" | "person" | "">("");
   const [side, setSide] = useState("");
-  const [amount, setAmount] = useState("");
   const [worry, setWorry] = useState("");
   const [items, setItems] = useState<PageItem[]>([]);
   const [infoOk, setInfoOk] = useState(false);
@@ -56,10 +58,11 @@ export function UploadForm({ pricing, ask = false, initialType = null, inPass = 
   const steps = useFormSteps("geree", ["type", "pages", "consent", "pay"][stage]!, stage, true);
   /** «Таны байдал» хэсэг төрлөө сонгосны дараа л гарна — дугаар алгасахгүй */
   const asking = ask && !!type;
+  const sides = type ? sidesOf(checkRulesOf(type, kind)) : [];
 
   const pick = (t: ContractType, name = "") => {
     hitStart(t);
-    if (t !== type) setSide("");
+    if (!sidesOf(checkRulesOf(t, name)).includes(side)) setSide("");
     setType(t);
     setKind(name);
     setPicking(false);
@@ -83,7 +86,6 @@ export function UploadForm({ pricing, ask = false, initialType = null, inPass = 
         form.append("party", party);
         form.append("partyKind", partyKind);
         form.append("side", side);
-        form.append("amount", amount);
         form.append("worry", worry);
       }
       appendPages(form, items);
@@ -129,7 +131,7 @@ export function UploadForm({ pricing, ask = false, initialType = null, inPass = 
               action="Сонгох"
               ask="Ямар гэрээ болохыг бичээрэй."
               hitsNote="Аль нь ч биш бол дээрх «Сонгох» товчийг дараарай. Таны бичсэн нэрээр шалгана."
-              noneNote="Жагсаалтад ийм гэрээ алга. Зүгээр ээ, «Сонгох» товчийг дараарай. AI гэрээг тань уншаад холбогдох хуулийг нь өөрөө олно."
+              noneNote="Жагсаалтад ийм гэрээ алга. Зүгээр ээ, «Сонгох» товчийг дараарай. Гэрээг тань уншаад аль төрөлд хамаарахыг нь танина."
               cards={CHECK_CARDS}
               cardsTitle="Түгээмэл"
               groups={CHECK_GROUPS}
@@ -147,7 +149,7 @@ export function UploadForm({ pricing, ask = false, initialType = null, inPass = 
       {ask && type && (
         <fieldset className="space-y-4">
           <legend className="text-lg font-bold text-ink">2. Таны байдал</legend>
-          <p className="text-[14px] leading-relaxed text-muted">Хүсвэл хариулаарай. Хариулбал AI гэрээг таны талаас, таны санаа зовсон зүйл рүү төвлөрч шалгана.</p>
+          <p className="text-[14px] leading-relaxed text-muted">Хүсвэл хариулаарай. Хариулбал тайлан таны талаас гарч, санаа зовсон зүйлд тань холбогдох заалтыг эхэнд нь харуулна.</p>
           <label className="block">
             <span className="text-[15px] font-semibold">Хэнтэй гэрээ байгуулах гэж байна вэ?</span>
             <input className="field mt-1" value={party} maxLength={CONTEXT_LIMITS.party} placeholder="Компани эсвэл хүний нэр" onChange={(e) => setParty(e.target.value)} />
@@ -159,24 +161,18 @@ export function UploadForm({ pricing, ask = false, initialType = null, inPass = 
               </button>
             ))}
           </div>
-          <div>
-            <span className="text-[15px] font-semibold">Та аль тал нь вэ?</span>
-            {CONTRACT_SIDES[type].length ? (
+          {sides.length > 0 && (
+            <div>
+              <span className="text-[15px] font-semibold">Та аль тал нь вэ?</span>
               <div className="mt-2 flex flex-wrap gap-2">
-                {CONTRACT_SIDES[type].map((x) => (
+                {sides.map((x) => (
                   <button key={x} type="button" aria-pressed={side === x} onClick={() => setSide(side === x ? "" : x)} className={chip(side === x)}>
                     {x}
                   </button>
                 ))}
               </div>
-            ) : (
-              <input className="field mt-1" value={side} maxLength={CONTEXT_LIMITS.side} placeholder="Жишээ: худалдан авагч" onChange={(e) => setSide(e.target.value)} />
-            )}
-          </div>
-          <label className="block">
-            <span className="text-[15px] font-semibold">Гэрээний дүн</span>
-            <input className="field mt-1" inputMode="numeric" value={amount} maxLength={20} placeholder="Жишээ: 1 200 000" onChange={(e) => setAmount(e.target.value)} />
-          </label>
+            </div>
+          )}
           <label className="block">
             <span className="text-[15px] font-semibold">Юунд санаа зовж байна вэ?</span>
             <textarea

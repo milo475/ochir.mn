@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { AiOutputError, fakeAi, type FakeAiScript, type GereeAi } from "@/lib/geree/ai";
-import { CHECKLISTS, RELEVANT_ARTICLES, requiredArticleIds } from "@/lib/geree/laws/selection";
-import { acceptPayment, adminRetry, cleanup, confirmById, createCheck, deleteCheck, gereeOpen, jobsIdle, markRefunded, payWithPass, reupload, runJob, startPayment, sweep, undoRefund, viewByToken, type GereeDeps } from "@/lib/geree/service";
+import { AiOutputError, fakeAi, type GereeAi } from "@/lib/geree/ai";
+import { isRuleReport, isWork, type CheckReport } from "@/lib/geree/check/types";
+import { requiredArticleIds } from "@/lib/geree/laws/sync";
+import { ServiceError, acceptPayment, adminRetry, cleanup, confirmById, createCheck, deleteCheck, fixCheck, gereeOpen, jobsIdle, markRefunded, payWithPass, reupload, runJob, startPayment, sweep, switchRules, undoRefund, viewByToken, type GereeDeps } from "@/lib/geree/service";
 import { memoryStore } from "@/lib/geree/store-memory";
 import type { StoredFile } from "@/lib/geree/store";
 import { hashToken, newToken } from "@/lib/geree/token";
@@ -10,26 +11,30 @@ import { fakeWire, type WirePort } from "@/lib/geree/wire";
 import { DEFAULT_PRICING } from "@/lib/geree/price";
 import { memoryStats, type StatsStore } from "@/lib/stats/stats";
 import { orderNo } from "@/lib/order-no";
+import { citedLibrary } from "../bichuuleh/library";
 import { onePass } from "../pass/one";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 const jpeg = (i: number): StoredFile => ({ index: i, mime: "image/jpeg", bytes: new Uint8Array([0xff, 0xd8, 0xff, i]) });
 
-const P2326 = "Анзын нэг төрөл болох алдангийг гүйцэтгээгүй үүргийн үнийн дүнгийн 0.5 хувиас илүүгүй хэмжээгээр хоног тутам тооцно.";
+/** Сан бэлэн эсэхийг шалгахад л хэрэгтэй; дүрмийн эшлэлүүд citedLibrary-аас */
 function libraryArticles(): Map<LawCode, LawArticleData[]> {
   const byLaw = new Map<LawCode, LawArticleData[]>();
   for (const id of requiredArticleIds()) {
     const [code, number] = id.split("-") as [LawCode, string];
-    const text = id === "IH-232" ? P2326 : `${number}.1 дэх хэсгийн жишээ текст энд бичигдсэн байна.`;
-    const num = id === "IH-232" ? "232.6" : `${number}.1`;
-    const a: LawArticleData = { id, lawCode: code, number, title: `Зүйл ${number}`, paragraphs: [{ num, text, notes: [] }], text: `${num}.${text}`, sourceUrl: "u" };
-    byLaw.set(code, [...(byLaw.get(code) ?? []), a]);
+    const text = `${number}.1 дэх хэсгийн жишээ текст энд бичигдсэн байна.`;
+    byLaw.set(code, [...(byLaw.get(code) ?? []), { id, lawCode: code, number, title: `Зүйл ${number}`, paragraphs: [{ num: `${number}.1`, text, notes: [] }], text, sourceUrl: "u" }]);
   }
   return byLaw;
 }
+const LIBRARY = citedLibrary();
+const rules = (r: unknown): CheckReport => {
+  if (!r || isWork(r as never) || !isRuleReport(r as never)) throw new Error("тайлан алга");
+  return r as CheckReport;
+};
 
-async function setup(o: { ai?: Partial<FakeAiScript>; wire?: (w: WirePort) => WirePort; stats?: StatsStore } = {}) {
+async function setup(o: { ai?: Partial<GereeAi>; wire?: (w: WirePort) => WirePort; stats?: StatsStore } = {}) {
   let now = new Date("2026-12-14T03:00:00Z");
   const clock = () => now;
   const store = memoryStore(clock);
@@ -37,12 +42,13 @@ async function setup(o: { ai?: Partial<FakeAiScript>; wire?: (w: WirePort) => Wi
   const fw = fakeWire();
   const wire = o.wire ? o.wire(fw) : fw;
   const notes: string[] = [];
-  const calls = { transcribe: 0, analyze: 0, review: 0 };
+  const calls = { transcribe: 0, kind: 0, read: 0, settle: 0 };
   const base = fakeAi(o.ai);
   const ai: GereeAi = {
     transcribe: async (f, x) => (calls.transcribe++, base.transcribe(f, x)),
-    analyze: async (i) => (calls.analyze++, base.analyze(i)),
-    review: async (i) => (calls.review++, base.review(i)),
+    kind: async (i) => (calls.kind++, base.kind(i)),
+    read: async (i) => (calls.read++, base.read(i)),
+    settle: async (i) => (calls.settle++, base.settle(i)),
   };
   const d: GereeDeps = {
     store,
@@ -52,8 +58,7 @@ async function setup(o: { ai?: Partial<FakeAiScript>; wire?: (w: WirePort) => Wi
     notify: async (t) => void notes.push(t),
     siteUrl: "https://ochirservice.com",
     pricing: DEFAULT_PRICING,
-    checklists: CHECKLISTS,
-    relevant: RELEVANT_ARTICLES,
+    library: LIBRARY,
     configured: true,
     stats: o.stats,
   };
@@ -81,9 +86,12 @@ describe("бүтэн мөчлөг", () => {
     await jobsIdle();
     const v = (await viewByToken(s.d, token))!;
     expect(v.status).toBe("DONE");
-    expect(v.report!.findings.length).toBeGreaterThan(0);
-    expect(v.report!.findings[0]!.basis).toBe("law");
-    expect(v.report!.findings.some((f) => f.needsReview)).toBe(false);
+    const rep = rules(v.report);
+    expect(rep).toMatchObject({ key: "rental", guessed: false, side: "a", askSide: true, kept: [] });
+    expect(rep.items.length).toBeGreaterThan(0);
+    // Дүрмийн эшилсэн хууль бүрийн албан бичвэр тайландаа хамт
+    for (const i of rep.items) for (const ref of i.law) expect(rep.laws[ref], `${i.id} ${ref}`).toBeTruthy();
+    expect(rep.items.some((i) => i.law.length > 0)).toBe(true);
     expect(v.transcript).toHaveLength(2);
     expect(v.deleteAt).toBe(new Date(s.d.now().getTime() + 30 * DAY).toISOString());
     expect(await s.store.files(id)).toEqual([]);
@@ -93,20 +101,20 @@ describe("бүтэн мөчлөг", () => {
     expect(rec.tokenHash).not.toContain(token);
   });
 
-  it("AI зардал: унших + шинжлэх + нягтлахын нийлбэр хадгалагдана, хэрэглэгчид харагдахгүй", async () => {
+  it("AI зардал: бичвэр болгох + төрөл таних + хоёр уншилтын нийлбэр хадгалагдана, хэрэглэгчид харагдахгүй", async () => {
     const f = fakeAi();
     const usage = (costUsd: number) => ({ inputTokens: 1000, outputTokens: 100, costUsd });
     const s = await setup({
       ai: {
         transcribe: async (x, o) => ({ ...(await f.transcribe(x, o)), usage: usage(0.25) }),
-        analyze: async (i) => ({ ...(await f.analyze(i)), usage: usage(0.5) }),
-        review: async (i) => ({ ...(await f.review(i)), usage: usage(0.125) }),
+        kind: async (i) => ({ ...(await f.kind(i)), usage: usage(0.125) }),
+        read: async (i) => ({ ...(await f.read(i)), usage: usage(0.25) }),
       },
     });
     const token = await paidCheck(s);
     await runJob(s.d, "chk1");
-    expect(s.calls).toEqual({ transcribe: 1, analyze: 1, review: 1 });
-    expect((await s.store.getById("chk1"))!.usage).toEqual({ inputTokens: 3000, outputTokens: 300, costUsd: 0.875 });
+    expect(s.calls).toEqual({ transcribe: 1, kind: 1, read: 2, settle: 0 });
+    expect((await s.store.getById("chk1"))!.usage).toEqual({ inputTokens: 4000, outputTokens: 400, costUsd: 0.875 });
     expect(JSON.stringify(await viewByToken(s.d, token))).not.toMatch(/costUsd|inputTokens/);
   });
 
@@ -228,18 +236,19 @@ describe("ажил гүйцэтгэгч", () => {
 
   it("Anthropic унтарсан ч орхихгүй: сэргэтэл нь дахин оролдож тайланг гаргана, гэрээг дахин уншихгүй", async () => {
     let down = true;
-    const s = await setup({ ai: { analyze: async (i) => (down ? Promise.reject(Object.assign(new Error("Түрээс алданги"), { name: "APIError", status: 529 })) : fakeAi().analyze(i)) } });
+    const s = await setup({ ai: { read: async (i) => (down ? Promise.reject(Object.assign(new Error("Түрээс алданги"), { name: "APIError", status: 529 })) : fakeAi().read(i)) } });
     const token = await paidCheck(s);
     await runJob(s.d, "chk1");
     expect((await s.store.getById("chk1"))!).toMatchObject({ status: "ANALYZING", attempts: 1, error: "APIError 529" });
     await runJob(s.d, "chk1"); // хүлээх хугацаа дуусаагүй — юу ч хийхгүй
-    expect(s.calls.analyze).toBe(1);
+    expect(s.calls.read).toBe(2);
     for (let i = 0; i < 60; i++) {
       s.advance(30 * 60_000 + 1);
       await sweep(s.d);
       await jobsIdle();
     }
-    expect(s.calls.analyze).toBe(61);
+    expect(s.calls.read).toBe(2 * 61);
+    expect(s.calls.kind).toBe(1);
     expect((await viewByToken(s.d, token))!).toMatchObject({ status: "ANALYZING", delayed: true });
     // 3 дахь оролдлогод нэг л удаа мэдэгдэнэ, агуулгагүй
     expect(s.notes).toHaveLength(1);
@@ -276,56 +285,59 @@ describe("ажил гүйцэтгэгч", () => {
   });
 
   it("AI-ийн хариу 5 удаа ашиглах боломжгүй бол зардлыг зогсоож эзэнд өгнө — төлсөн захиалга алга болохгүй", async () => {
-    const s = await setup({ ai: { analyze: async () => Promise.reject(new AiOutputError("bad", { inputTokens: 10, outputTokens: 10, costUsd: 0.1 })) } });
+    const s = await setup({ ai: { read: async () => Promise.reject(new AiOutputError("bad", { inputTokens: 10, outputTokens: 10, costUsd: 0.1 })) } });
     const token = await paidCheck(s);
     for (let i = 0; i < 8; i++) {
       await sweep(s.d);
       await jobsIdle();
       s.advance(31 * 60_000);
     }
-    expect(s.calls.analyze).toBe(5);
+    expect(s.calls.read).toBe(10);
     const c = (await s.store.getById("chk1"))!;
     expect(c).toMatchObject({ status: "FAILED", aiFailures: 5, deliveredAt: null });
-    expect(c.usage!.costUsd).toBeCloseTo(0.5);
+    expect(c.usage!.costUsd).toBeCloseTo(1);
     expect(s.notes.at(-1)).toContain(orderNo("chk1"));
     expect((await viewByToken(s.d, token))!.message).toMatch(/^Уучлаарай/);
   });
 
-  it("нягтлалт унавал төлөгдсөн шинжилгээг дахин хийлгэхгүй, хянаагүй хувилбарыг хэрэглэгчид харуулахгүй", async () => {
+  it("хоёр уншилтын нэг нь тасарвал бэлэн болсныг нь дахин уншуулахгүй, дутуу тайланг хэрэглэгчид харуулахгүй", async () => {
     let down = true;
-    const s = await setup({ ai: { review: async (i) => (down ? Promise.reject(Object.assign(new Error("x"), { status: 500 })) : fakeAi().review(i)) } });
+    const s = await setup({ ai: { read: async (i) => (i.second && down ? Promise.reject(Object.assign(new Error("x"), { status: 500 })) : fakeAi().read(i)) } });
     const token = await paidCheck(s);
     await runJob(s.d, "chk1");
     expect((await viewByToken(s.d, token))!).toMatchObject({ status: "ANALYZING", report: null });
+    const half = (await s.store.getById("chk1"))!.report;
+    expect(half && isWork(half) && half.one && !half.two).toBe(true);
     down = false;
     s.advance(61_000);
     await runJob(s.d, "chk1");
-    expect(s.calls).toEqual({ transcribe: 1, analyze: 1, review: 2 });
-    const v = (await viewByToken(s.d, token))!;
-    expect(v.status).toBe("DONE");
-    expect(v.report!.findings.length).toBeGreaterThan(0);
-    expect(JSON.stringify(v.report)).not.toMatch(/needsReview|basis":(null|"sale"|"work")/);
+    expect(s.calls).toMatchObject({ transcribe: 1, kind: 1, read: 3 });
+    expect(rules((await viewByToken(s.d, token))!.report).items.length).toBeGreaterThan(0);
   });
 
-  it("нягтлагчийн хариу хоёр удаа ашиглах боломжгүй бол эргэлзээтэй зүйлийг хасаад тайланг өгнө", async () => {
-    const s = await setup({
-      ai: {
-        review: async () => Promise.reject(new AiOutputError("bad", { inputTokens: 1, outputTokens: 1 })),
-        analyze: async (i) => {
-          const r = await fakeAi().analyze(i);
-          r.report.findings[1]!.explanation = "Энэ заалт хууль зөрчсөн.";
-          return r;
-        },
-      },
-    });
+  /** Хоёр дахь уншилт алдангийн хувийг өөрөөр уншсан */
+  const differs: GereeAi["read"] = async (i) => {
+    const r = await fakeAi().read(i);
+    if (!i.second) return r;
+    return { ...r, reading: { ...r.reading, clauses: r.reading.clauses.map((c) => (c.topic === "penalty" ? { ...c, values: c.values.map((v) => (v.field === "rate" ? { ...v, value: "" } : v)) } : c)) } };
+  };
+  it("хоёр уншилт зөрвөл гурав дахь удаа асууна", async () => {
+    const s = await setup({ ai: { read: differs } });
+    await paidCheck(s);
+    await runJob(s.d, "chk1");
+    expect(s.calls.settle).toBe(1);
+    expect((await s.store.getById("chk1"))!.status).toBe("DONE");
+  });
+  it("гурав дахь уншилт хоёр удаа болохгүй бол тайланг барихгүй: зөрсөн утгыг эргэлзээтэй гэж харуулна", async () => {
+    const s = await setup({ ai: { read: differs, settle: async () => Promise.reject(new AiOutputError("bad", { inputTokens: 1, outputTokens: 1 })) } });
     const token = await paidCheck(s);
     await runJob(s.d, "chk1");
+    expect((await viewByToken(s.d, token))!).toMatchObject({ status: "ANALYZING", report: null });
     s.advance(61_000);
     await runJob(s.d, "chk1");
-    const v = (await viewByToken(s.d, token))!;
-    expect(v.status).toBe("DONE");
-    expect(v.report!.findings.map((f) => f.id)).toEqual(["F1"]);
-    expect(s.calls.analyze).toBe(1);
+    const rep = rules((await viewByToken(s.d, token))!.report);
+    expect(rep.reading.clauses.find((c) => c.topic === "penalty")!.values.rate?.sure ?? false).toBe(false);
+    expect(s.calls.read).toBe(2);
   });
 
   it("сервер дундуур нь дахин ассан: 3 минутын дараа үлдсэн ажлыг хэн ч хуудас нээлгүй үргэлжлүүлнэ", async () => {
@@ -340,27 +352,6 @@ describe("ажил гүйцэтгэгч", () => {
     await sweep(s.d);
     await jobsIdle();
     expect((await viewByToken(s.d, token))!.status).toBe("DONE");
-  });
-
-  it("хууль дурдсан ч үндэслэлгүй (needsReview) зүйл нягтлалтаар засагдаагүй бол хасагдана", async () => {
-    const s = await setup({
-      ai: {
-        review: async (i) => ({
-          decisions: i.findings.map((f) => (f.needsReview ? { findingId: f.id, action: "fix" as const, explanation: "Энэ нь хууль бус." } : { findingId: f.id, action: "keep" as const })),
-          usage: { inputTokens: 0, outputTokens: 0 },
-        }),
-        analyze: async (i) => {
-          const r = await fakeAi().analyze(i);
-          r.report.findings[1]!.explanation = "Энэ заалт хууль зөрчсөн.";
-          return r;
-        },
-      },
-    });
-    await paidCheck(s);
-    await runJob(s.d, "chk1");
-    const rep = (await s.store.getById("chk1"))!.report!;
-    expect(rep.findings.map((f) => f.id)).toEqual(["F1"]);
-    expect(JSON.stringify(rep)).not.toContain("needsReview");
   });
 });
 
@@ -406,7 +397,7 @@ describe("цэвэрлэгээ, устгах", () => {
 describe("админ", () => {
   const broken = () => {
     const st = { fail: true };
-    return { st, ai: { analyze: async (i: Parameters<GereeAi["analyze"]>[0]) => (st.fail ? Promise.reject(new AiOutputError("x", { inputTokens: 1, outputTokens: 1 })) : fakeAi().analyze(i)) } };
+    return { st, ai: { read: async (i: Parameters<GereeAi["read"]>[0]) => (st.fail ? Promise.reject(new AiOutputError("x", { inputTokens: 1, outputTokens: 1 })) : fakeAi().read(i)) } };
   };
   const exhaust = async (s: Awaited<ReturnType<typeof setup>>) => {
     for (let i = 0; i < 5; i++) {
@@ -454,7 +445,7 @@ describe("админ", () => {
   it("ажиллаж байхад нь буцаавал дараа нь тайлан гарч ирэхгүй", async () => {
     let release = () => undefined as void;
     const gate = new Promise<void>((r) => (release = r));
-    const s = await setup({ ai: { analyze: async (i) => (await gate, fakeAi().analyze(i)) } });
+    const s = await setup({ ai: { read: async (i) => (await gate, fakeAi().read(i)) } });
     await paidCheck(s);
     await s.store.update("chk1", { paidAt: s.d.now() });
     const job = runJob(s.d, "chk1");
@@ -501,13 +492,13 @@ describe("үнэ хуудасны тоогоор (1–10 → 15 000₮, 11–20 
 });
 
 describe("устгасан шалгалтын AI дуудлага", () => {
-  it("энэ процесст ажиллаж буй шинжилгээг тасалж, review дуудахгүй", async () => {
+  it("энэ процесст ажиллаж буй шинжилгээг тасалж, цааш дуудахгүй", async () => {
     let aborted = false;
     let started!: () => void;
     const startedP = new Promise<void>((r) => (started = r));
     const s = await setup({
       ai: {
-        analyze: (i) =>
+        kind: (i) =>
           new Promise((_, reject) => {
             started();
             i.signal?.addEventListener("abort", () => {
@@ -523,72 +514,106 @@ describe("устгасан шалгалтын AI дуудлага", () => {
     expect(await deleteCheck(s.d, token)).toBe(true);
     await job;
     expect(aborted).toBe(true);
-    expect(s.calls.review).toBe(0);
+    expect(s.calls.read).toBe(0);
     expect((await s.store.getById("chk1"))!.status).toBe("DELETED");
   });
 
-  it("өөр процесс устгасан бол (lease сунгаж чадахгүй) review дуудахгүй", async () => {
+  it("өөр процесс устгасан бол (lease сунгаж чадахгүй) цааш дуудахгүй", async () => {
     const s: Awaited<ReturnType<typeof setup>> = await setup({
       ai: {
-        analyze: async (i) => {
+        kind: async (i) => {
           await s.store.update("chk1", { status: "DELETED", lockedUntil: null });
-          return fakeAi().analyze(i);
+          return fakeAi().kind(i);
         },
       },
     });
     await paidCheck(s);
     await runJob(s.d, "chk1");
-    expect(s.calls.analyze).toBe(1);
-    expect(s.calls.review).toBe(0);
+    expect(s.calls.kind).toBe(1);
+    expect(s.calls.read).toBe(0);
   });
 });
 
-describe("орон сууц захиалга — нэг бүлгийн хууль", () => {
-  async function reviewedIds(basis: "work" | "sale") {
-    let ids: string[] = [];
-    const s = await setup({
-      ai: {
-        analyze: async (i) => {
-          const r = await fakeAi().analyze(i);
-          return { ...r, report: { ...r.report, apartmentBasis: basis } };
-        },
-        review: async (i) => {
-          ids = i.articles.map((a) => a.id);
-          return fakeAi().review(i);
-        },
-      },
-    });
-    await paidCheck(s, "chk1", "apartment");
+describe("төлсний дараах засвар", () => {
+  async function done(o: Parameters<typeof setup>[0] = {}) {
+    const s = await setup(o);
+    const token = await paidCheck(s);
     await runJob(s.d, "chk1");
-    expect(s.calls.review).toBe(1);
-    return ids;
+    return { s, token, view: async () => (await viewByToken(s.d, token))! };
   }
+  const code = (p: Promise<unknown>) => p.then(() => "ok", (e: unknown) => (e instanceof ServiceError ? e.code : String(e)));
 
-  it("work — худалдах гэрээний зүйлсгүй (ИХ 343–353 үлдэнэ)", async () => {
-    const ids = await reviewedIds("work");
-    expect(ids).toContain("IH-350");
-    expect(ids).not.toContain("IH-251");
+  it("талаа солиход дүрэм тэр талаас шууд ажиллана, AI дахин уншихгүй", async () => {
+    const { s, token, view } = await done();
+    const before = rules((await view()).report);
+    const calls = { ...s.calls };
+    const after = rules((await fixCheck(s.d, token, { act: "side", side: "b" })).report);
+    expect(after).toMatchObject({ side: "b", askSide: false });
+    expect(after.items.map((i) => i.id)).not.toEqual(before.items.map((i) => i.id));
+    expect(rules((await fixCheck(s.d, token, { act: "org", org: true })).report)).toMatchObject({ side: "b", org: true });
+    expect(s.calls).toEqual(calls);
+    expect(rules((await view()).report)).toMatchObject({ side: "b", org: true });
   });
 
-  it("sale — ажил гүйцэтгэх гэрээний зүйлсгүй (ИХ 243–261 үлдэнэ)", async () => {
-    const ids = await reviewedIds("sale");
-    expect(ids).toContain("IH-251");
-    expect(ids).not.toContain("IH-350");
+  it("буруу уншсан тоог засахад дүгнэлт нь дагаж өөрчлөгдөнө; гэрээнд байхгүй утгыг авахгүй", async () => {
+    const { s, token, view } = await done();
+    const rep = rules((await view()).report);
+    const penalty = rep.reading.clauses.find((c) => c.topic === "penalty")!;
+    expect(rep.items.some((i) => i.clauses.includes(penalty.id) && i.level === "limit")).toBe(true);
+    expect(await code(fixCheck(s.d, token, { act: "clause", id: penalty.id, values: { rate: "зуун хувь" } }))).toBe("bad_value");
+    // Гэрээнд 0.3 гэж бичсэн байсан бол хуулийн хязгаарт багтана
+    const low = rules((await fixCheck(s.d, token, { act: "clause", id: penalty.id, values: { rate: "0.3" } })).report);
+    expect(low.items.some((i) => i.clauses.includes(penalty.id) && i.level === "limit")).toBe(false);
+    const off = rules((await fixCheck(s.d, token, { act: "aside", id: penalty.id, on: true })).report);
+    expect(off.items.some((i) => i.clauses.includes(penalty.id))).toBe(false);
   });
-});
 
-// legalinfo.mn: ИХ 283.3 «… зээлдүүлэгч зөвшөөрсөн тохиолдолд л хугацаанаас өмнө …» 2022 онд хүчингүй болсон
-// боловч текст нь тэмдэглэлтэйгээр үлддэг — AI-д хуулийн заалт гэж очвол буруу дүгнэнэ
-describe("хүчингүй болсон хэсэг шинжилгээнд орохгүй", () => {
-  it("зээлийн гэрээнд ИХ 283.3-ыг AI-д өгөхгүй", async () => {
-    let seen: LawArticleData | undefined;
-    const s = await setup({ ai: { analyze: async (i) => ((seen = i.articles.find((a) => a.id === "IH-283")), fakeAi().analyze(i)) } });
-    const repealed = { num: "283.3", text: "Зээлдүүлэгч зөвшөөрсөн тохиолдолд л хугацаанаас өмнө буцаан өгч болно.", notes: ["/Энэ хэсгийг 2022 оны 11 дүгээр сарын 04-ний өдрийн хуулиар хүчингүй болсонд тооцсон./"] };
-    const ih = libraryArticles().get("IH")!.map((a) => (a.id === "IH-283" ? { ...a, paragraphs: [...a.paragraphs, repealed] } : a));
-    await s.store.replaceLaw("IH", { title: "IH", url: "u", syncedAt: new Date("2026-12-14T03:00:00Z") }, ih);
-    await paidCheck(s, "chk1", "loan");
-    await runJob(s.d, "chk1");
-    expect(seen!.paragraphs.map((p) => p.num)).toEqual(["283.1"]);
+  it("бэлэн болоогүй, устсан, танихгүй бол засахгүй", async () => {
+    const s = await setup();
+    const token = await paidCheck(s);
+    expect(await code(fixCheck(s.d, token, { act: "side", side: "b" }))).toBe("bad_state");
+    expect(await code(fixCheck(s.d, newToken(), { act: "side", side: "b" }))).toBe("not_found");
+    expect(await code(switchRules(s.d, token, "loan"))).toBe("bad_state");
+  });
+
+  it("өөр төрлийн дүрмээр үнэгүй дахин шалгана: 3 удаа, хэмжилтэд давхар тоологдохгүй", async () => {
+    const stats = memoryStats();
+    const { s, token, view } = await done({ stats });
+    expect((await view()).switches).toBe(3);
+    const going = await switchRules(s.d, token, "other");
+    expect(going).toMatchObject({ status: "PAID", report: null });
+    await jobsIdle();
+    const v = await view();
+    expect(v).toMatchObject({ status: "DONE", switches: 2, message: null });
+    expect(rules(v.report).key).toBe("other");
+    expect(s.calls).toMatchObject({ transcribe: 1, kind: 1, read: 4 });
+    expect(await code(switchRules(s.d, token, "other"))).toBe("bad_state");
+    for (const k of ["rental", "other"] as const) {
+      await switchRules(s.d, token, k);
+      await jobsIdle();
+    }
+    expect((await view()).switches).toBe(0);
+    expect(await code(switchRules(s.d, token, "rental"))).toBe("bad_state");
+    expect((await stats.range("2000-01-01", "2100-01-01")).filter((r) => r.key === "geree:done").map((r) => r.count)).toEqual([1]);
+  });
+
+  it("дахин шалгаж чадахгүй бол өмнөх тайлан нь төрөлтэйгээ буцаж ирнэ", async () => {
+    let bad = false;
+    const { s, token, view } = await done({ ai: { read: async (i) => (bad ? Promise.reject(new AiOutputError("bad", { inputTokens: 1, outputTokens: 1 })) : fakeAi().read(i)) } });
+    const before = (await view()).report;
+    bad = true;
+    await switchRules(s.d, token, "other");
+    for (let i = 0; i < 6; i++) {
+      await jobsIdle();
+      s.advance(31 * 60_000);
+      await sweep(s.d);
+    }
+    await jobsIdle();
+    const v = await view();
+    expect(v.status).toBe("DONE");
+    expect(v.report).toEqual(before);
+    expect(v.message).toContain("Өмнөх тайлан тань хэвээрээ");
+    expect((await s.store.getById("chk1"))!.type).toBe("rental");
   });
 });
 
@@ -672,7 +697,7 @@ describe("төлсөн хүн бүр тайлангаа авна", () => {
   });
 
   it("төлсөн ч бичиг гараагүй захиалга 30 хоногийн дараа алга болохгүй: агуулга устна, дахин оруулж болно", async () => {
-    const s = await setup({ ai: { analyze: async () => Promise.reject(new AiOutputError("x", { inputTokens: 1, outputTokens: 1 })) } });
+    const s = await setup({ ai: { read: async () => Promise.reject(new AiOutputError("x", { inputTokens: 1, outputTokens: 1 })) } });
     const token = await paidCheck(s);
     await s.store.update("chk1", { paidAt: s.d.now() });
     for (let i = 0; i < 5; i++) {
@@ -747,7 +772,7 @@ describe("багцаас эхлүүлэх", () => {
     expect((await s.store.getById(id))!.priceMnt).toBe(0);
   });
   it("бичиг гараагүй бол багцад буцна; төлбөр буцаасан гэж хэлэхгүй", async () => {
-    const s = await setup({ ai: { analyze: async () => Promise.reject(new AiOutputError("bad", { inputTokens: 1, outputTokens: 1 })) } });
+    const s = await setup({ ai: { read: async () => Promise.reject(new AiOutputError("bad", { inputTokens: 1, outputTokens: 1 })) } });
     const p = await onePass(s.d.now);
     s.d.pass = p.pass;
     const { id, token } = await createCheck(s.d, { type: "rental", files: [jpeg(0)] });

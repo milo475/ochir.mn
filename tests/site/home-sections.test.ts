@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import HomePage from "@/app/page";
-import { SAMPLE_REPORT } from "@/components/geree/landing/sample";
+import { sampleReport } from "@/components/geree/landing/sample";
 import { LAW_SOURCES } from "@/lib/geree/laws/sources";
 import { COURTS_SOURCE } from "@/lib/gomdol/v2/courts";
 import { FEE_SOURCE, courtFeeMnt, feeEstimate } from "@/lib/gomdol/v2/fee";
@@ -42,11 +42,12 @@ describe("нүүр: шүүхийн хураамжийн тооцоолуур", (
 
 describe("нүүр: нэг заалтын өмнө, дараа", () => {
   const s = text(section("fix-h"));
-  const f = SAMPLE_REPORT.findings[0]!;
-  it("жишээ тайлангийн ишлэл, хуулийн эх, санал болгосон үгийг яг хэвээр нь", () => {
-    expect(s).toContain(f.quotes[0]!.text);
-    expect(s).toContain(f.law[0]!.paragraphs.find((p) => p.num === "232.6")!.text);
-    expect(s).toContain(f.suggestedText);
+  it("жишээ тайлангийн ишлэл, хуулийн эх, санал болгосон үгийг яг хэвээр нь", async () => {
+    const r = await sampleReport();
+    const f = r.items.find((x) => x.id === "penalty.daily")!;
+    expect(s).toContain(r.reading.clauses.find((c) => f.clauses.includes(c.id))!.quote.replace(/^[\d.]+\s*/, ""));
+    expect(s).toContain(f.law.flatMap((ref) => r.laws[ref]!.paragraphs).find((p) => p.num === "232.6")!.text);
+    expect(s).toContain(f.text!);
     expect(s).toMatch(/зохиомол/);
   });
 

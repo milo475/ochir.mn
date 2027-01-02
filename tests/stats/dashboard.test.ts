@@ -39,9 +39,9 @@ describe("exitPages", () => {
 
 describe("formSteps", () => {
   it("хүрсэн − давсан, маягтын дарааллаар, өөр үйлчилгээ холилдохгүй", () => {
-    const m = new Map([["reach:gomdol:review", 3], ["reach:gomdol:party", 9], ["pass:gomdol:party", 4], ["block:gomdol:party", 2], ["reach:margaan:party", 50]]);
-    expect(formSteps(m, "gomdol")).toEqual([
-      { id: "party", label: "Хэнтэй маргаантай байна вэ?", reached: 9, left: 5, blocked: 2 },
+    const m = new Map([["reach:margaan:review", 3], ["reach:margaan:kind", 9], ["pass:margaan:kind", 4], ["block:margaan:kind", 2], ["reach:gomdol:review", 50]]);
+    expect(formSteps(m, "margaan")).toEqual([
+      { id: "kind", label: "Яг юу болсон бэ?", reached: 9, left: 5, blocked: 2 },
       { id: "review", label: "Шалгаад илгээх", reached: 3, left: 3, blocked: 0 },
     ]);
   });
@@ -111,7 +111,7 @@ describe("advice — цөөн тооноос дүгнэлт гаргахгүй",
   const say = (rows: StatRow[], since = OLD) => advice(make(rows, since), funnelStages(rows, periods("7", TODAY).now, ["geree", "margaan", "gomdol", "bichuuleh"]));
   it("хоосон, цөөн тоо → юу ч хэлэхгүй", () => {
     expect(say([])).toEqual([]);
-    expect(say([row(TODAY, "entry:/", 5), row(TODAY, "reach:gomdol:party", 5), row(TODAY, "miss:виз", 1), row(TODAY, "gomdol:created", 3)])).toEqual([]);
+    expect(say([row(TODAY, "entry:/", 5), row(TODAY, "reach:margaan:kind", 5), row(TODAY, "miss:виз", 1), row(TODAY, "gomdol:created", 3)])).toEqual([]);
   });
   it("өсөлт, бууралт; бүтэн хэмжээгүй бол харьцуулахгүй", () => {
     const rows = [row(TODAY, "entry:/", 30), row("2026-12-20", "entry:/", 20), row(TODAY, "go:/>/geree", 25)];
@@ -119,9 +119,9 @@ describe("advice — цөөн тооноос дүгнэлт гаргахгүй",
     expect(say(rows, { view: "2026-12-20", entry: "2026-12-20" }).some((a) => a.text.includes("өссөн"))).toBe(false);
   });
   it("зогссон алхам: алдаа их гарсан бол өөр зөвлөгөө", () => {
-    const base = [row(TODAY, "reach:gomdol:party", 40), row(TODAY, "pass:gomdol:party", 18)];
+    const base = [row(TODAY, "reach:margaan:kind", 40), row(TODAY, "pass:margaan:kind", 18)];
     expect(say(base)[0]).toMatchObject({ text: expect.stringContaining("40 удаа хүрснээс 22 нь цааш яваагүй (55%)"), todo: expect.stringContaining("тайлбар") });
-    expect(say([...base, row(TODAY, "block:gomdol:party", 15)])[0]!.todo).toContain("15 удаа алдааны мэдэгдэл");
+    expect(say([...base, row(TODAY, "block:margaan:kind", 15)])[0]!.todo).toContain("15 удаа алдааны мэдэгдэл");
   });
   it("төлбөрийн алхам, хариугүй хайлт", () => {
     const text = say([row(TODAY, "gomdol:created", 25), row(TODAY, "gomdol:paid", 5), row(TODAY, "miss:виз", 4)]).map((a) => a.text).join(" ");

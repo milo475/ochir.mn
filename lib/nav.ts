@@ -26,6 +26,8 @@ export const mainNav = (drafting: boolean, chat = false, pack = false): NavLink[
   ...services(drafting),
   ...(chat ? [{ href: "/chat", label: "AI чат", hint: "Хуулийн асуултдаа үнэгүй хариу авах" }] : []),
   ...(pack ? [{ href: "/#bagts", label: "Багц", hint: `Бичиг, AI чат хамтдаа: ${tg(Math.min(...PLAN_IDS.map((id) => PLANS[id].priceMnt)))}-өөс` }] : []),
+  { href: "/huuli", label: "Хууль", hint: "Бүх хуулийг үнэгүй уншиж, хайх" },
+  { href: "/zaavar", label: "Заавар", hint: "Үнэгүй тооцоолуур, алхмууд" },
   { href: "/minii-bichig", label: "Миний бичгүүд" },
   { href: "/faq", label: "Асуулт" },
 ];

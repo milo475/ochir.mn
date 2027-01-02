@@ -6,6 +6,8 @@ export interface PickOption {
   label: string;
   /** Хайлтад: өөрөөр хэлдэг үгс */
   also?: string;
+  /** Одоо сонгох боломжгүй бол шалтгаан нь, товч нэрийн доор харагдана */
+  off?: string;
 }
 
 const LATIN: Record<string, string> = {
@@ -26,12 +28,20 @@ const COMMON = new Set(["гэрээ", "гэрээний", "гэрээг", "би�
 /** Залгавар өөр байсан ч олно: «байрны» → «байр» */
 const stem = (w: string) => (w.length > 4 ? w.slice(0, 4) : w);
 
+const wordsOf = (s: string) => loose(s).split(" ").filter(Boolean);
+
 /** Хүний бичсэн бүх утга бүхий үг нь агуулагдсан сонголтууд. Зөвхөн «гэрээ» гэвэл бүгд */
 export function matches(query: string, text: string): boolean {
-  const words = loose(query).split(" ").filter(Boolean);
+  const words = wordsOf(query);
   const real = words.filter((w) => !COMMON.has(w));
   const at = ` ${loose(text)}`;
   return words.length > 0 && (real.length ? real : words).every((w) => at.includes(` ${stem(w)}`));
+}
+
+/** Хүний бичсэн утга бүхий үгсээс хэд нь тухайн бичвэрт байгаа вэ: урт өгүүлбэрт ойролцоо сонголт олоход */
+export function overlap(query: string, text: string): number {
+  const at = ` ${loose(text)}`;
+  return new Set(wordsOf(query).filter((w) => w.length > 2 && !COMMON.has(w)).map(stem).filter((w) => at.includes(` ${w}`))).size;
 }
 
 /** Регистр (УБ90010112), утас, данс (9–12 орон), и-мэйл — серверт, AI-д явуулах ёсгүй */

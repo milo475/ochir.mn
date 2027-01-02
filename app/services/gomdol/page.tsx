@@ -4,17 +4,16 @@ import Link from "next/link";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { ServiceFaq } from "@/components/ServiceFaq";
 import { TalkEnd } from "@/components/TalkEnd";
-import { SAMPLE_V2_COURT, SAMPLE_V2_INPUT, SAMPLE_V2_ME, SAMPLE_V2_RESULT } from "@/components/gomdol/landing/sample-v2";
-import { ClaimDocument } from "@/components/gomdol/v2/ClaimDocument";
+import { ContractDocument } from "@/components/bichuuleh/ContractDocument";
+import { samplePapers } from "@/components/gomdol/landing/sample";
 import { tg } from "@/data/prices";
 import { gomdolConfig } from "@/lib/gomdol/config";
-import { problemGroups } from "@/lib/gomdol/v2/options";
+import { PROBLEM_GROUPS } from "@/lib/gomdol/v2/options";
 import { draftConfig } from "@/lib/bichuuleh/config";
-import { claimModel } from "@/lib/gomdol/v2/docs";
 
 const title = "Гомдол бичих";
 const description =
-  "Дэлгүүр, ажил олгогч, засвар, түрээс, зээл, даатгал, хөрш, хувь хүн, байгууллагатай гарсан ямар ч маргаанд асуултад хариулахад AI тайлан, шаардлага, шүүхийн нэхэмжлэл бэлдэнэ: хуулийн зүйл заалт нь legalinfo.mn-ийн албан ёсны тексттэй.";
+  "Дэлгүүр, ажил олгогч, засвар, түрээс, зээл, даатгал, хөрш, хувь хүн, байгууллагатай гарсан ямар ч маргаанд асуултад хариулахад тайлан, шаардлага, шүүхийн нэхэмжлэлийг хуультай тулгасан бэлэн заалтаас бүрдүүлнэ: хуулийн зүйл заалт нь legalinfo.mn-ийн албан ёсны тексттэй.";
 
 export const metadata: Metadata = {
   title,
@@ -25,18 +24,22 @@ export const metadata: Metadata = {
 
 const STEPS = [
   { t: "Асуултад хариулаарай", d: "Нэг дэлгэцэнд нэг асуулт — хэзээ, юу, хэдэн төгрөг, ямар баримттай. Мэдэхгүй зүйл байвал «Мэдэхгүй» гэж дараарай." },
-  { t: "Төлбөрөө төлөөрэй", d: "QPay эсвэл банкны аппаар. Төлмөгц AI ихэвчлэн 2–4 минутад бичнэ." },
+  { t: "Төлбөрөө төлөөрэй", d: "QPay эсвэл банкны аппаар. Төлмөгц бичгүүд тань шууд гарна." },
   { t: "Гурван бичгээ аваарай", d: "Тайлан, эсрэг талд өгөх шаардлага, шүүхэд өгөх нэхэмжлэл — хэвлэж эсвэл PDF болгоод өөрөө өгөөрэй." },
 ];
 
 const TRUST = [
   {
-    t: "Хуулийн текстийг AI бичдэггүй",
-    d: "Хуулийн нэр, зүйл, хэсгийн дугаар, ишлэлийг програм legalinfo.mn-ийн албан ёсны текстээс оруулна. AI аль хэсэг гэдгийг л заадаг — тэр нь ч хэсгийн үгтэй таарч байж гомдолд орно.",
+    t: "Бичгийг AI бичдэггүй",
+    d: "Шаардлага, үндэслэл бүрийг бид урьдчилан бичиж, хуулийн албан ёсны тексттэй тулгасан. Таны хариултаас хамаарч аль нь орохыг програм сонгоно. Хуулийн нэр, зүйл, хэсгийн дугаарыг legalinfo.mn-ийн текстээс оруулна.",
   },
   {
-    t: "Таны бичээгүй зүйл орохгүй",
-    d: "AI зөвхөн таны бичсэн баримтыг ашиглана. Таны бичээгүй тоо, огноо гарвал «[…]» болгож, өөрөө нөхөхийг сануулна.",
+    t: "Таны хэлээгүй зүйл орохгүй",
+    d: "Бичигт зөвхөн таны асуултад хариулж өгсөн баримт орно. Хариулаагүй тоо, огноог хоосон зай болгож, өөрөө нөхөхийг сануулна.",
+  },
+  {
+    t: "Хууль өөрчлөгдвөл өөрөө хаагдана",
+    d: "Заалтын тулгуурласан хуулийн үг өөрчлөгдвөл тэр төрлийн бичиг дахин шалгагдах хүртэл хаагдана. Хуучирсан хуулиар бичиг гаргахгүй.",
   },
   {
     t: "Хаана, хэрхэн өгөх вэ",
@@ -51,16 +54,15 @@ const TRUST = [
 const NOT_DO = [
   "Хуулийн зөвлөгөө өгөхгүй, өмгөөлөгчийг орлохгүй.",
   "Бичгийг таны нэрийн өмнөөс илгээхгүй, шүүх, комисст өгөхгүй, шүүхэд төлөөлөхгүй; үр дүнг баталгаажуулахгүй.",
-  "Шүүхийн нэрийг өөрөө бөглөхгүй — харьяалах шүүхүүдийг жагсааж, та тодруулж сонгоно.",
-  "Зураг, баримт уншихгүй — мэдээллийг та асуултад хариулж өгнө.",
+  "Харьяаллыг эцэслэн тогтоохгүй — шүүхийн нэрийг таны сонгосон дүүрэг, аймгаар оруулдаг, хүлээн авах эсэхийг шүүх шийднэ.",
+  "Нотлох баримтын зураг уншихгүй — мэдээллийг та асуултад хариулж өгнө. Гэрээтэй маргаанд зөвхөн гэрээг тань уншина.",
 ];
 /** Эдгээрт шаардлага, иргэний нэхэмжлэл биш, өөр бичиг хэрэгтэй */
 const OTHER_PAPERS = "Цагдаа, төрийн байгууллага, гэр бүл, шүүхийн шийдвэртэй холбоотой асуудалд энэ гурван бичиг тохирохгүй.";
 
-export default function GomdolServicePage() {
+export default async function GomdolServicePage() {
   const { priceMnt, signedPriceMnt, margaanEnabled } = gomdolConfig();
-  // Жишээ нэхэмжлэл — зохиомол хүн, дэлгүүр (утсыг нууцалсан хэлбэрээр)
-  const sample = claimModel(SAMPLE_V2_RESULT, SAMPLE_V2_INPUT, SAMPLE_V2_ME, new Date("2026-12-16T03:00:00Z"), SAMPLE_V2_COURT);
+  const { claim: sample } = await samplePapers();
   return (
     <>
       <section className="relative overflow-hidden">
@@ -70,8 +72,7 @@ export default function GomdolServicePage() {
             <div>
               <h1 className="text-balance text-[clamp(27px,8.8vw,38px)] font-bold leading-[1.08] tracking-tight sm:text-5xl xl:text-[52px]">Гомдол, нэхэмжлэлийг тань бичиж өгье</h1>
               <p className="mt-5 max-w-xl text-[17px] leading-relaxed text-text sm:text-lg">
-                Дэлгүүр барааг буцааж авахгүй, ажил олгогч цалин өгөхгүй, засвар чанаргүй байна уу? Асуултад хариулахад AI таны байдлыг тайлбарласан
-                тайлан, нөгөө талд өгөх шаардлага, шүүхэд өгөх нэхэмжлэл бэлдэнэ. Та уншиж шалгаад, өөрөө өгөөрэй.
+                Дэлгүүр барааг буцааж авахгүй, ажил олгогч цалин өгөхгүй, засвар чанаргүй байна уу? Асуултад хариулахад таны өгсөн баримтаар тайлан, нөгөө талд өгөх шаардлага, шүүхэд өгөх нэхэмжлэлийг хуультай тулгасан бэлэн заалтаас бүрдүүлнэ. Та уншиж шалгаад, өөрөө өгөөрэй.
               </p>
               {margaanEnabled ? (
                 <>
@@ -95,11 +96,11 @@ export default function GomdolServicePage() {
               <a href="#sample" className="link mt-5 inline-block text-[15px]">
                 Жишээ нэхэмжлэл үзэх
               </a>
-              <p className="mt-3 text-[14px] text-muted">AI-ийн бэлдсэн загвар, хуулийн зөвлөгөө биш. Бүртгэл хэрэггүй.</p>
+              <p className="mt-3 text-[14px] text-muted">Программын бүрдүүлсэн загвар, хуулийн зөвлөгөө биш. Бүртгэл хэрэггүй.</p>
             </div>
             <div className="relative max-h-[460px] overflow-hidden" aria-hidden="true">
               <div className="mx-auto max-w-[520px] rotate-[-1deg]">
-                <ClaimDocument m={sample} />
+                <ContractDocument m={sample} />
               </div>
               <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-surface to-transparent" />
             </div>
@@ -128,7 +129,7 @@ export default function GomdolServicePage() {
         </h2>
         <p className="mt-3 max-w-2xl text-[16px] leading-relaxed text-text">Хүн, компани, байгууллагатай гарсан ямар ч маргаан. Жагсаалтад байхгүй бол өөрийн үгээр бичээрэй.</p>
         <ul className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {problemGroups("none").map((g) => (
+          {PROBLEM_GROUPS.map((g) => (
             <li key={g.title} className="card p-4">
               <p className="font-bold text-ink">{g.title}</p>
               <p className="mt-1 text-[14px] leading-relaxed text-muted">{g.options.map((o) => o.label).join(" · ")}</p>
@@ -166,7 +167,7 @@ export default function GomdolServicePage() {
           </h2>
           <p className="mt-3 inline-flex rounded-full border border-ink px-3 py-1 text-[13px] font-semibold text-ink">Жишээ — зохиомол хүн, дэлгүүр</p>
           <div className="mt-8">
-            <ClaimDocument m={sample} />
+            <ContractDocument m={sample} />
           </div>
           <p className="mt-3 text-[14px] leading-relaxed text-muted">
             Хамт нь эсрэг талд өгөх шаардлага, таны байдлыг тайлбарласан тайлан гарна: үйл баримт, хуулийн үндэслэл (legalinfo.mn-ийн албан текст),
@@ -220,8 +221,7 @@ export default function GomdolServicePage() {
             </ul>
             <h2 className="mt-10 text-xl font-bold">Таны мэдээлэл</h2>
             <p className="mt-3 text-[15px] leading-relaxed text-text">
-              Таны хариулт, бичгүүд 30 хоногийн дараа өөрөө устна — хүссэн үедээ «Одоо устгах».{keepNote()} Нэр, регистр, хаяг, утсаа зөвхөн өөрийн төхөөрөмж дээр нөхнө. AI
-              боловсруулалтыг Anthropic (Claude) хийдэг; тэд API-аар ирсэн мэдээллийг загвар сургахад ашигладаггүй.{" "}
+              Таны хариулт, бичгүүд 30 хоногийн дараа өөрөө устна — хүссэн үедээ «Одоо устгах».{keepNote()} Нэр, регистр, хаяг, утсаа зөвхөн өөрийн төхөөрөмж дээр нөхнө. Бичгийг бүрдүүлэхэд AI оролцдоггүй. Гэрээтэй маргаанд оруулсан гэрээг тань уншихад л AI (Anthropic, Claude) ашиглана; тэд API-аар ирсэн мэдээллийг загвар сургахад ашигладаггүй.{" "}
               <Link href="/privacy#gomdol" className="link">
                 Нууцлал
               </Link>

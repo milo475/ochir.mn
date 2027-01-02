@@ -9,7 +9,7 @@ export function TestUpload() {
   const [type, setType] = useState<ContractType>("rental");
   const [items, setItems] = useState<PageItem[]>([]);
   const [text, setText] = useState("");
-  const [ctx, setCtx] = useState({ kind: "", party: "", side: "", amount: "", worry: "" });
+  const [ctx, setCtx] = useState({ kind: "", party: "", side: "", worry: "" });
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ url?: string; error?: string } | null>(null);
 
@@ -57,7 +57,6 @@ export function TestUpload() {
             ["kind", "Гэрээний нэр (заавал биш)"],
             ["party", "Хэнтэй (заавал биш)"],
             ["side", "Аль тал (ж: Түрээслэгч)"],
-            ["amount", "Гэрээний дүн"],
             ["worry", "Юунд санаа зовж байна"],
           ] as const
         ).map(([k, ph]) => (

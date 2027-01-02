@@ -1,18 +1,21 @@
-import { findDoc, type KeyLookup } from "@/lib/account/keys";
 import { tg } from "@/data/prices";
-import { spentOf } from "@/lib/geree/ai";
+import { findDoc, type KeyLookup } from "@/lib/account/keys";
+import { citesOf } from "@/lib/bichuuleh/build";
+import { typeLabel } from "@/lib/bichuuleh/catalog";
+import { fromFree } from "@/lib/bichuuleh/legacy";
+import { CONTRACTS } from "@/lib/bichuuleh/registry";
+import { ENDED, type DraftPatch, type DraftRecord, type DraftStore } from "@/lib/bichuuleh/store";
+import type { DraftInput, DraftResult, DraftStatus, DraftType } from "@/lib/bichuuleh/types";
+import { kindsOf, usesOf } from "@/lib/bichuuleh/uses";
 import {
   FAILED_MESSAGE,
-  HEARTBEAT_MS,
   LEASE_MS,
   MAX_PARALLEL,
-  MAX_RESUBMITS,
   PAY_POLL_BUDGET_MS,
   PAY_WATCH_MS,
   PASS_BACK_MESSAGE,
   orderMessage,
   REFUNDED_MESSAGE,
-  REWRITE_PATIENCE,
   canReissue,
   errLabel,
   isOwed,
@@ -21,38 +24,24 @@ import {
   onFailure,
   payCheckDue,
 } from "@/lib/geree/delivery";
-import { inForce } from "@/lib/geree/laws/in-force";
 import { PAYMENT_MISMATCH } from "@/lib/geree/store";
 import { CHECK_ID_RE, hashToken, newCheckId, newToken } from "@/lib/geree/token";
-import type { LawArticleData, Usage } from "@/lib/geree/types";
-import { ZERO_USAGE, addUsage } from "@/lib/geree/usage";
 import type { WirePaymentIntent, WirePort } from "@/lib/geree/wire";
-import type { DraftAi } from "@/lib/bichuuleh/ai";
-import { contractDef, requiredDraftIds } from "@/lib/bichuuleh/registry";
-import { ENDED, type DraftPatch, type DraftRecord, type DraftStore } from "@/lib/bichuuleh/store";
-import type { DraftInput, DraftResult, DraftStatus, DraftType } from "@/lib/bichuuleh/types";
-import { applyReview, refit, verifyExtra } from "@/lib/bichuuleh/verify";
-import { freeMatter, type FreeProblems } from "@/lib/bichuuleh/free/prompts";
-import { freeKind } from "@/lib/bichuuleh/free/kinds";
-import { applyFreeReview, verifyFree } from "@/lib/bichuuleh/free/verify";
-import { chooseArticles } from "@/lib/laws/choose";
+import { lawProblems, lawTexts, opensOn } from "@/lib/laws/cited";
 import type { Library } from "@/lib/laws/library";
-import { hasArticleNumber } from "@/lib/gomdol/verify";
 import { orderNo } from "@/lib/order-no";
 import { redeemDoc, type PassDocs, type Redeemed } from "@/lib/pass/docs";
 import { bumpSafe, type StatsStore } from "@/lib/stats/stats";
 
 /**
- * Гэрээ бичүүлэх үйлчилгээ: үүсгэх, Wire төлбөр, AI-ийн хэсэг, засвар, цэвэрлэгээ. Загвар нь lib/gomdol/service.ts.
- * Ялгаа: үндсэн гэрээг код хариултаас шууд гаргадаг тул төлмөгц харагдана; AI саатвал зөвхөн нэмэлт хэсэг хүлээгдэнэ.
+ * Гэрээ бичүүлэх үйлчилгээ: үүсгэх, Wire төлбөр, бичиг гаргах, засвар, цэвэрлэгээ. AI оролцохгүй: бичгийг код бэлэн заалтаас
+ * угсардаг тул төлмөгц шууд гарна. Гаргахын өмнө эшилсэн хуулиуд нь өөрчлөгдөөгүйг сангаас тулгана (lib/laws/cited.ts).
  * Гэрээний агуулга log, мэдэгдэлд хэзээ ч орохгүй.
  */
 export interface DraftDeps {
   store: DraftStore;
-  laws: { articles(ids: string[]): Promise<LawArticleData[]> };
-  /** Мөрдөгдөж байгаа бүх хууль — `free` төрөлд */
+  /** Мөрдөгдөж байгаа бүх хууль */
   library: Library;
-  ai: DraftAi;
   wire: WirePort;
   now(): Date;
   notify(t: string): Promise<void>;
@@ -74,16 +63,13 @@ export interface DraftView {
   typeLabel: string;
   status: DraftStatus;
   priceMnt: number;
-  /** Төлсөн бол гэрээг харуулна (AI-ийн хэсэг бэлэн болоогүй ч) */
+  /** Төлсөн бол харуулна */
   input: DraftInput | null;
-  /** Засварын маягтад: бүтээгүй дахин найруулалтынх нь, үгүй бол `input` */
+  /** Засварын маягтад; хуучин AI-аар бичүүлсэн бичиг бол тохирох шинэ төрлөөр */
   reviseInput: DraftInput | null;
   result: DraftResult | null;
-  /** Нөхцөлөө AI-гүй засах */
   editable: boolean;
-  /** AI-аар дахин найруулуулах үнэгүй боломж */
-  redraftAvailable: boolean;
-  /** AI ердийнхөөс удаж байна */
+  /** Ердийнхөөс удаж байна */
   delayed: boolean;
   refunded: boolean;
   message: string | null;
@@ -95,7 +81,7 @@ export interface DraftView {
 }
 
 export class DraftError extends Error {
-  constructor(readonly code: "not_found" | "bad_state") {
+  constructor(readonly code: "not_found" | "bad_state" | "paused") {
     super(code);
     this.name = "DraftError";
   }
@@ -107,47 +93,61 @@ const DAY = 24 * HOUR;
 const WIRE_THROTTLE_MS = 10_000;
 const RETENTION_MS = 30 * DAY;
 const CHECKOUT_BUCKET_MS = 10 * MINUTE;
-const LIBRARY_TTL_MS = 10 * MINUTE;
 
 const SERVICE = "Гэрээ бичүүлэх";
 const RUNNABLE: DraftStatus[] = ["PAID", "WRITING"];
 const UNPAID: DraftStatus[] = ["AWAITING_PAYMENT", "EXPIRED", "DELETED"];
 const WIRE_DEAD = new Set(["canceled", "cancelled", "failed", "expired"]);
 const INPUT_GONE = "Төлбөр тань орсон байна. Харин бөглөсөн мэдээллийг тань хадгалах хугацаа дууссан тул дахин нэг бөглөж өгөөрэй. Дахин төлбөр авахгүй.";
-const KEPT = "Уучлаарай, шинэ нөхцөлөөр тань дахин найруулж чадсангүй. Өмнөх гэрээ тань хэвээр байгаа. Хэсэг хугацааны дараа дахин илгээгээрэй.";
-
-const todayUb = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ulaanbaatar" }).format(d);
+const REBUILT = "Бид одоо бичгийг хуультай тулгасан бэлэн заалтаас угсардаг болсон. Доорх асуултад хариулаарай, бичиг тань шууд гарна. Дахин төлбөр авахгүй.";
 
 // ───────────────────────── Нээлттэй эсэх ─────────────────────────
 
-type LibStatus = { ready: boolean; missing: string[] };
-const libCache = new WeakMap<DraftDeps, { at: number; value: LibStatus }>();
+export type ClosedReason = "config" | "disabled" | "library";
+const closed = (reason: ClosedReason) => ({ open: false, reason }) as const;
+const problems = async (d: DraftDeps, input: Pick<DraftInput, "type" | "answers">, fresh = false): Promise<string[]> => {
+  const out = [];
+  for (const [i, use] of usesOf(input).entries()) out.push(...(await lawProblems(d.library, use, d.now(), fresh && !i)));
+  return out;
+};
 
-export async function draftLibrary(d: DraftDeps, fresh = false): Promise<LibStatus> {
-  const hit = libCache.get(d);
-  if (!fresh && hit && d.now().getTime() - hit.at < (hit.value.ready ? LIBRARY_TTL_MS : MINUTE)) return hit.value;
-  const ids = requiredDraftIds();
-  const have = new Set((await d.laws.articles(ids)).map((a) => a.id));
-  const missing = ids.filter((id) => !have.has(id));
-  const value = { ready: !missing.length, missing };
-  libCache.set(d, { at: d.now().getTime(), value });
-  return value;
+export interface ClosedDraft {
+  type: DraftType;
+  /** Зөвхөн энэ маргаан нь зогссон (`about` асуултын хариулт); байхгүй бол бичиг бүхэлдээ */
+  about?: string;
+  /** Мөрдөж эхлээгүй хуулиас болсон бол нээгдэх өдөр */
+  from: string | null;
+  refs: string[];
+}
+/** Одоо захиалж болохгүй бичиг, маргаанууд: эшилсэн хууль нь өөрчлөгдсөн, эсвэл мөрдөж эхлээгүй */
+export async function closedTypes(d: DraftDeps, fresh = false): Promise<ClosedDraft[]> {
+  const out: ClosedDraft[] = [];
+  const shut = (type: DraftType, refs: string[], about?: string): ClosedDraft => ({ type, ...(about ? { about } : {}), from: opensOn(refs, d.now()), refs });
+  for (const [i, { type }] of CONTRACTS.entries()) {
+    const refs = await problems(d, { type, answers: {} }, fresh && !i);
+    const kinds: ClosedDraft[] = [];
+    if (!refs.length)
+      for (const k of kindsOf(type)) {
+        const broken = await lawProblems(d.library, `kind:${k.key}`, d.now());
+        if (broken.length) kinds.push(shut(type, broken, k.option));
+      }
+    if (refs.length || (kinds.length && kinds.length === kindsOf(type).length)) out.push(shut(type, refs.length ? refs : [...new Set(kinds.flatMap((k) => k.refs))]));
+    else out.push(...kinds);
+  }
+  return out;
 }
 
-export async function draftOpen(d: DraftDeps): Promise<{ open: boolean; reason: "config" | "disabled" | "library" | null }> {
-  if (!d.configured) return { open: false, reason: "config" };
-  if (!d.enabled) return { open: false, reason: "disabled" };
-  return (await draftLibrary(d)).ready ? { open: true, reason: null } : { open: false, reason: "library" };
+/** `input` өгвөл тэр бичгийг, өгөхгүй бол үйлчилгээг бүхэлд нь */
+export async function draftOpen(d: DraftDeps, input?: Pick<DraftInput, "type" | "answers">): Promise<{ open: boolean; reason: ClosedReason | null }> {
+  if (!d.configured) return closed("config");
+  if (!d.enabled) return closed("disabled");
+  const shut = input ? input.type === "free" || (await problems(d, input)).length > 0 : (await closedTypes(d)).filter((c) => !c.about).length === CONTRACTS.length;
+  return shut ? closed("library") : { open: true, reason: null };
 }
-
-/** Хуулийн сан ийм олон хуультай болтол дурын сэдвийн бичиг хаалттай: дутуу сангаас буруу үндэслэл гарна */
-export const FREE_MIN_LAWS = 300;
-export const freeOpen = async (d: DraftDeps): Promise<boolean> => (await d.library.laws()).length >= FREE_MIN_LAWS;
 
 // ───────────────────────── Харагдац ─────────────────────────
 
 const canEdit = (c: DraftRecord) => (c.status === "DONE" || c.status === "NEEDS_REVISION") && !c.refundedAt;
-const canRedraft = (c: DraftRecord) => canEdit(c) && c.resubmits < MAX_RESUBMITS && (c.status === "NEEDS_REVISION" || !c.revisionUsed);
 
 function toView(c: DraftRecord): DraftView {
   const deleted = c.status === "DELETED";
@@ -159,15 +159,14 @@ function toView(c: DraftRecord): DraftView {
     id: c.id,
     orderNo: orderNo(c.id),
     type: c.type,
-    typeLabel: contractDef(c.type).label,
+    typeLabel: typeLabel(c.type),
     status: c.status,
     priceMnt: c.priceMnt,
     // Буцаасан захиалгад гэрээ харагдахгүй
     input: deleted || c.refundedAt || !c.paidAt ? null : c.input,
-    reviseInput: canEdit(c) ? (c.pendingInput ?? c.input) : null,
+    reviseInput: canEdit(c) && c.input ? fromFree(c.input) : null,
     result: deleted || c.refundedAt ? null : c.result,
     editable: canEdit(c),
-    redraftAvailable: canRedraft(c),
     delayed: RUNNABLE.includes(c.status) && c.attempts > 1,
     refunded: c.refundedAt !== null,
     message: deleted ? null : orderMessage(c),
@@ -218,7 +217,7 @@ async function markPaid(d: DraftDeps, c: DraftRecord, now: Date): Promise<DraftR
   const r = await d.store.updateIf(c.id, UNPAID, { status: "PAID", paidAt: now, wireCheckedAt: now, lockedUntil: null, attempts: 0, error: null });
   if (!r) return null;
   if (!r.test) {
-    await d.notify(`💳 ${SERVICE} ${orderNo(r.id)}: ${tg(r.priceMnt)} орлоо — ${contractDef(r.type).label}`).catch(() => undefined);
+    await d.notify(`💳 ${SERVICE} ${orderNo(r.id)}: ${tg(r.priceMnt)} орлоо — ${typeLabel(r.type)}`).catch(() => undefined);
     await bumpSafe(d.stats, "bichuuleh:paid", now);
   }
   kick(d, r.id);
@@ -261,8 +260,9 @@ async function refreshPayment(d: DraftDeps, c: DraftRecord): Promise<DraftRecord
 }
 
 /** Багцаас эхлүүлнэ: мөнгө авахгүй, багцын нэг бичгээр тооцно. Бичиг тухайн хүний бүртгэлд орно */
-export async function payWithPass(d: DraftDeps, token: string, accountId: string): Promise<Redeemed> {
+export async function payWithPass(d: DraftDeps, token: string, accountId: string): Promise<Redeemed | "closed"> {
   const found = await findByToken(d, token);
+  if (found?.status === "AWAITING_PAYMENT" && (await problems(d, found.input ?? { type: found.type, answers: {} })).length) return "closed";
   const doc = found && isPayable(found) ? await refreshPayment(d, found) : found;
   return redeemDoc(d.pass, accountId, doc, async (c, passId) => {
     const now = d.now();
@@ -280,6 +280,8 @@ export async function startPayment(d: DraftDeps, token: string): Promise<{ url: 
   const viewUrl = `${d.siteUrl}/geree-bichuuleh/${token}`;
   if (c.status === "EXPIRED" || c.status === "DELETED") throw new DraftError("bad_state");
   if (c.status !== "AWAITING_PAYMENT") return { url: viewUrl };
+  // Хууль нь өөрчлөгдсөн төрөлд мөнгө авахгүй
+  if ((await problems(d, c.input ?? { type: c.type, answers: {} })).length) throw new DraftError("paused");
   const now = d.now();
   let piId: string | null = null;
   if (c.wirePaymentId) {
@@ -294,7 +296,7 @@ export async function startPayment(d: DraftDeps, token: string): Promise<{ url: 
   if (!piId) {
     const pi = await d.wire.createPaymentIntent({
       amount: c.priceMnt,
-      description: `${SERVICE} — ${contractDef(c.type).label}`,
+      description: `${SERVICE} — ${typeLabel(c.type)}`,
       metadata: { app: "ochir-site", kind: "bichuuleh", ref: c.id },
       idempotencyKey: `bichuuleh-${c.id}-pi${c.wirePaymentId ? `-${c.wirePaymentId}` : ""}`,
     });
@@ -313,32 +315,19 @@ export async function startPayment(d: DraftDeps, token: string): Promise<{ url: 
 // ───────────────────────── Засвар, устгах ─────────────────────────
 
 /**
- * Төлсөн гэрээг засах; төрөл өөрчлөгдөхгүй.
- *  - AI-гүй: дүн, хугацаа, сонголт — 30 хоногт үнэгүй, хязгааргүй. AI-ийн хуучин тоотой хэсгийг код хасна.
- *  - AI-тай (`redraft`, эсвэл өөрийн үгээр бичсэн хэсэг өөрчлөгдсөн): нэг удаа үнэгүй; шинэ нь гартал өмнөх хэвээр.
+ * Төлсөн бичгийг засах: 30 хоногт үнэгүй, хязгааргүй, шууд гарна. Төрөл өөрчлөгдөхгүй; зөвхөн хуучин AI-аар бичүүлсэн
+ * бичиг (`free`) нэг удаа тохирох шинэ төрөлд шилжинэ.
  */
-export async function reviseDraft(d: DraftDeps, token: string, input: DraftInput, redraft: boolean): Promise<void> {
+export async function reviseDraft(d: DraftDeps, token: string, input: DraftInput): Promise<void> {
   const c = await findByToken(d, token);
   if (!c) throw new DraftError("not_found");
-  if (!canEdit(c) || input.type !== c.type) throw new DraftError("bad_state");
-  if (c.status === "DONE" && c.input && c.result && !redraft && input.situation === c.input.situation && (c.type !== "free" || (input.answers.doc === c.input.answers.doc && input.name === c.input.name))) {
-    const same = JSON.stringify(input.answers) === JSON.stringify(c.input.answers);
-    if (!same && !(await d.store.updateIf(c.id, ["DONE"], { input, pendingInput: null, result: refit(c.result, input, c.input), message: null }))) throw new DraftError("bad_state");
-    return;
-  }
-  if (!canRedraft(c)) throw new DraftError("bad_state");
-  const r = await d.store.updateIf(c.id, [c.status], {
-    status: "PAID",
-    ...(c.status === "DONE" ? { pendingInput: input } : { input, pendingInput: null, doneAt: null }),
-    resubmits: c.resubmits + 1,
-    message: null,
-    error: null,
-    attempts: 0,
-    aiFailures: 0,
-    lockedUntil: null,
-  });
-  if (!r) throw new DraftError("bad_state");
-  kick(d, c.id);
+  if (!canEdit(c) || input.type === "free" || (input.type !== c.type && c.type !== "free")) throw new DraftError("bad_state");
+  const result = await make(d, input);
+  if (!result) throw new DraftError("paused");
+  const now = d.now();
+  const patch: DraftPatch = { type: input.type, input, pendingInput: null, result, status: "DONE", message: null, error: null, lockedUntil: null, deliveredAt: c.deliveredAt ?? now, ...(c.status === "DONE" ? {} : { doneAt: now }) };
+  if (!(await d.store.updateIf(c.id, [c.status], patch))) throw new DraftError("bad_state");
+  if (!c.deliveredAt && !c.test) await bumpSafe(d.stats, "bichuuleh:done", now);
 }
 
 const WIPED = { input: null, pendingInput: null, result: null } satisfies DraftPatch;
@@ -352,7 +341,6 @@ export async function deleteDraft(d: DraftDeps, token: string): Promise<boolean>
 
 export async function wipeDraft(d: DraftDeps, id: string): Promise<void> {
   await d.store.update(id, { ...WIPED, status: "DELETED", accountId: null, message: null, error: null, lockedUntil: null });
-  abort(d, id);
 }
 
 /** Админ: линкээ алдсан хүнд шинэ нууц линк; хуучин нь хаагдана, санд hash л үлдэнэ */
@@ -384,7 +372,6 @@ export async function markRefunded(d: DraftDeps, id: string): Promise<boolean> {
     lockedUntil: null,
     doneAt: c.doneAt ?? now,
   });
-  if (r) abort(d, id);
   if (r && c.passId) await d.pass?.back(c.passId);
   return !!r;
 }
@@ -399,137 +386,34 @@ export async function undoRefund(d: DraftDeps, id: string): Promise<boolean> {
 
 // ───────────────────────── Ажил ─────────────────────────
 
-const controllers = new WeakMap<DraftStore, Map<string, AbortController>>();
-const abort = (d: DraftDeps, id: string) => controllers.get(d.store)?.get(id)?.abort();
-
-/** Дурын бичгийг хэдэн удаа хүртэл засуулах */
-const FREE_ROUNDS = 3;
-const UNCLEAR = "Таны бичсэнээс ямар бичиг, юуны талаар хэрэгтэй нь тодорхойгүй байна. Юу болсон, хэнээс юу хүсэж байгаагаа дэлгэрэнгүй бичээд дахин илгээгээрэй. Дахин төлбөр авахгүй.";
-type FreeWritten = { usage: Usage; result: DraftResult } | { usage: Usage; refused: string };
-
-/**
- * Дурын сэдвийн бичиг: бүх хуулиас сонгох → бичих → код шалгах → хоёр дахь AI. Таараагүй зүйл байвал алдааг нь хэлж дахин бичүүлнэ;
- * сүүлд ч таараагүй хэсэг бичигт орохгүй. null — захиалгыг өөр ажил авсан
- */
-async function writeFree(d: DraftDeps, input: DraftInput, signal: AbortSignal, renew: () => Promise<boolean>, spent: (u: Usage) => void): Promise<FreeWritten | null> {
-  let usage = ZERO_USAGE;
-  const add = (u: Usage) => {
-    usage = addUsage(usage, u);
-    spent(u);
-  };
-  if (!(await freeOpen(d))) throw jobError("LawLibraryIncomplete");
-  const chosen = await chooseArticles({ chooser: d.ai.chooser, library: d.library, matter: freeMatter(input), always: freeKind(input.answers.doc).always, signal });
-  add(chosen.usage);
-  const { articles } = chosen;
-  let fix: FreeProblems | undefined;
-  let best: { result: DraftResult; problems: number } | null = null;
-  for (let round = 1; round <= FREE_ROUNDS; round += 1) {
-    if (!(await renew())) return null;
-    const w = await d.ai.writeFree({ input, articles, today: todayUb(d.now()), fix, signal });
-    add(w.usage);
-    if (!w.raw.ok) {
-      const reason = w.raw.reason.replace(/\s+/g, " ").trim();
-      return { usage, refused: reason.length >= 15 && !hasArticleNumber(reason) ? reason.slice(0, 500) : UNCLEAR };
-    }
-    const checked = verifyFree(w.raw, input, articles);
-    let problems = checked.problems;
-    if (checked.result.doc!.sections.length) {
-      if (!(await renew())) return null;
-      const r = await d.ai.reviewFree({ input, today: todayUb(d.now()), result: checked.result, articles, signal });
-      add(r.usage);
-      const done = applyFreeReview(checked.result, r.review, input);
-      problems = [...problems, ...done.problems];
-      if (done.result.doc!.sections.length && (!best || problems.length <= best.problems)) best = { result: done.result, problems: problems.length };
-    }
-    if (!problems.length) break;
-    fix = { previous: w.raw, problems };
-  }
-  if (!best) throw jobError("EmptyDocument");
-  return { usage, result: best.result };
+/** Бичгийн эшилсэн хуулийн албан текстүүд. Бичиг нь өөрөө `input`-ээс шууд гардаг (build.ts). Хууль нь зөрсөн бол null */
+async function make(d: DraftDeps, input: DraftInput): Promise<DraftResult | null> {
+  if ((await problems(d, input)).length) return null;
+  const refs = citesOf(input);
+  const laws = await lawTexts(d.library, refs);
+  if (refs.some((r) => !laws[r])) return null;
+  return { version: 2, clauses: [], unused: [], questions: [], cautions: [], explanation: [], dropped: { clauses: 0, cautions: 0, explanation: 0, reviewed: 0 }, laws, stale: false };
 }
 
-/** Хууль ачаалах → AI → код шалгах → хоёр дахь AI → DONE */
+/** Хуулиа тулгах → DONE. Хууль нь өөрчлөгдсөн, сан түр уншигдахгүй бол дараа дахин оролдоно (эзэнд мэдэгдэнэ) */
 export async function runJob(d: DraftDeps, id: string): Promise<void> {
   const c = await d.store.claim(id, RUNNABLE, "WRITING", LEASE_MS, d.now());
   if (!c) return;
-  let reg = controllers.get(d.store);
-  if (!reg) controllers.set(d.store, (reg = new Map()));
-  const ctl = new AbortController();
-  reg.set(id, ctl);
-  const { signal } = ctl;
-  let usage = c.usage ?? ZERO_USAGE;
-  const renew = async (): Promise<boolean> => {
-    const r = await d.store.updateIf(id, ["WRITING"], { lockedUntil: new Date(d.now().getTime() + LEASE_MS) });
-    const mine = !!r && r.attempts === c.attempts;
-    if (!mine) ctl.abort();
-    return mine;
-  };
-  const beat = setInterval(() => void renew().catch(() => undefined), HEARTBEAT_MS);
-  beat.unref?.();
-  /** Бэлэн гэрээг AI-аар дахин найруулж байна */
-  const rewriting = c.result !== null && c.pendingInput !== null;
   try {
-    const input = rewriting ? c.pendingInput : c.input;
-    if (!input) {
-      await d.store.updateIf(id, ["WRITING"], { status: "NEEDS_REVISION", message: INPUT_GONE, lockedUntil: null, doneAt: d.now() });
+    if (!c.input || c.input.type === "free") {
+      await d.store.updateIf(id, ["WRITING"], { status: "NEEDS_REVISION", message: c.input ? REBUILT : INPUT_GONE, lockedUntil: null, doneAt: d.now() });
       return;
     }
-    let result: DraftResult;
-    if (input.type === "free") {
-      const w = await writeFree(d, input, signal, renew, (u) => void (usage = addUsage(usage, u)));
-      if (!w) return;
-      if ("refused" in w) {
-        await d.store.updateIf(id, ["WRITING"], rewriting ? { status: "DONE", message: w.refused, lockedUntil: null, usage, error: null } : { status: "NEEDS_REVISION", message: w.refused, lockedUntil: null, usage, error: null, doneAt: d.now() });
-        return;
-      }
-      result = w.result;
-    } else {
-      const wanted = contractDef(input.type).articles;
-      const stored = await d.laws.articles(wanted);
-      if (stored.length < wanted.length) throw jobError("LawLibraryIncomplete");
-      const articles = inForce(stored, d.now());
-      const a = await d.ai.draft({ input, last: rewriting, articles, today: todayUb(d.now()), signal });
-      usage = addUsage(usage, a.usage);
-      result = verifyExtra(a.raw, input, articles);
-      // Эхний AI юу ч буцаагаагүй ч бичсэн хүсэлт байвал хоёр дахь AI орхигдсоныг хайна
-      if (input.situation || result.clauses.length + result.unused.length + result.questions.length + result.cautions.length + result.explanation.length) {
-        if (!(await renew())) return;
-        const r = await d.ai.review({ input, last: rewriting, items: result, articles, signal });
-        usage = addUsage(usage, r.usage);
-        result = applyReview(result, r.review, input);
-        if (c.test) for (const x of r.review.decisions) if (!x.keep) console.warn(`[bichuuleh-test] ${id} ${x.id} rejected: ${x.reason}`);
-      }
-    }
-    if (c.test) console.warn(`[bichuuleh-test] ${id} clauses ${result.doc?.sections.reduce((n, s) => n + s.items.length, 0) ?? result.clauses.length}, unused ${result.unused.length}, dropped ${JSON.stringify(result.dropped)}`);
+    const result = await make(d, c.input);
+    if (!result) throw jobError("LawChanged");
     const now = d.now();
-    const done = await d.store.updateIf(id, ["WRITING"], {
-      status: "DONE",
-      result,
-      doneAt: now,
-      deliveredAt: c.deliveredAt ?? now,
-      ...(rewriting ? { input, revisionUsed: true } : {}),
-      pendingInput: null,
-      resubmits: 0,
-      lockedUntil: null,
-      usage,
-      error: null,
-      message: null,
-    });
+    const done = await d.store.updateIf(id, ["WRITING"], { status: "DONE", result, doneAt: now, deliveredAt: c.deliveredAt ?? now, pendingInput: null, resubmits: 0, lockedUntil: null, error: null, message: null });
     if (done && !done.test && !c.deliveredAt) await bumpSafe(d.stats, "bichuuleh:done", now);
   } catch (e) {
-    if (signal.aborted) return; // устгагдсан, буцаагдсан
-    usage = addUsage(usage, spentOf(e));
     const f = onFailure(c, SERVICE, e, d.now());
     console.warn(`[bichuuleh] job ${id} attempt ${c.attempts}: ${f.error}`);
-    const base = { error: f.error, usage };
-    let r: DraftRecord | null;
-    if (rewriting && (f.stop || c.attempts >= REWRITE_PATIENCE)) r = await d.store.updateIf(id, ["WRITING"], { ...base, status: "DONE", message: KEPT, lockedUntil: null });
-    else if (f.stop) r = await d.store.updateIf(id, ["WRITING"], { ...base, status: "FAILED", message: FAILED_MESSAGE, aiFailures: f.aiFailures, lockedUntil: null, doneAt: d.now() });
-    else r = await d.store.updateIf(id, ["WRITING"], { ...base, aiFailures: f.aiFailures, lockedUntil: f.retryAt });
+    const r = await d.store.updateIf(id, ["WRITING"], { error: f.error, lockedUntil: f.retryAt });
     if (r && f.notice) await d.notify(f.notice).catch(() => undefined);
-  } finally {
-    clearInterval(beat);
-    if (reg.get(id) === ctl) reg.delete(id);
   }
 }
 

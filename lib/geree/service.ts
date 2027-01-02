@@ -1,6 +1,13 @@
 import { findDoc, type KeyLookup } from "@/lib/account/keys";
 import { tg } from "@/data/prices";
-import { AiOutputError, spentOf, type BatchMemo, type GereeAi, type ReviewDecision } from "@/lib/geree/ai";
+import { spentOf, type BatchMemo, type GereeAi } from "@/lib/geree/ai";
+import { checkDefByKey } from "@/lib/geree/check";
+import { applyFix, type InstantFix } from "@/lib/geree/check/fix";
+import { kindLabel, kindSides, type CheckKey } from "@/lib/geree/check/kinds";
+import { makeReport } from "@/lib/geree/check/make";
+import { runCheck } from "@/lib/geree/check/run";
+import { topicsOf } from "@/lib/geree/check/report";
+import { isRuleReport, isWork, type AnyReport, type Side } from "@/lib/geree/check/types";
 import {
   FAILED_MESSAGE,
   HEARTBEAT_MS,
@@ -12,7 +19,6 @@ import {
   PASS_BACK_MESSAGE,
   orderMessage,
   REFUNDED_MESSAGE,
-  REVIEW_PATIENCE,
   TOO_MANY_MESSAGE,
   canReissue,
   errLabel,
@@ -23,27 +29,18 @@ import {
   onFailure,
   payCheckDue,
 } from "@/lib/geree/delivery";
-import { inForce } from "@/lib/geree/laws/in-force";
-import { articlesForBasis } from "@/lib/geree/laws/selection";
+import { checkRulesOf } from "@/lib/geree/options";
 import { PROBLEM, transcriptProblem, type Problem } from "@/lib/geree/transcript";
-import { checkLabel, isEmptyContext, type CheckContext } from "@/lib/geree/context";
+import { CONTRACT_SIDES, checkLabel, isEmptyContext, type CheckContext } from "@/lib/geree/context";
 import { lawLibraryStatus, maybeAutoSync } from "@/lib/geree/laws/sync";
 import { pdfPageCount } from "@/lib/geree/pdf";
 import { priceForPages, type Pricing } from "@/lib/geree/price";
 import { PAYMENT_MISMATCH, type CheckPatch, type CheckRecord, type GereeStore, type StoredFile } from "@/lib/geree/store";
 import { CHECK_ID_RE, hashToken, newCheckId, newToken } from "@/lib/geree/token";
-import {
-  CONTRACT_TYPE_LABEL,
-  type CheckStatus,
-  type ContractType,
-  type TranscriptPage,
-  type Usage,
-  type VerifiedFinding,
-  type VerifiedReport,
-} from "@/lib/geree/types";
+import { CONTRACT_TYPE_LABEL, isContractType, type CheckStatus, type ContractType, type TranscriptPage, type Usage } from "@/lib/geree/types";
 import { addUsage, ZERO_USAGE as ZERO } from "@/lib/geree/usage";
-import { notNeeded, withMore, type MoreLaws } from "@/lib/laws/choose";
-import { LAW_WORDS, segmentTranscript, verifyReport } from "@/lib/geree/verify";
+import { segmentTranscript } from "@/lib/geree/verify";
+import type { Library } from "@/lib/laws/library";
 import type { WirePaymentIntent, WirePort } from "@/lib/geree/wire";
 import { orderNo } from "@/lib/order-no";
 import { redeemDoc, type PassDocs, type Redeemed } from "@/lib/pass/docs";
@@ -65,10 +62,8 @@ export interface GereeDeps {
   siteUrl: string;
   /** Хуудасны тоогоор үнэ (lib/geree/price.ts) */
   pricing: Pricing;
-  checklists: Record<ContractType, string[]>;
-  relevant: Record<ContractType, string[]>;
-  /** «Бусад» төрлийн гэрээнд: бүх хуулиас сонгох, id-аар авах */
-  more?: { choose: MoreLaws; articles: GereeStore["articles"] };
+  /** Дүрмийн эшилсэн хуулийг тулгах, албан бичвэрийг нь хавсаргах */
+  readonly library: Library;
   /** AI, Wire түлхүүр (эсвэл локал fake) бэлэн эсэх */
   configured: boolean;
   /** Хуулийн санг автоматаар шинэчлэх (production: fetchLegalinfo). Байхгүй бол алгасна. */
@@ -94,7 +89,9 @@ export interface CheckView {
   /** Ердийнхөөс удаж байна (дахин оролдож байна) */
   delayed: boolean;
   refunded: boolean;
-  report: VerifiedReport | null;
+  report: AnyReport | null;
+  /** Өөр төрлийн дүрмээр хэдэн удаа дахин шалгуулж болох вэ */
+  switches: number;
   transcript: TranscriptPage[] | null;
   /** Шалгахаас өмнөх асуултын хариу (саналын хүлээн авагч) */
   context: CheckContext | null;
@@ -105,7 +102,8 @@ export interface CheckView {
   message: string | null;
 }
 
-export type ServiceErrorCode = "not_found" | "bad_state";
+/** bad_value — хүний оруулсан утга талбартаа таараагүй */
+export type ServiceErrorCode = "not_found" | "bad_state" | "bad_value";
 
 export class ServiceError extends Error {
   constructor(readonly code: ServiceErrorCode) {
@@ -122,11 +120,14 @@ const UNPAID_TTL_MS = DAY;
 const RETENTION_MS = 30 * DAY;
 const CHECKOUT_BUCKET_MS = 10 * MINUTE;
 const CLEANUP_EVERY_MS = HOUR;
+/** Гэрээг өөр төрлийн дүрмээр үнэгүй дахин уншуулах тоо */
+const SWITCH_MAX = 3;
 
 const RUNNABLE: CheckStatus[] = ["PAID", "READING", "ANALYZING"];
 const WIRE_DEAD = new Set(["canceled", "cancelled", "failed", "expired"]);
 
 const SERVICE = "Гэрээ шалгалт";
+const SWITCH_FAILED = "Уучлаарай, энэ төрлийн дүрмээр дахин шалгаж чадсангүй. Өмнөх тайлан тань хэвээрээ байна.";
 
 const later = (d: GereeDeps, ms: number) => new Date(d.now().getTime() + ms);
 
@@ -162,7 +163,8 @@ function toView(c: CheckRecord): CheckView {
     delayed: RUNNABLE.includes(c.status) && c.attempts > 1,
     refunded: c.refundedAt !== null,
     // Ажлын явцад хянагдаагүй хувилбар хадгалагддаг — бэлэн болсны дараа л харуулна
-    report: c.status === "DONE" ? c.report : null,
+    report: c.status === "DONE" && !isWork(c.report) ? c.report : null,
+    switches: SWITCH_MAX - (c.context?.switched ?? 0),
     transcript: deleted ? null : c.transcript,
     context: deleted ? null : c.context,
     createdAt: c.createdAt.toISOString(),
@@ -385,6 +387,48 @@ export async function deleteCheck(d: GereeDeps, token: string): Promise<boolean>
   return true;
 }
 
+/** Хүн уншилтыг засах, аль тал гэдгээ хэлэх: дүрэм тэр дороо дахин ажиллана. AI оролцохгүй, тоо хязгааргүй */
+export async function fixCheck(d: GereeDeps, token: string, fix: InstantFix): Promise<CheckView> {
+  const c = await findByToken(d, token);
+  if (!c) throw new ServiceError("not_found");
+  const old = c.report;
+  if (c.status !== "DONE" || !old || isWork(old) || !isRuleReport(old)) throw new ServiceError("bad_state");
+  const def = checkDefByKey(old.key);
+  if (!def) throw new ServiceError("bad_state");
+  const next = applyFix(old, topicsOf(def), fix);
+  if (!next) throw new ServiceError("bad_value");
+  const pages = c.transcript ?? [];
+  const report = await makeReport(d.library, d.now(), { def, type: old.type, guessed: old.guessed, like: old.like, worry: old.worry, pages, segments: segmentTranscript(pages), ...next });
+  if (!report) throw jobError("LawLibraryIncomplete");
+  const r = await d.store.updateIf(c.id, ["DONE"], { report, message: null });
+  if (!r) throw new ServiceError("bad_state");
+  return toView(r);
+}
+
+/** Өөр төрлийн дүрмээр дахин шалгах: AI гэрээг шинэ сэдвүүдээр дахин уншина. Үнэгүй, SWITCH_MAX удаа */
+export async function switchRules(d: GereeDeps, token: string, key: CheckKey): Promise<CheckView> {
+  const c = await findByToken(d, token);
+  if (!c) throw new ServiceError("not_found");
+  const old = c.report;
+  const switched = c.context?.switched ?? 0;
+  if (c.status !== "DONE" || !old || isWork(old) || !isRuleReport(old) || old.key === key || switched >= SWITCH_MAX || !c.transcript) throw new ServiceError("bad_state");
+  const context: CheckContext = { party: "", partyKind: "", side: "", worry: "", ...c.context, kind: kindLabel(key), rules: key, switched: switched + 1 };
+  const r = await d.store.updateIf(c.id, ["DONE"], {
+    status: "PAID",
+    type: isContractType(key) ? key : "other",
+    context,
+    report: { work: true, key, guessed: false, like: null, one: null, two: null, prev: old },
+    message: null,
+    error: null,
+    attempts: 0,
+    aiFailures: 0,
+    lockedUntil: null,
+  });
+  if (!r) throw new ServiceError("bad_state");
+  kick(d, c.id);
+  return toView(r);
+}
+
 export async function wipeCheck(d: GereeDeps, id: string): Promise<void> {
   await d.store.deleteFiles(id);
   await d.store.update(id, { status: "DELETED", accountId: null, transcript: null, report: null, context: null, message: null, error: null, lockedUntil: null });
@@ -448,45 +492,20 @@ export async function undoRefund(d: GereeDeps, id: string): Promise<boolean> {
 
 // ───────────────────────── Ажил ─────────────────────────
 
-/** Нягтлалтын шийдвэрийг хэрэглээд, хууль дурдсан үндэслэлгүй зүйлсийг эцэслэн хасна */
-function applyReview(report: VerifiedReport, decisions: ReviewDecision[]): VerifiedReport {
-  const byId = new Map(decisions.map((x) => [x.findingId, x]));
-  const dropped = { ...report.dropped };
-  const findings: VerifiedFinding[] = [];
-  for (const f of report.findings) {
-    const dec = byId.get(f.id);
-    if (dec?.action === "drop") {
-      dropped.findings += 1;
-      continue;
-    }
-    const { needsReview, ...g } = f;
-    if (dec?.action === "fix") {
-      if (dec.explanation?.trim()) g.explanation = dec.explanation.trim();
-      if (dec.recommendation?.trim()) g.recommendation = dec.recommendation.trim();
-    }
-    const lawy = g.basis === "advice" && (LAW_WORDS.test(g.explanation) || LAW_WORDS.test(g.recommendation));
-    if (lawy || (needsReview && !dec)) {
-      dropped.findings += 1;
-      continue;
-    }
-    findings.push(g);
+/** Аль дүрмээр шалгах вэ: дараа нь сольсон, эс бөгөөс анх сонгосон нэр, төрлөөр нь */
+const rulesOf = (c: CheckRecord): CheckKey => c.context?.rules ?? checkRulesOf(c.type, c.context?.kind);
+
+/** Хүн аль тал нь вэ: дүрмийн багцын, эсвэл маягтын талын нэрээр. Танигдаагүй бол тайлан дээр асууна */
+function sideOf(c: CheckRecord, key: CheckKey): Side | null {
+  const said = c.context?.side.trim().toLocaleLowerCase("mn");
+  if (!said) return null;
+  for (const names of [kindSides(key), CONTRACT_SIDES[c.type]]) {
+    const i = names.findIndex((n) => n.toLocaleLowerCase("mn") === said);
+    if (i >= 0) return i ? "b" : "a";
   }
-  const missing = report.missing.flatMap(({ needsReview, ...m }) => {
-    if (needsReview) {
-      dropped.missing += 1;
-      return [];
-    }
-    return [m];
-  });
-  return {
-    ...report,
-    riskLevel: findings[0]?.severity ?? "low",
-    top: findings.slice(0, 3).map((f) => f.title),
-    findings,
-    missing,
-    dropped,
-  };
+  return null;
 }
+const ORG = { org: true, person: false, "": null } as const;
 
 /** Файл уншигдсангүй: захиалга нээлттэй хэвээр, хэрэглэгч дахин оруулна (төлбөр дахин авахгүй) */
 async function needsReupload(d: GereeDeps, c: CheckRecord, problem: Problem, usage: Usage, from: CheckStatus[]) {
@@ -496,16 +515,14 @@ async function needsReupload(d: GereeDeps, c: CheckRecord, problem: Problem, usa
   if (r && c.resubmits === 2) await d.notify(`⏳ ${SERVICE} ${orderNo(c.id)}: хэрэглэгч 2 удаа дахин оруулсан ч болохгүй байна (${PROBLEM[problem].short})`).catch(() => undefined);
 }
 
-/** Шинжилгээ бэлэн, нягтлагдаагүй хувилбар: дахин оролдоход төлсөн шинжилгээг дахин хийлгэхгүй */
-type DraftReport = VerifiedReport & { basis: "sale" | "work" | null };
-
 /** Энэ процесст ажиллаж буй ажлууд — устгахад AI дуудлагыг тасална (store тус бүрээр) */
 const controllers = new WeakMap<GereeStore, Map<string, AbortController>>();
 /** Дундуур нь тасарсан уншилтын бэлэн болсон багцууд */
 const readBatches = new WeakMap<GereeStore, Map<string, BatchMemo>>();
 
 /**
- * Нэг шалгалтыг ажиллуулна: унших → (файл устгах) → шинжлэх → баталгаажуулах → нягтлах → DONE.
+ * Нэг шалгалтыг ажиллуулна: зургийг текст болгох → (файл устгах) → төрлийг таних → заалтуудыг хоёр удаа бие даан унших →
+ * зөрсөнг гурав дахь удаа → тогтсон дүрмээр тайлан → DONE. AI дүгнэлт өгөхгүй, хууль дурдахгүй (lib/geree/check).
  * Lease-ээр нэг удаа нэг л процесс. Алдаа гарвал тайлан гартал дахин оролдоно (lib/geree/delivery.ts → onFailure).
  */
 export async function runJob(d: GereeDeps, id: string): Promise<void> {
@@ -527,7 +544,7 @@ export async function runJob(d: GereeDeps, id: string): Promise<void> {
   // Урт дуудлагын үед lease дуусахгүй; процесс унавал сунгалт зогсож, ~3 минутын дараа өөр процесс үргэлжлүүлнэ
   const beat = setInterval(() => void renew(["READING", "ANALYZING"]).catch(() => undefined), HEARTBEAT_MS);
   beat.unref?.();
-  const saved = c.report as DraftReport | null;
+  const saved = isWork(c.report) ? c.report : null;
   try {
     let transcript = c.transcript;
     if (!transcript) {
@@ -563,62 +580,43 @@ export async function runJob(d: GereeDeps, id: string): Promise<void> {
       return;
     }
 
-    const segments = segmentTranscript(transcript);
-    const wanted = d.relevant[c.type];
-    const stored = await d.store.articles(wanted);
-    if (stored.length < wanted.length) throw jobError("LawLibraryIncomplete");
-    // Хүчингүй болсон, хараахан мөрдөгдөөгүй хэсгийг AI-д, тайланд хуулийн заалт гэж өгөхгүй
-    let articles = inForce(stored, d.now());
-    let draft = saved;
-    if (d.more) {
-      if (draft) {
-        // Өмнөх оролдлогын ишилсэн зүйлсийг нягтлагчид дахин өгнө
-        const cited = [...draft.findings, ...draft.missing].flatMap((x) => x.law.map((l) => l.articleId));
-        articles = withMore(articles, await d.more.articles([...new Set(cited)]));
-      } else {
-        const m = await d.more.choose(`Contract to check: ${checkLabel(c)}\n${segments.map((s) => s.text).join("\n")}`, { main: c.type === "other", skip: notNeeded(c.type, articles), signal });
-        usage = addUsage(usage, m.usage);
-        articles = withMore(articles, m.articles);
-      }
-    }
-    if (!draft) {
-      const a = await d.ai.analyze({ type: c.type, segments, articles, checklist: d.checklists[c.type], context: c.context ?? undefined, signal });
-      usage = addUsage(usage, a.usage);
-      if (!a.report.isContract) return await needsReupload(d, c, "notContract", usage, ["ANALYZING"]);
-      // Орон сууц захиалга: AI-ийн сонгосон бүлгийн зүйлсийг л үлдээнэ — нөгөө бүлгийн ишлэл хасагдана
-      const basis = a.report.apartmentBasis ?? null;
-      draft = { ...verifyReport(a.report, segments, articlesForBasis(c.type, basis ?? undefined, articles)), basis };
-      if (!(await d.store.updateIf(id, ["ANALYZING"], { report: draft, usage, lockedUntil: later(d, LEASE_MS) }))) return; // устгагдсан
-    }
-    const { basis, ...verified } = draft;
-    let decisions: ReviewDecision[] = [];
-    if (verified.findings.length) {
-      try {
-        const r = await d.ai.review({ findings: verified.findings, segments, articles: articlesForBasis(c.type, basis ?? undefined, articles), signal });
-        usage = addUsage(usage, r.usage);
-        decisions = r.decisions;
-      } catch (e) {
-        // Нягтлагч дахиад л болохгүй бол тайланг барихгүй: эргэлзээтэй зүйлсийг applyReview хасна
-        const enough = saved && (e instanceof AiOutputError || c.attempts >= REVIEW_PATIENCE);
-        if (signal.aborted || !enough) throw e;
-        usage = addUsage(usage, spentOf(e));
-      }
-    }
-    const report = applyReview(verified, decisions);
+    const report = await runCheck({
+      ai: d.ai,
+      library: d.library,
+      now: d.now,
+      pages: transcript,
+      type: c.type,
+      name: checkLabel(c),
+      chosen: rulesOf(c),
+      worry: c.context?.worry ?? "",
+      side: (key) => sideOf(c, key),
+      org: ORG[c.context?.partyKind ?? ""],
+      saved,
+      keep: async (work) => !!(await d.store.updateIf(id, ["ANALYZING"], { report: work, usage, lockedUntil: later(d, LEASE_MS) })),
+      spend: (u) => void (usage = addUsage(usage, u)),
+      attempts: c.attempts,
+      signal,
+    });
+    if (report === "gone") return; // устгагдсан
+    if (report === "notContract") return await needsReupload(d, c, "notContract", usage, ["ANALYZING"]);
     const now = d.now();
     const done = await d.store.updateIf(id, ["ANALYZING"], { status: "DONE", report, doneAt: now, deliveredAt: now, lockedUntil: null, usage, error: null, message: null });
-    if (done && !done.test) await bumpSafe(d.stats, "geree:done", now);
+    if (done && !done.test && !saved?.prev) await bumpSafe(d.stats, "geree:done", now);
   } catch (e) {
     if (signal.aborted) return; // устгагдсан, буцаагдсан — дуудлагыг санаатай тасалсан
     usage = addUsage(usage, spentOf(e));
     const f = onFailure(c, SERVICE, e, d.now());
     console.warn(`[geree] job ${id} attempt ${c.attempts}: ${f.error}`);
+    const prev = saved?.prev;
     const r = await d.store.updateIf(
       id,
       ["READING", "ANALYZING"],
-      f.stop
-        ? { status: "FAILED", message: FAILED_MESSAGE, error: f.error, aiFailures: f.aiFailures, lockedUntil: null, usage, doneAt: d.now() }
-        : { error: f.error, aiFailures: f.aiFailures, usage, lockedUntil: f.retryAt },
+      f.stop && prev
+        ? // Өөр төрлөөр шалгаж чадсангүй: өмнөх тайланг нь төрөлтэй нь буцаана
+          { status: "DONE", report: prev, type: prev.type, context: c.context && { ...c.context, kind: kindLabel(prev.key), rules: prev.key as CheckKey }, message: SWITCH_FAILED, error: f.error, aiFailures: 0, lockedUntil: null, usage }
+        : f.stop
+          ? { status: "FAILED", message: FAILED_MESSAGE, error: f.error, aiFailures: f.aiFailures, lockedUntil: null, usage, doneAt: d.now() }
+          : { error: f.error, aiFailures: f.aiFailures, usage, lockedUntil: f.retryAt },
     );
     if (r && f.notice) await d.notify(f.notice).catch(() => undefined);
   } finally {

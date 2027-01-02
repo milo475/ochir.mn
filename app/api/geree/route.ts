@@ -33,18 +33,16 @@ export async function POST(req: Request) {
   const type = form.get("type");
   if (typeof type !== "string" || !isContractType(type)) return json({ error: "Гэрээний төрлөө сонгоно уу" }, 400);
   if (form.get("consent") !== "1") return json({ error: "Нөхцөлийг зөвшөөрч тэмдэглэнэ үү" }, 400);
-  // Хаалга 1-ийн асуулт (заавал биш) — хэнтэй, аль тал, дүн, санаа зовнил
+  // Хаалга 1-ийн асуулт (заавал биш): хэнтэй, аль тал, санаа зовнил
   const field = (k: string) => {
     const v = form.get(k);
     return typeof v === "string" ? v : "";
   };
-  const amount = field("amount").replace(/төгрөг|₮|[\s  ,.]/giu, "");
   const ctx = checkContextZ.safeParse({
     kind: field("kind"),
     party: field("party"),
     partyKind: ["org", "person"].includes(field("partyKind")) ? field("partyKind") : "",
     side: field("side"),
-    amountMnt: /^\d{1,13}$/.test(amount) ? Number(amount) : null,
     worry: field("worry"),
   });
   if (!ctx.success) {

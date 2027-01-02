@@ -22,7 +22,7 @@ describe("дахин оролдох хуваарь", () => {
       expect(onFailure({ id: "a", attempts: 1, aiFailures: 0 }, "Гэрээ шалгах", e, t0).notice).toMatch(/үлдэгдл/);
     }
     // Түлхүүргүй ажиллах adapter хоёул энэ алдааг хэрэглэнэ
-    for (const p of ["lib/geree/deps.ts", "lib/gomdol/deps.ts"]) {
+    for (const p of ["lib/geree/deps.ts"]) {
       const src = readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
       expect(src).toContain("missingKeyError()");
       expect(src).not.toContain("ANTHROPIC_API_KEY missing");

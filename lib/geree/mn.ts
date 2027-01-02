@@ -19,6 +19,13 @@ export function ordinalSuffix(num: string): "дүгээр" | "дугаар" {
   return "дугаар";
 }
 
+/** Заалтын дугаарт залгах «-д», «-т»: 2, 3, 4, 10-аар төгссөн бол «-т» (хоёрт, гуравт, дөрөвт, аравт) — legalinfo.mn-ийн бичиглэлтэй ижил */
+export function atNumber(num: string): string {
+  const last = (num.match(/\d+/g) ?? []).pop() ?? "";
+  // «82¹» — уншихдаа «наян хоёр дэх нэг»
+  return `${num}-${/\d$/.test(num) && (/[234]$/.test(last) || /10$/.test(last)) ? "т" : "д"}`;
+}
+
 export function articleLabel(num: string): string {
   return `${num} ${ordinalSuffix(num)} зүйл`;
 }
